@@ -437,6 +437,9 @@ select option{background:var(--panel);color:var(--ink)}
 .pi-pics{display:flex;gap:6px;flex:none}.pi-pics img,.pi-q{width:84px;height:117px;object-fit:cover;border-radius:5px;background:#8882}.pi-q{display:flex;align-items:center;justify-content:center;font-size:30px;color:var(--muted)}
 .pi-info{flex:1 1 200px;min-width:0;font-size:13.5px}.pi-flag{color:#b86a00;font-size:12.5px;margin-top:3px}.pi-note{font-size:12px;margin-top:3px}.pi-alts{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
 .pi-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:7px}.pi-ctl select{width:auto;min-width:104px;padding:4px 6px}.pi-acts{display:flex;flex-direction:column;gap:5px;flex:none}
+.pi-thumbs{display:flex;gap:8px;overflow-x:auto;padding:4px 0 6px;min-height:20px}.pi-th{position:relative;flex:none}.pi-th img{width:72px;height:96px;object-fit:cover;border-radius:6px;display:block;background:#8882}.pi-th.sent img{opacity:.45}
+.pi-th b{position:absolute;left:4px;top:4px;background:#000a;color:#fff;border-radius:9px;min-width:18px;height:18px;font-size:11px;line-height:18px;text-align:center;padding:0 4px}
+.pi-th button{position:absolute;right:2px;top:2px;width:22px;height:22px;border-radius:11px;border:0;background:#000a;color:#fff;font-size:12px;line-height:22px;padding:0;cursor:pointer}
 .pi-page{margin:8px 0 0;font-size:13px}.pi-page>summary{cursor:pointer;font-weight:600}.pi-page img{max-width:100%;border-radius:6px;margin-top:6px}
 @media (max-width:560px){.pi-row{flex-wrap:wrap}.pi-acts{flex-direction:row;width:100%;justify-content:flex-end}.pi-pics img,.pi-q{width:66px;height:92px}}
 .cv-views{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}
@@ -7006,7 +7009,8 @@ async function pimpLoad(){
     if (!S.dirty.has("pimp")){ const d = f["collection/photo_imports.csv"] || {}; PIMP.dec = d.text ? parseCSV(d.text) : []; PIMP.decSha = d.sha || null; }
     PIMP.loaded = true;
     const w = pimpWait(); let ready = 0;
-    PIMP.index.forEach(x => { if (w[x.id] && (x.read_at || "") >= (w[x.id].start || "")){ delete w[x.id]; delete PIMP.pages[x.id]; ready += x.status === "ready" ? 1 : 0; } });
+    PIMP.index.forEach(x => { if (PIMP.pages[x.id] && PIMP.pages[x.id].length !== (x.pages || []).length) delete PIMP.pages[x.id];   // more pages read since
+      if (w[x.id] && x.status !== "reading" && (x.read_at || "") >= (w[x.id].start || "")){ delete w[x.id]; delete PIMP.pages[x.id]; ready += x.status === "ready" ? 1 : 0; } });
     if (ready){ pimpWaitSet(w); toast("📷 Your photos are read - Review them on My Cards.", 6000); } else pimpWaitSet(w);
   }catch(e){}
   renderColImports(); clearTimeout(PIMP.t);
@@ -7017,12 +7021,17 @@ function renderColImports(){
   if (ROLE !== "owner" || !PIMP.loaded){ box.innerHTML = ""; return; }
   const w = pimpWait(), rows = [], pl = (n, a) => `${n} ${a}${n === 1 ? "" : "s"}`;
   const row = (main, sub, btn) => `<div class="bdl-row" style="cursor:default"><span><b>${main}</b> <span class="mut">${sub}</span></span><span style="margin-left:auto;white-space:nowrap">${btn}</span></div>`;
-  Object.entries(w).forEach(([id, x]) => { const late = Date.now() - x.at > (15 + 6 * x.pages) * 60000;
+  const isLate = x => Date.now() - x.at > (15 + 6 * x.pages) * 60000, readingNow = x => x.status === "reading" && w[x.id] && (x.read_at || "") >= (w[x.id].start || "");
+  Object.entries(w).forEach(([id, x]) => { const late = isLate(x); if (PIMP.index.some(y => y.id === id && readingNow(y))) return;   // some pages are in: shown below with what's ready
     rows.push(row(`Reading ${pl(x.pages, "page")}…`, `${esc(binderName(x.binder || ""))} · ${late ? "taking longer than it should" : `about ${3 + 3 * x.pages} minutes - keep working, it shows up here`}`,
       late ? `<span class="btn small" role="button" data-pi-again="${esc(id)}">Try Again</span>` : "")); });
-  PIMP.index.filter(x => !w[x.id]).forEach(x => {
-    const done = pimpDone(x.id);
+  PIMP.index.filter(x => !w[x.id] || readingNow(x)).forEach(x => {
+    const done = pimpDone(x.id), reading = x.status === "reading";
     if (done.some(r => r.state === "cleared")) return;
+    if (reading){ const left = x.cards - done.length, late = w[x.id] && isLate(w[x.id]);
+      rows.push(row(left > 0 ? `${pl(left, "card")} to confirm so far` : "Reading…", `${esc(binderName(x.binder || ""))} · ${late ? "stopped at" : "reading"} page ${Math.min((x.pages || []).length + 1, x.total || 1)} of ${x.total || "?"}`,
+        `${late ? `<span class="btn small ghost" role="button" data-pi-again="${esc(x.id)}">Try Again</span> ` : ""}${left > 0 ? `<span class="btn small" role="button" data-pi-review="${esc(x.id)}">Review</span>` : ""}`));
+      return; }
     if (x.status !== "ready" || !x.cards){
       rows.push(row(x.status !== "ready" ? "Those photos couldn't be read" : "No cards found on those photos", esc(x.status !== "ready" ? (x.error || "") : "One binder page per photo, straight on, works best"),
         `${x.status !== "ready" ? `<span class="btn small ghost" role="button" data-pi-again="${esc(x.id)}">Try Again</span> ` : ""}<span class="btn small ghost" role="button" data-pi-clear="${esc(x.id)}">Clear</span>`));
@@ -7039,17 +7048,29 @@ function renderColImports(){
     catch(e){ toast("Couldn't start: " + pimpErr(e), 7000); } }));
 }
 const pimpErr = e => { const m = (e && e.message) || String(e); return /unknown request/i.test(m) ? "the server needs its update first - reload the desk while signed in as admin" : m; };
-function openPhotoImport(files){
-  files = files.filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|webp)$/i.test(f.name)).slice(0, 20);
-  if (!files.length) return;
-  openModal(`<h3>📷 Import Photos</h3><p class="mut" style="font-size:13px;margin:4px 0 10px">${files.length} photo${files.length === 1 ? "" : "s"} chosen. One binder page per photo, straight on, fronts showing, no flash glare across the names.
-      Loupe reads each card and suggests the printing and condition - nothing is added until you confirm it.</p>
-    <div class="grid"><div><label for="piBinder">Binder</label><select id="piBinder">${binderList().map(([k]) => `<option value="${k}"${(COL.binder || "") === k ? " selected" : ""}>${esc(binderName(k))}</option>`).join("")}<option value="__new">New Binder…</option></select>
+function openPhotoImport(first){
+  // a pile of photos: take one, take another, as many as you want (40 a batch) - they're read and reviewed in this order
+  const MAX = 40, files = [], isPic = f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|webp)$/i.test(f.name);
+  let sent = 0, id = "", binder = "", busyNow = false;
+  openModal(`<h3>📷 Import Photos</h3><p class="mut" style="font-size:13px;margin:4px 0 8px">One binder page per photo, straight on, fronts showing, no flash glare across the names. Keep adding photos, then send them all at once -
+      they're read and reviewed in this order. Nothing is added until you confirm it.</p>
+    <div class="pi-thumbs" id="piThumbs"></div>
+    <div class="grid" style="margin-top:8px"><div><label for="piBinder">Binder</label><select id="piBinder">${binderList().map(([k]) => `<option value="${k}"${(COL.binder || "") === k ? " selected" : ""}>${esc(binderName(k))}</option>`).join("")}<option value="__new">New Binder…</option></select>
         <input id="piNew" maxlength="40" placeholder="Name the new binder" style="width:100%;margin-top:6px" hidden></div>
       <div><label for="piSrc">Where From</label><input id="piSrc" placeholder="optional"></div></div>
     <p class="mut" id="piStat" style="font-size:13px;min-height:18px;margin:10px 0 0"></p>
-    <div class="acts"><button class="btn ghost" id="piCancel" type="button">Cancel</button><button class="btn" id="piGo" type="button">Read ${files.length === 1 ? "This Page" : "These " + files.length + " Pages"}</button></div>`);
-  $("#piCancel").addEventListener("click", closeModal);
+    <div class="acts"><button class="btn ghost" id="piCancel" type="button">Cancel</button><label class="btn ghost" id="piMoreL" style="cursor:pointer">＋ Add Photo<input type="file" id="piMore" accept="image/*" multiple hidden></label><button class="btn" id="piGo" type="button"></button></div>`);
+  const draw = () => { if (!$("#piThumbs")) return;
+    $("#piThumbs").innerHTML = files.map((x, i) => `<span class="pi-th${i < sent ? " sent" : ""}"><img src="${x.u}" alt="Page ${i + 1}"><b>${i + 1}</b>${busyNow || i < sent ? "" : `<button type="button" data-rm="${i}" title="Remove this photo" aria-label="Remove page ${i + 1}">✕</button>`}</span>`).join("");
+    $("#piGo").textContent = sent ? "Try Again" : files.length === 1 ? "Read This Page" : `Read These ${files.length} Pages`; $("#piGo").disabled = busyNow || !files.length;
+    $("#piMoreL").style.display = busyNow || sent || files.length >= MAX ? "none" : ""; };
+  const add = fs => { const pics = fs.filter(isPic), room = MAX - files.length; pics.slice(0, room).forEach(f => files.push({f, u: URL.createObjectURL(f)}));
+    if (pics.length > room) $("#piStat").textContent = `${MAX} photos is one batch - send these, then start the next.`;
+    draw(); const t = $("#piThumbs"); t.scrollLeft = t.scrollWidth; };
+  const done = () => files.forEach(x => URL.revokeObjectURL(x.u));
+  $("#piCancel").addEventListener("click", () => { done(); closeModal(); });
+  $("#piMore").addEventListener("change", e => { const fs = [...e.target.files]; e.target.value = ""; add(fs); });
+  $("#piThumbs").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (!b || busyNow) return; URL.revokeObjectURL(files[+b.dataset.rm].u); files.splice(+b.dataset.rm, 1); draw(); });
   $("#piBinder").addEventListener("change", e => { const nw = e.target.value === "__new"; $("#piNew").hidden = !nw; if (nw) $("#piNew").focus(); });
   // names are small print: keep the photo big (2600 px on the long side), unlike the deck box pictures
   const shrink = file => new Promise((res, rej) => { const img = new Image(), u = URL.createObjectURL(file);
@@ -7057,21 +7078,26 @@ function openPhotoImport(files){
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg", 0.88).split(",")[1]); };
     img.onerror = () => { URL.revokeObjectURL(u); rej(new Error(file.name + " isn't a picture this browser can open.")); }; img.src = u; });
   $("#piGo").addEventListener("click", async () => {
-    const id = "pi-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), src = $("#piSrc").value.trim(), go = $("#piGo"), st = $("#piStat");
-    let binder = $("#piBinder").value;
-    if (binder === "__new"){   // made now, so the cards have somewhere to land when you confirm them
-      const v = $("#piNew").value.replace(/[|\r\n=\[\]]/g, " ").trim(); if (!v){ $("#piNew").focus(); return toast("Name the new binder."); }
-      binder = "b-" + Date.now().toString(36); binderSave(binderList().slice(1).concat([[binder, v]]));
-      $("#piBinder").insertAdjacentHTML("afterbegin", `<option value="${binder}">${esc(v)}</option>`); $("#piBinder").value = binder; $("#piNew").hidden = true; }
-    go.disabled = true; $("#piCancel").disabled = true; $("#piBinder").disabled = true;
+    const src = $("#piSrc").value.trim(), st = $("#piStat");
+    if (!id){   // first press: settle the binder (a new one is made now, so the cards have somewhere to land when you confirm them)
+      binder = $("#piBinder").value;
+      if (binder === "__new"){ const v = $("#piNew").value.replace(/[|\r\n=\[\]]/g, " ").trim(); if (!v){ $("#piNew").focus(); return toast("Name the new binder."); }
+        binder = "b-" + Date.now().toString(36); binderSave(binderList().slice(1).concat([[binder, v]]));
+        $("#piBinder").insertAdjacentHTML("afterbegin", `<option value="${binder}">${esc(v)}</option>`); $("#piBinder").value = binder; $("#piNew").hidden = true; }
+      id = "pi-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+    busyNow = true; $("#piCancel").disabled = true; $("#piBinder").disabled = true; draw();
     try{
-      for (const [i, f] of files.entries()){ st.textContent = `Sending page ${i + 1} of ${files.length}…`; await server("importPhoto", id, i + 1, await shrink(f)); }
+      while (sent < files.length){ st.textContent = `Sending page ${sent + 1} of ${files.length}…`;
+        const b64 = await shrink(files[sent].f);
+        try{ await server("importPhoto", id, sent + 1, b64); }catch(e){ if (/unknown request/i.test(e.message || "")) throw e; await new Promise(r => setTimeout(r, 2500)); await server("importPhoto", id, sent + 1, b64); }   // one more try: phone signal drops
+        sent++; draw(); }
       st.textContent = "Starting the reader…";
       await server("importStart", id, binder, src, files.length);
       const w = pimpWait(); w[id] = {at: Date.now(), start: new Date().toISOString().slice(0, 16), pages: files.length, binder}; pimpWaitSet(w);
-      closeModal(); renderCOL(); toast(`Sent. Loupe is reading them - about ${3 + 3 * files.length} minutes. The list shows up on My Cards.`, 7000); pimpLoad();
-    }catch(e){ st.textContent = "Couldn't send: " + pimpErr(e); go.disabled = false; $("#piCancel").disabled = false; }
+      done(); closeModal(); renderCOL(); toast(`Sent. Loupe reads them in order - about 3 minutes a page. Each page shows up on My Cards as it's read.`, 8000); pimpLoad();
+    }catch(e){ busyNow = false; st.textContent = `Page ${sent + 1} didn't send: ${pimpErr(e)}. ${sent ? "Earlier pages are safe. " : ""}Tap Try Again.`; $("#piCancel").disabled = false; draw(); }
   });
+  add(first || []);
 }
 function pimpDecide(key, state, row){
   PIMP.dec = PIMP.dec.filter(r => r.key !== key); PIMP.dec.push({key, state, row: row || "", at: new Date().toISOString().slice(0, 16)}); markDirty("pimp");
