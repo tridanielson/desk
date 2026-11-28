@@ -6105,7 +6105,7 @@ function colItems(b){
   const printKey = r => [(r.name || "").trim().toLowerCase(), (r.set || "").toLowerCase(), String(r.number || "").toLowerCase(), r.finish || "nonfoil"].join("|");
   const lendP = new Map(), lendV = new Map();
   COL.inv.forEach(r => { const x = val.get(r.id); if (!x || (r.kind || "card") !== "card" || r.proof === "artist") return; const sid = r.scryfall_id || x.sid; if (!sid) return;
-    if (!lendP.has(printKey(r))) lendP.set(printKey(r), {sid, set_name: x.set_name || "", market_each: x.market_each ?? null, url: x.url || "", lent: true});
+    if (!lendP.has(printKey(r))) lendP.set(printKey(r), {sid, set_name: x.set_name || "", market_each: x.market_each ?? null, url: x.url || "", lent: true, tl: x.tl, ci: x.ci, rar: x.rar, mv: x.mv, yr: x.yr, art: x.art, rl: x.rl});
     if (x.value_each != null && !lendV.has(colCardKey(r))) lendV.set(colCardKey(r), x); });
   const lend = r => { if ((r.kind || "card") !== "card" || r.proof === "artist" || !r.set || !r.number) return null; const a = lendP.get(printKey(r)); if (!a) return null;
     const w = lendV.get(colCardKey(r)); return Object.assign({}, a, w ? {value_each: w.value_each, approx: w.approx} : {}); };
@@ -6119,7 +6119,8 @@ function colItems(b){
       status: left === 0 && sold[r.id] ? "sold" : (r.status || "owned"), kind: r.kind || "card", value_each: each, market_each: v.market_each ?? null,
       value: each == null ? null : Math.round(each * left * 100) / 100, cost_left: Math.round(cost * left * 100) / 100,
       pending: !val.has(r.id) && !(v.lent && v.value_each != null) && !approxSL && r.proof !== "artist", approx: !!v.approx || approxSL, url: v.url || "", list_price: numOrNull(r.list_price), notes: r.notes || "", acquired: r.acquired || "",
-      base_each: v.base_each ?? null, base_at: v.base_at || "", idx, sid: r.scryfall_id || v.sid || "", binder: binderOf(r)};   // idx: order added (newest = highest)   // its value when first priced: "since added"
+      base_each: v.base_each ?? null, base_at: v.base_at || "", idx, sid: r.scryfall_id || v.sid || "", binder: binderOf(r),
+      tl: v.tl || "", ci: v.ci, rar: v.rar || "", mv: v.mv, yr: v.yr || "", art: v.art || "", rl: !!v.rl, lang: (r.language || "EN").toUpperCase(), signed: r.signed || "", grade: r.grade || "", proof: r.proof || "", variant: r.variant || ""};   // idx: order added (newest = highest)   // its value when first priced: "since added"
   });
 }
 // ---- ⬇ Export to Excel: My Cards / Sealed Product / Secret Lair orders, one sheet each (or all together with a Summary)
@@ -6287,13 +6288,14 @@ function renderCOL(){
     <div id="colWaiting"></div>
     <div class="cv-views" role="group" aria-label="Views">${VIEWS.map(([k, l, n, tip]) => `<button type="button" class="btn small${COL.view === k ? "" : " ghost"}" data-cview="${k}" title="${esc(tip)}">${l}${n != null ? ` <b>${n}</b>` : ""}</button>`).join("")}
       ${COL.layout === "binder" && !READONLY ? `<button type="button" class="btn small${COL.sel ? "" : " ghost"}" id="colSelBtn" style="margin-left:auto" title="Tick several cards, then move them to another binder">${COL.sel ? "Done Selecting" : "Select"}</button>` : ""}<span class="seg cv-layout" role="group" aria-label="Layout"${COL.layout === "binder" && !READONLY ? "" : ' style="margin-left:auto"'}><button type="button" class="btn small${COL.layout === "binder" ? " ghost" : ""}" data-clayout="list">☰ List</button><button type="button" class="btn small${COL.layout === "binder" ? "" : " ghost"}" data-clayout="binder">▦ Binder</button></span>
-      <input id="colQ" type="search" placeholder="Find a card…" value="${esc(COL.q)}" style="min-width:160px;flex:0 1 220px"></div>
+      <input id="colQ" type="search" placeholder="Find a card…  s:leg  usd>50" value="${esc(COL.q)}" style="min-width:160px;flex:0 1 240px" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" class="btn ghost small" id="colQHelp" title="Search words">?</button></div>
     ${COL.back ? `<div class="row" style="gap:8px;margin:6px 0 0"><span class="mut" style="font-size:12.5px">Showing your copies of <b>${esc(COL.q)}</b> · Back returns to ${esc(COL.back.name)}</span></div>` : ""}
     <p class="mut" id="colViewTip" style="font-size:12px;margin:4px 0 8px">${esc((VIEWS.find(v => v[0] === COL.view) || [])[3] || "")}</p>
     <div class="panel scroll${COL.layout === "binder" ? " is-binder" : ""}" id="colPanel"><span class="status" id="colCount"></span><div class="tiles" id="colTiles"></div><table id="colTable" class="desk-table"></table><div class="binder" id="colBinder"></div>
       <div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost small" id="colMore" hidden>Show More</button></div></div>`;
   if ($("#colSumTog")) $("#colSumTog").addEventListener("click", () => { COL.sumOpen = !COL.sumOpen; store.set("pd_col_sum", COL.sumOpen ? "1" : ""); renderCOL(); });
   $("#colQ").addEventListener("input", e => { COL.q = e.target.value; COL.limit = 150; renderCOLList(); });
+  $("#colQHelp").addEventListener("click", openSearchWords);
   // picking a view (again) drops any column sort you clicked, so each view shows its own order - Recently added = the order you entered them
   box.querySelectorAll("[data-cview]").forEach(b => b.addEventListener("click", () => { COL.view = b.dataset.cview; COL.limit = 150; COL.showBulk = false; delete TSORT["colTable"]; renderCOL(); }));
   $("#colMore").addEventListener("click", () => { COL.limit += 300; renderCOLList(); });
@@ -6357,7 +6359,8 @@ function renderCOLList(){
   const inView = i => v === "all" ? true : v === "singles" ? i.kind === "card" : v === "sell" ? colSellable(i) : v === "extra" ? i.kind === "card" && copies[(i.name + "|" + i.set).toLowerCase()] >= 4
     : v === "recent" ? i.kind === "card" && colNewest(i) >= recent : v === "listed" ? i.status === "listed" : v === "sealed" ? i.kind === "sealed"
     : v === "bulk" ? i.kind === "card" && i.value_each != null && i.value_each < BULK_EACH : true;
-  let rows = colAll().filter(i => !i.ordered && inView(i) && (!q || (i.name + " " + (i.set || "") + " " + (i.set_name || "") + " " + (i.notes || "") + " " + (i.meta || "")).toLowerCase().includes(q)))
+  const hit = cqMatcher(COL.q, copies);
+  let rows = colAll().filter(i => !i.ordered && inView(i) && hit(i))
     .sort(v === "recent" ? (a, b) => (b.idx ?? -1) - (a.idx ?? -1) : (a, b) => (b.value || 0) - (a.value || 0));
   // All, no search: the cheap cards fold into one Bulk line at the end (tap to open)
   const isBulk = i => i.kind === "card" && i.value_each != null && i.value_each < BULK_EACH;
@@ -6922,6 +6925,70 @@ function importCSV(file){
     markDirty("collection"); renderCOL(); toast(`Imported ${n} rows from ${file.name}. They get prices on the next morning run (or Run a Scan Now in Setup & Help).`, 6000);
   };
   rd.readAsText(file);
+}
+// ---- My Cards search words: the same words Scryfall uses (s: t: c: r: mv a: year usd lang: cn: is:foil, -word = NOT, "or",
+// !"exact name"), plus a few for things only your collection knows (q: condition, p paid, n copies, w: where from, b: binder).
+const CQ_WORDS = [["s:  e:  set:", "Set", "s:leg · s:legends"], ["t:  type:", "Type", "t:creature · t:goblin"], ["c:  color:", "Color", "c:r · c:wu · c=r (only red) · c:m (multi) · c:c (colorless)"],
+  ["r:  rarity:", "Rarity", "r:m · r:r · r>=r (rare or better)"], ["mv  cmc", "Mana value", "mv>=5 · mv:1"], ["a:  artist:", "Artist", "a:foglio"], ["year", "Year printed", "year<1995 · year:1994"],
+  ["usd  $", "Worth each", "usd>50 · $<5"], ["lang:", "Language", "lang:ja · lang:german"], ["cn:", "Collector number", "cn:161"], ["date", "Date added", "date>2026-11-01 · date:2026-11"],
+  ["is:", "Is…", "is:foil · is:nonfoil · is:etched · is:reserved"], ["- or !", "Not / either / exact", "-t:land · s:leg or s:arn · !\"shivan dragon\""],
+  ["", "Only on your desk", ""], ["q:", "Condition", "q:nm · q:lp,mp"], ["p", "Paid each", "p>10 · p=0"], ["n", "Copies", "n>1 · n>=4"], ["w:", "Where from", "w:ebay"], ["b:", "Binder", "b:trade"],
+  ["is:", "Is…", "is:sig (signed) · is:gr (graded) · is:dup (2+ copies) · is:new (30 days) · is:list (listed) · is:np (no price yet) · is:proof · is:sealed"]];
+const CQ_ALIAS = {e: "s", set: "s", edition: "s", type: "t", color: "c", colour: "c", rarity: "r", cmc: "mv", manavalue: "mv", artist: "a", y: "year", "$": "usd", l: "lang", language: "lang",
+  number: "cn", d: "date", cond: "q", condition: "q", paid: "p", copies: "n", binder: "b"};
+const CQ_NUM = {usd: i => i.value_each, p: i => i.cost_each, n: i => i.left, year: i => +i.yr || null, mv: i => i.mv};
+const CQ_TEXT = ["s", "t", "c", "r", "q", "a", "lang", "w", "b", "date", "cn", "is"];
+const CQ_COND = {n: "NM", nm: "NM", l: "LP", lp: "LP", m: "MP", mp: "MP", h: "HP", hp: "HP", d: "DMG", dmg: "DMG"}, CQ_RAR = ["common", "uncommon", "rare", "mythic"];
+function cqParse(q){   // -> groups joined by "or"; each group is a list of terms that must all match
+  const groups = [[]];
+  (String(q || "").toLowerCase().match(/-?(?:[a-z]+|\$)(?:>=|<=|!=|[:=<>])(?:"[^"]*"|\S*)|[-!]?"[^"]*"|\S+/g) || []).forEach(tok => {
+    if (tok === "or"){ if (groups[groups.length - 1].length) groups.push([]); return; }
+    if (tok === "and") return;
+    const out = groups[groups.length - 1], m = tok.match(/^(-?)([a-z]+|\$)(>=|<=|!=|[:=<>])(.*)$/), key = m && (CQ_ALIAS[m[2]] || m[2]);
+    if (m && (CQ_NUM[key] || CQ_TEXT.includes(key))){ const v = m[4].replace(/"/g, "").trim();
+      if (v) out.push({neg: !!m[1] !== (m[3] === "!="), key, op: m[3] === "!=" ? ":" : m[3], vals: v.split(",").map(x => x.trim()).filter(Boolean)}); return; }
+    const neg = tok.length > 1 && tok[0] === "-", exact = tok.length > 1 && tok[0] === "!", w = (neg || exact ? tok.slice(1) : tok).replace(/"/g, "").trim();
+    if (w) out.push({neg, key: exact ? "!" : "", vals: [w]});
+  });
+  return groups.filter(g => g.length);
+}
+function cqMatcher(q, copies){
+  const groups = cqParse(q); if (!groups.length) return () => true;
+  const recent = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), cmp = (a, op, b) => a == null || isNaN(b) ? false : op === ">" ? a > b : op === "<" ? a < b : op === ">=" ? a >= b : op === "<=" ? a <= b : a === b;
+  const scmp = (a, op, v) => !a ? false : op === ":" || op === "=" ? a.startsWith(v) : op === ">" ? a > v : op === ">=" ? a >= v : op === "<=" ? a <= v : a < v;
+  const one = (i, t, v) => { const k = t.key;
+    if (!k) return (i.name + " " + (i.set || "") + " " + (i.set_name || "") + " " + (i.notes || "") + " " + (i.meta || "")).toLowerCase().includes(v);
+    if (k === "!") return (i.name || "").toLowerCase() === v;
+    if (CQ_NUM[k]) return cmp(CQ_NUM[k](i), t.op, parseFloat(v.replace(/[$,]/g, "")));
+    if (k === "s") return (i.set || "").toLowerCase() === v || (i.set_name || "").toLowerCase().includes(v);
+    if (k === "t") return (i.tl || i.meta || "").toLowerCase().includes(v);
+    if (k === "c"){ if (i.ci == null || i.kind !== "card") return false; if (v === "c" || v === "colorless") return i.ci === ""; if (v === "m" || v === "multicolor") return i.ci.length > 1;
+      const names = {white: "w", blue: "u", black: "b", red: "r", green: "g"}, want = [...(names[v] || v)].filter(x => "wubrg".includes(x)), has = [...i.ci]; if (!want.length) return false;
+      return t.op === "=" ? want.length === has.length && want.every(x => has.includes(x)) : t.op === "<=" ? has.every(x => want.includes(x)) : t.op === "<" ? has.every(x => want.includes(x)) && has.length < want.length
+        : t.op === ">" ? want.every(x => has.includes(x)) && has.length > want.length : want.every(x => has.includes(x)); }
+    if (k === "r"){ const a = CQ_RAR.indexOf(i.rar), b = CQ_RAR.findIndex(x => x[0] === v[0]); if (!i.rar) return false; if (a < 0 || b < 0) return i.rar[0] === v[0];
+      return t.op === ">" ? a > b : t.op === "<" ? a < b : t.op === ">=" ? a >= b : t.op === "<=" ? a <= b : a === b; }
+    if (k === "q") return i.kind === "card" && (i.condition || "NM").toUpperCase() === (CQ_COND[v] || v.toUpperCase());
+    if (k === "a") return (i.art || "").toLowerCase().includes(v);
+    if (k === "lang") return !!i.lang && (i.lang.toLowerCase() === v || COL_LANGS.some(([c, n]) => c === i.lang && n.toLowerCase().startsWith(v)) || (v === "jp" && i.lang === "JA"));
+    if (k === "w") return (i.source || "").toLowerCase().includes(v);
+    if (k === "b") return (i.binder || "") === v || binderName(i.binder || "").toLowerCase().includes(v);
+    if (k === "cn") return String(i.number || "").toLowerCase() === v;
+    if (k === "date") return scmp(i.acquired || "", t.op, v);
+    if (k === "is") return v === "foil" ? (i.finish || "nonfoil") === "foil" : v === "nonfoil" ? (i.finish || "nonfoil") === "nonfoil" : v === "etched" ? i.finish === "etched"
+      : v === "rl" || v.startsWith("res") ? !!i.rl : v.startsWith("sig") ? !!i.signed : v.startsWith("gr") ? !!i.grade
+      : v === "dup" ? (copies[(i.name + "|" + i.set).toLowerCase()] || 0) >= 2 : v === "new" ? i.kind === "card" && colNewest(i) >= recent : v.startsWith("list") ? i.status === "listed"
+      : v === "np" ? i.value_each == null : v === "proof" ? i.proof === "artist" : v === "sealed" ? i.kind === "sealed" : false;
+    return false; };
+  return i => groups.some(g => g.every(t => t.vals.some(v => one(i, t, v)) !== t.neg));
+}
+function openSearchWords(){
+  openModal(`<h3>Search Words</h3><p class="mut" style="font-size:13px;margin:4px 0 10px">Type a name as always. Add short words to narrow it - put a space between them.<br>
+      These are the same words Scryfall uses, plus a few for your own collection. Example: <code>dragon s:leg usd>20 -is:foil</code></p>
+    <table class="desk-table" style="font-size:13.5px"><tbody>${CQ_WORDS.map(([k, what, ex]) => k ? `<tr><td style="white-space:nowrap"><code>${esc(k)}</code></td><td style="white-space:nowrap"><b>${esc(what)}</b></td><td class="mut">${esc(ex)}</td></tr>` : `<tr><td colspan="3" style="padding-top:10px"><b>${esc(what)}</b></td></tr>`).join("")}</tbody></table>
+    <p class="mut" style="font-size:12px;margin:8px 0 0">Type, color, rarity, year and artist come with each price update - a card added today gets them on the next one.</p>
+    <div class="acts"><button class="btn" id="swOk" type="button">OK</button></div>`);
+  $("#swOk").addEventListener("click", closeModal);
 }
 // ---- Import Photos: photos of binder pages -> Loupe reads the cards -> you confirm each one (nothing is added until you do)
 // The photos go to the server, a reader on GitHub splits each page into pockets, reads the names and picks the printings,
