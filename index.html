@@ -433,6 +433,12 @@ select option{background:var(--panel);color:var(--ink)}
 .cv-box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
 .cv-k{font-size:11.5px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}.cv-v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25}.cv-s{font-size:12px;color:var(--muted)}
 .cv-add{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pi-list{max-height:62vh;overflow:auto;margin:0 -4px;padding:0 4px}.pi-row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line, #8883)}.pi-row.need{background:linear-gradient(90deg,#d08a2c22,transparent 60%)}
+.pi-pics{display:flex;gap:6px;flex:none}.pi-pics img,.pi-q{width:84px;height:117px;object-fit:cover;border-radius:5px;background:#8882}.pi-q{display:flex;align-items:center;justify-content:center;font-size:30px;color:var(--muted)}
+.pi-info{flex:1 1 200px;min-width:0;font-size:13.5px}.pi-flag{color:#b86a00;font-size:12.5px;margin-top:3px}.pi-note{font-size:12px;margin-top:3px}.pi-alts{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.pi-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:7px}.pi-ctl select{width:auto;min-width:104px;padding:4px 6px}.pi-acts{display:flex;flex-direction:column;gap:5px;flex:none}
+.pi-page{margin:8px 0 0;font-size:13px}.pi-page>summary{cursor:pointer;font-weight:600}.pi-page img{max-width:100%;border-radius:6px;margin-top:6px}
+@media (max-width:560px){.pi-row{flex-wrap:wrap}.pi-acts{flex-direction:row;width:100%;justify-content:flex-end}.pi-pics img,.pi-q{width:66px;height:92px}}
 .cv-views{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}
 tr.cv-bulk td{background:var(--soft)}
 tr.cv-lot td{background:var(--soft);font-size:13px}
@@ -1430,7 +1436,7 @@ const BUSY = {n: 0, labels: [], t: null, quiet: 0};
 // a background refresh of the data (new prices, coming back to the tab): no full-screen "Refreshing…" card over what you're doing
 function quietLoad(){ BUSY.quiet++; return loadAll().catch(() => {}).finally(() => { BUSY.quiet = Math.max(0, BUSY.quiet - 1); }); }
 const BUSY_TEXT = {loadAll: "Loading your latest data…", loadSecretLair: "Loading Secret Lair…",
-  readFiles: "" /* background reads (status checks, Loupe's numbers, the Quick pool) never cover the screen */, saveFile: "", runWorkflow: "Starting the update…", login: "Signing in…", scryfall: "", signUp: "Creating your account…", accountsInfo: "", changePassword: "Saving…", checkListing: "Checking the listing on eBay…", setMute: "Saving…", accountsSet: "Saving…", accountReset: "Saving…", accountRemove: "Saving…"};
+  readFiles: "" /* background reads (status checks, Loupe's numbers, the Quick pool) never cover the screen */, saveFile: "", runWorkflow: "Starting the update…", login: "Signing in…", scryfall: "", signUp: "Creating your account…", accountsInfo: "", changePassword: "Saving…", checkListing: "Checking the listing on eBay…", setMute: "Saving…", accountsSet: "Saving…", accountReset: "Saving…", accountRemove: "Saving…", importPhoto: "", importStart: ""};
 const BUSY_HEAD = {login: "Signing in… please wait", signUp: "Creating your account… please wait", changePassword: "Saving… please wait", runWorkflow: "Starting… please wait"};
 function busy(on, fn){
   if (on){ BUSY.n++; BUSY.labels.push(fn); } else { BUSY.n = Math.max(0, BUSY.n - 1); const i = BUSY.labels.indexOf(fn); if (i >= 0) BUSY.labels.splice(i, 1); }
@@ -1620,6 +1626,7 @@ async function saveAll(){
   if (!DBX.loaded){ S.dirty.delete("dboxes"); S.dirty.delete("dbcat"); }
   if (ROLE !== "owner") S.dirty.delete("dbcat");   // the deck box list itself: only you edit it
   if (!DK.loaded) S.dirty.delete("decks");
+  if (!PIMP.loaded) S.dirty.delete("pimp");
   if (ROLE === "peek"){ S.dirty.clear(); return; }   // look-only: nothing is ever saved (the server refuses too)
   if (!(SL.upcoming && SL.upcoming.length) && !SL.upSha) S.dirty.delete("upcoming");
   const ok0 = S.dirty.delete.bind(S.dirty); S.dirty.delete = f => { done.add(f); return ok0(f); };
@@ -1664,6 +1671,9 @@ async function saveAll(){
       COL.goalsSha = await putMerged("collection/sets.csv", COL.goalsSha, () => toCSV(GOAL_COLS, COL.goals),
         rows => rows.forEach(r => { if (r.set && !COL.goals.some(x => (x.set || "").toLowerCase() === r.set.toLowerCase())) COL.goals.push(r); }), "Update set goals (Price Desk)");
       if (SD.loaded) SD.sha = await putIfChanged("collection/sealed.csv", toCSV(SEALED_COLS, SD.rows), SD.sha, "Update sealed product (Price Desk)"); }
+    if (S.dirty.has("pimp")){ S.dirty.delete("pimp");   // which cards from your photos were added or skipped
+      PIMP.decSha = await putMerged("collection/photo_imports.csv", PIMP.decSha, () => toCSV(PIMP_COLS, PIMP.dec),
+        rows => { const mine = new Set(PIMP.dec.map(r => r.key)); rows.forEach(r => { if (r.key && !mine.has(r.key)) PIMP.dec.push(r); }); }, "Photo import answers (Price Desk)"); }
     if (S.dirty.has("dealcond")){ S.dirty.delete("dealcond");
       DC.sha = await putMerged("collection/deal_condition.csv", DC.sha, () => toCSV(DC_COLS, Object.entries(DC.map).map(([url, v]) => ({url, condition: v.c || "", card: v.card || "", at: v.at || "", listed: v.listed || "", ai: v.ai || "", seller: v.seller || "", title: v.title || "", note: v.note || "", fault: v.fault || "", variant: v.v || "", variant_price: v.vp || "", marks: v.m || ""}))),
         rows => rows.forEach(r => { if (r.url && !DC.map[r.url]) DC.map[r.url] = {c: r.condition, card: r.card, at: r.at, listed: r.listed, ai: r.ai, seller: r.seller, title: r.title, note: r.note, fault: r.fault, v: r.variant || "", vp: r.variant_price || "", m: r.marks || ""}; }), "Adjust deal conditions (Price Desk)"); }
@@ -5590,7 +5600,7 @@ async function loadCOL(force){
     COL.goals = g("collection/sets.csv").text ? parseCSV(g("collection/sets.csv").text) : []; COL.goalsSha = g("collection/sets.csv").sha;
     if (mergeGoals() | mergeDupRows()) markDirty("collection");   // a set is completed in every version: one goal per set (non-foil + foil + etched)
     await loadSDFiles();   // sealed product (accounts keep their own, like the collection)
-    COL.loaded = true;
+    COL.loaded = true; pimpLoad();
   }catch(e){ COL.error = e.message; }
   COL.loading = false; renderCOL(); if (document.querySelector("#tab-sets.on")) renderSETS(); if (document.querySelector("#tab-sealed.on")) renderSD(); if (document.querySelector("#tab-decks.on") && typeof renderDECKS === "function") renderDECKS();
   if (SL.ordersOpen && typeof renderSLOrders === "function") renderSLOrders();
@@ -6270,8 +6280,10 @@ function renderCOL(){
       <button class="btn ghost" id="colPaste" type="button" title="Paste a list - one card per line">Paste a List</button>
       ${COL.binder ? "" : `<button class="btn ghost" id="colAddS" type="button">+ Add Sealed</button>`}
       <label class="btn ghost" style="cursor:pointer">Import CSV<input type="file" id="colImport" accept=".csv,text/csv" hidden></label>
+      ${ROLE === "owner" ? `<label class="btn ghost" style="cursor:pointer" title="Photos of binder pages - Loupe reads the cards, you confirm them">📷 Import Photos<input type="file" id="colPhotos" accept="image/*" multiple hidden></label>` : ""}
       <button class="btn ghost" id="colExport" type="button" title="Download your cards, sealed product and Secret Lair orders as an Excel file">⬇ Export</button>
     </div>
+    <div id="colImports"></div>
     <div id="colWaiting"></div>
     <div class="cv-views" role="group" aria-label="Views">${VIEWS.map(([k, l, n, tip]) => `<button type="button" class="btn small${COL.view === k ? "" : " ghost"}" data-cview="${k}" title="${esc(tip)}">${l}${n != null ? ` <b>${n}</b>` : ""}</button>`).join("")}
       ${COL.layout === "binder" && !READONLY ? `<button type="button" class="btn small${COL.sel ? "" : " ghost"}" id="colSelBtn" style="margin-left:auto" title="Tick several cards, then move them to another binder">${COL.sel ? "Done Selecting" : "Select"}</button>` : ""}<span class="seg cv-layout" role="group" aria-label="Layout"${COL.layout === "binder" && !READONLY ? "" : ' style="margin-left:auto"'}><button type="button" class="btn small${COL.layout === "binder" ? " ghost" : ""}" data-clayout="list">☰ List</button><button type="button" class="btn small${COL.layout === "binder" ? "" : " ghost"}" data-clayout="binder">▦ Binder</button></span>
@@ -6292,7 +6304,8 @@ function renderCOL(){
   if ($("#colAddS")) $("#colAddS").addEventListener("click", () => { if (!SL.data && typeof loadSL === "function") loadSL(); openSDEdit(null); });
   wireBinderChips(box, () => { renderCOL(); renderSETS(); });
   $("#colImport").addEventListener("change", e => importCSV(e.target.files[0]));
-  renderColWaiting(); renderCOLList();
+  if ($("#colPhotos")) $("#colPhotos").addEventListener("change", e => { const fs = [...e.target.files]; e.target.value = ""; openPhotoImport(fs); });
+  renderColImports(); renderColWaiting(); renderCOLList();
 }
 // the ready-made views: [key, label, count, what it shows]
 function colViews(held){
@@ -6792,7 +6805,7 @@ async function colPrints(name, r){
     done = true; draw(); cache[ck] = all;
   }catch{ if (!stale()) box.innerHTML = tiles.length ? box.innerHTML : `<p class="mut" style="font-size:13px">Couldn't reach Scryfall - type the set code and number instead.</p>`; }
 }
-function openColEdit(id, pre){
+function openColEdit(id, pre, hooks){   // hooks {after(row), back()}: opened from another list (photo import) - one card, then back to it
   const r = id ? COL.inv.find(x => x.id === id) : Object.assign({id: "", name: "", set: "", number: "", finish: "nonfoil", condition: "NM", language: "EN", qty: "1", cost_each: "", acquired: todayAZ(), source: "", status: "owned", list_price: "", notes: "", scryfall_id: "", kind: "card", ref: ""}, pre || {});
   if (!r) return;
   const srcs = whereFrom(COL.inv.map(x => x.source).concat(SD.rows.map(x => x.source)));
@@ -6819,7 +6832,7 @@ function openColEdit(id, pre){
       <div><label for="eCost">Paid each ($)</label><input id="eCost" inputmode="decimal" value="${esc(r.cost_each)}"></div>
       <div><label for="eSrc">Where From</label><input id="eSrc" value="${esc(r.source)}" list="eSrcs" placeholder="e.g. Friend collection"><datalist id="eSrcs">${srcs.map(x => `<option value="${esc(x)}">`).join("")}</datalist></div>
       <div><label for="eAcq">Acquired</label><input id="eAcq" type="date" value="${esc(r.acquired)}"></div>
-      ${isSL ? "" : `<div><label for="eBinder">Binder</label><select id="eBinder">${binderList().map(([k]) => `<option value="${k}"${(id ? binderOf(r) : (COL.binder || "")) === k ? " selected" : ""}>${esc(binderName(k))}</option>`).join("")}</select></div>`}
+      ${isSL ? "" : `<div><label for="eBinder">Binder</label><select id="eBinder">${binderList().map(([k]) => `<option value="${k}"${(id || (pre && pre.binder != null) ? binderOf(r) : (COL.binder || "")) === k ? " selected" : ""}>${esc(binderName(k))}</option>`).join("")}</select></div>`}
       <div><label for="eStat">Status</label><select id="eStat"><option value="owned">Owned</option><option value="ordered">Ordered (On the Way)</option><option value="listed">Listed for Sale</option></select></div>
       <div><label for="eList">Listed at ($)</label><input id="eList" inputmode="decimal" value="${esc(r.list_price)}"></div>
       <div class="full"><label for="eNotes">Notes</label><input id="eNotes" value="${esc(r.notes)}"></div>
@@ -6851,11 +6864,13 @@ function openColEdit(id, pre){
     const ownShow = () => { const on = $("#eProof").checked || !!$("#eVariant").value; $("#eOwnWrap").hidden = !on; return on; };
     $("#eProof").addEventListener("change", e => { if (ownShow() && e.target.checked) $("#eOwn").focus(); });
     $("#eVariant").addEventListener("change", e => { if (ownShow() && e.target.value) $("#eOwn").focus(); }); }
-  $("#eCancel").addEventListener("click", closeModal);
+  $("#eCancel").addEventListener("click", () => { closeModal(); if (hooks && hooks.back) hooks.back(); });
+  if (hooks){ $("#eMore").hidden = true; $("#eNext").hidden = true; if (r.name) colPrints(r.name, r); }
   if (id) $("#eDel").addEventListener("click", e => { if (!e.target.dataset.armed){ e.target.dataset.armed = 1; e.target.textContent = "Tap again to delete"; return; }
     COL.inv = COL.inv.filter(x => x.id !== id); COL.sales = COL.sales.filter(x => x.item_id !== id); if (r.ref) COL.rec = COL.rec.filter(x => x.line_id !== r.ref);
     markDirty("collection"); closeModal(); renderCOL(); });
   const save = more => {
+    if (hooks) more = false;
     fixNum(); const name = $("#eName").value.trim(); if (!name){ toast("Enter a card name."); return false; }
     const upd = {name, finish: $("#eFin").value, qty: String(Math.max(0, parseInt(($("#eQty") || {}).value) || 0)), cost_each: $("#eCost").value.trim(), source: $("#eSrc").value.trim(),
       acquired: $("#eAcq").value, status: $("#eStat").value, list_price: $("#eList").value.trim(), notes: $("#eNotes").value.trim()};
@@ -6868,13 +6883,15 @@ function openColEdit(id, pre){
         if ($("#eGraded").checked && gn && !(+gn >= 1 && +gn <= 10)){ $("#eGradeNum").focus(); toast("A grade goes from 1 to 10 (e.g. 8.5)."); return false; }   // catches a slip like 100
         upd.grade = $("#eGraded").checked || gn ? ($("#eGradeCo").value + (gn ? " " + gn : "")) : "";   // a grade typed in counts even if the box wasn't ticked
  } }
-    if (id) Object.assign(r, upd); else colAddRow(Object.assign({}, r, upd, {id: newId("c-")}));
+    let added = null;
+    if (id) Object.assign(r, upd); else added = colAddRow(Object.assign({}, r, upd, {id: newId("c-")}));
+    if (hooks && hooks.after && added) hooks.after(added);
     markDirty("collection"); renderCOL(); if (document.querySelector("#tab-sets.on")) renderSETS();
     if (more){   // keep the same card filled in for the next copy - usually just a different condition
       addedNote(`${upd.qty} × ${name}${upd.condition ? " · " + upd.condition : ""}${upd.cost_each ? " · " + money(+upd.cost_each) + " each" : ""}`);
       Object.assign(r, {name: upd.name, set: upd.set ?? r.set, number: upd.number ?? r.number, scryfall_id: upd.scryfall_id ?? r.scryfall_id});   // the next copy starts from this card
       $("#eQty").value = "1"; ($("#eCond") || $("#eQty")).focus(); return; }
-    closeModal(); toast("Saved.");
+    closeModal(); toast("Saved."); if (hooks && hooks.back) hooks.back();
   };
   $("#eOk").addEventListener("click", () => save(false));
   if (!id){ $("#eMore").addEventListener("click", () => save(true));
@@ -6905,6 +6922,141 @@ function importCSV(file){
     markDirty("collection"); renderCOL(); toast(`Imported ${n} rows from ${file.name}. They get prices on the next morning run (or Run a Scan Now in Setup & Help).`, 6000);
   };
   rd.readAsText(file);
+}
+// ---- Import Photos: photos of binder pages -> Loupe reads the cards -> you confirm each one (nothing is added until you do)
+// The photos go to the server, a reader on GitHub splits each page into pockets, reads the names and picks the printings,
+// and the list comes back here a few minutes later. What you added or skipped is kept in collection/photo_imports.csv.
+const PIMP = {index: [], pages: {}, dec: [], decSha: null, loaded: false, t: null};
+const PIMP_COLS = ["key", "state", "row", "at"];
+const pimpWait = () => { try{ return JSON.parse(store.get("pd_pimp_wait") || "{}") || {}; }catch{ return {}; } };
+const pimpWaitSet = o => store.set("pd_pimp_wait", JSON.stringify(o));
+const pimpDone = id => PIMP.dec.filter(r => (r.key || "").startsWith(id + "/"));
+async function pimpLoad(){
+  if (ROLE !== "owner") return;
+  try{
+    const f = await GH.readFiles(["data/imports.json", "collection/photo_imports.csv"]);
+    PIMP.index = (JSON.parse((f["data/imports.json"] || {}).text || "{}").imports || []);
+    if (!S.dirty.has("pimp")){ const d = f["collection/photo_imports.csv"] || {}; PIMP.dec = d.text ? parseCSV(d.text) : []; PIMP.decSha = d.sha || null; }
+    PIMP.loaded = true;
+    const w = pimpWait(); let ready = 0;
+    PIMP.index.forEach(x => { if (w[x.id] && (x.read_at || "") >= (w[x.id].start || "")){ delete w[x.id]; delete PIMP.pages[x.id]; ready += x.status === "ready" ? 1 : 0; } });
+    if (ready){ pimpWaitSet(w); toast("📷 Your photos are read - Review them on My Cards.", 6000); } else pimpWaitSet(w);
+  }catch(e){}
+  renderColImports(); clearTimeout(PIMP.t);
+  if (Object.keys(pimpWait()).length) PIMP.t = setTimeout(pimpLoad, document.hidden ? 60000 : 30000);
+}
+function renderColImports(){
+  const box = $("#colImports"); if (!box) return;
+  if (ROLE !== "owner" || !PIMP.loaded){ box.innerHTML = ""; return; }
+  const w = pimpWait(), rows = [], pl = (n, a) => `${n} ${a}${n === 1 ? "" : "s"}`;
+  const row = (main, sub, btn) => `<div class="bdl-row" style="cursor:default"><span><b>${main}</b> <span class="mut">${sub}</span></span><span style="margin-left:auto;white-space:nowrap">${btn}</span></div>`;
+  Object.entries(w).forEach(([id, x]) => { const late = Date.now() - x.at > 20 * 60000;
+    rows.push(row(`Reading ${pl(x.pages, "page")}…`, `${esc(binderName(x.binder || ""))} · ${late ? "taking longer than it should" : "about 5 minutes - keep working, it shows up here"}`,
+      late ? `<span class="btn small" role="button" data-pi-again="${esc(id)}">Try Again</span>` : "")); });
+  PIMP.index.filter(x => !w[x.id]).forEach(x => {
+    const done = pimpDone(x.id);
+    if (done.some(r => r.state === "cleared")) return;
+    if (x.status !== "ready" || !x.cards){
+      rows.push(row(x.status !== "ready" ? "Those photos couldn't be read" : "No cards found on those photos", esc(x.status !== "ready" ? (x.error || "") : "One binder page per photo, straight on, works best"),
+        `${x.status !== "ready" ? `<span class="btn small ghost" role="button" data-pi-again="${esc(x.id)}">Try Again</span> ` : ""}<span class="btn small ghost" role="button" data-pi-clear="${esc(x.id)}">Clear</span>`));
+      return; }
+    const left = x.cards - done.filter(r => r.state !== "cleared").length;
+    if (left > 0) rows.push(row(`${pl(left, "card")} to confirm`, `${esc(binderName(x.binder || ""))} · ${pl((x.pages || []).length, "page")}${x.at ? " · sent " + esc(azFmt(x.at + "Z", {month: "short", day: "numeric"})) : ""}`,
+      `<span class="btn small" role="button" data-pi-review="${esc(x.id)}">Review</span>`));
+  });
+  box.innerHTML = rows.length ? `<div class="panel cv-wait" style="border-left:4px solid #3b82c4"><b>📷 From your photos</b><div class="bdl-list" style="margin-top:6px;grid-template-columns:minmax(0,1fr)">${rows.join("")}</div></div>` : "";
+  box.querySelectorAll("[data-pi-review]").forEach(b => b.addEventListener("click", () => openPimpReview(b.dataset.piReview)));
+  box.querySelectorAll("[data-pi-clear]").forEach(b => b.addEventListener("click", () => { pimpDecide(b.dataset.piClear + "/0/0", "cleared"); renderColImports(); }));
+  box.querySelectorAll("[data-pi-again]").forEach(b => b.addEventListener("click", async () => { const id = b.dataset.piAgain, ww = pimpWait(), x = PIMP.index.find(y => y.id === id) || {};
+    try{ await server("importStart", id); ww[id] = {at: Date.now(), start: new Date().toISOString().slice(0, 16), pages: (ww[id] || {}).pages || (x.pages || []).length || 1, binder: (ww[id] || {}).binder || x.binder || ""}; pimpWaitSet(ww); toast("Reading them again."); pimpLoad(); }
+    catch(e){ toast("Couldn't start: " + pimpErr(e), 7000); } }));
+}
+const pimpErr = e => { const m = (e && e.message) || String(e); return /unknown request/i.test(m) ? "the server needs its update first - reload the desk while signed in as admin" : m; };
+function openPhotoImport(files){
+  files = files.filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|webp)$/i.test(f.name)).slice(0, 20);
+  if (!files.length) return;
+  openModal(`<h3>📷 Import Photos</h3><p class="mut" style="font-size:13px;margin:4px 0 10px">${files.length} photo${files.length === 1 ? "" : "s"} chosen. One binder page per photo, straight on, fronts showing, no flash glare across the names.
+      Loupe reads each card and suggests the printing and condition - nothing is added until you confirm it.</p>
+    <div class="grid"><div><label for="piBinder">Binder</label><select id="piBinder">${binderList().map(([k]) => `<option value="${k}"${(COL.binder || "") === k ? " selected" : ""}>${esc(binderName(k))}</option>`).join("")}</select></div>
+      <div><label for="piSrc">Where From</label><input id="piSrc" placeholder="optional"></div></div>
+    <p class="mut" id="piStat" style="font-size:13px;min-height:18px;margin:10px 0 0"></p>
+    <div class="acts"><button class="btn ghost" id="piCancel" type="button">Cancel</button><button class="btn" id="piGo" type="button">Read ${files.length === 1 ? "This Page" : "These " + files.length + " Pages"}</button></div>`);
+  $("#piCancel").addEventListener("click", closeModal);
+  // names are small print: keep the photo big (2600 px on the long side), unlike the deck box pictures
+  const shrink = file => new Promise((res, rej) => { const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => { const sc = Math.min(1, 2600 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg", 0.88).split(",")[1]); };
+    img.onerror = () => { URL.revokeObjectURL(u); rej(new Error(file.name + " isn't a picture this browser can open.")); }; img.src = u; });
+  $("#piGo").addEventListener("click", async () => {
+    const id = "pi-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), binder = $("#piBinder").value, src = $("#piSrc").value.trim(), go = $("#piGo"), st = $("#piStat");
+    go.disabled = true; $("#piCancel").disabled = true; $("#piBinder").disabled = true;
+    try{
+      for (const [i, f] of files.entries()){ st.textContent = `Sending page ${i + 1} of ${files.length}…`; await server("importPhoto", id, i + 1, await shrink(f)); }
+      st.textContent = "Starting the reader…";
+      await server("importStart", id, binder, src, files.length);
+      const w = pimpWait(); w[id] = {at: Date.now(), start: new Date().toISOString().slice(0, 16), pages: files.length, binder}; pimpWaitSet(w);
+      closeModal(); toast("Sent. Loupe is reading them - about 5 minutes. The list shows up on My Cards.", 7000); pimpLoad();
+    }catch(e){ st.textContent = "Couldn't send: " + pimpErr(e); go.disabled = false; $("#piCancel").disabled = false; }
+  });
+}
+function pimpDecide(key, state, row){
+  PIMP.dec = PIMP.dec.filter(r => r.key !== key); PIMP.dec.push({key, state, row: row || "", at: new Date().toISOString().slice(0, 16)}); markDirty("pimp");
+}
+async function openPimpReview(id){
+  const imp = PIMP.index.find(x => x.id === id); if (!imp) return;
+  if (!PIMP.pages[id]){
+    openModal(`<h3>📷 Cards From Your Photos</h3><p class="mut">Loading…</p>`, true);
+    try{ const paths = (imp.pages || []).map(k => `data/import_${id}_p${k}.json`), got = {};
+      for (let i = 0; i < paths.length; i += 8) Object.assign(got, await GH.readFiles(paths.slice(i, i + 8)));
+      PIMP.pages[id] = paths.map(p => { try{ return JSON.parse((got[p] || {}).text || "null"); }catch{ return null; } }).filter(Boolean);
+    }catch(e){ closeModal(); return toast("Couldn't load the list: " + e.message, 6000); }
+  }
+  pimpDraw(id);
+}
+function pimpDraw(id){
+  const imp = PIMP.index.find(x => x.id === id), pages = PIMP.pages[id] || [], dec = new Map(pimpDone(id).map(r => [r.key, r]));
+  const all = pages.flatMap(p => p.cards.map(c => ({p, c, key: `${id}/${p.page}/${c.cell}`}))), open = all.filter(x => !dec.has(x.key));
+  const nAdd = [...dec.values()].filter(r => r.state === "added").length, nSkip = [...dec.values()].filter(r => r.state === "skipped").length;
+  const sure = open.filter(x => x.c.name && x.c.set && x.c.sure);
+  const FIN = {nonfoil: "Non-Foil", foil: "Foil", etched: "Etched"};
+  const card = ({c, key}) => { const fins = (c.finishes && c.finishes.length ? c.finishes : ["nonfoil", "foil", "etched"]), cond = c.cond || "NM", alts = c.alts || [];
+    const flag = !c.name ? `<div class="pi-flag">Loupe couldn't read the name${c.read ? ` <span class="mut">(saw “${esc(c.read)}”)</span>` : ""} - tap Name It.</div>`
+      : !c.set ? `<div class="pi-flag">Pick the printing - tap Change.</div>`
+      : c.printed ? `<div class="mut pi-note">Read off the card: ${esc(c.printed)}</div>`
+      : !c.sure ? `<div class="pi-flag">${alts.length ? "Check the printing - if it's another, tap it:" : "Check the printing."}</div>` : "";
+    return `<div class="pi-row${c.name && c.set && c.sure ? "" : " need"}" data-k="${esc(key)}">
+      <div class="pi-pics"><img src="data:image/jpeg;base64,${c.crop}" alt="Your photo" title="Your photo - pocket ${c.cell}">${c.img ? `<img src="${esc(c.img)}" loading="lazy" alt="Loupe's pick" title="Loupe's pick">` : `<div class="pi-q">?</div>`}</div>
+      <div class="pi-info"><div><b>${esc(c.name || "Name not read")}</b>${c.set ? ` <span class="mut">${esc(c.set.toUpperCase())} #${esc(c.num)} · ${esc(c.set_name || "")}${c.t ? " · " + esc(c.t) : ""}</span>` : ""}</div>
+        ${flag}${c.name && alts.length ? `<div class="pi-alts">${alts.map((a, i) => `<button type="button" class="btn small ghost" data-pi-alt="${i}" title="${esc(a.set_name || "")}${a.t ? " · " + esc(a.t) : ""}">${esc(a.set.toUpperCase())} #${esc(a.num)}${a.t ? " · " + esc(a.t) : ""}</button>`).join("")}</div>` : ""}
+        ${c.name && c.set ? `<div class="pi-ctl"><select data-pi-fin aria-label="Finish"${fins.length < 2 ? " disabled" : ""}>${fins.map(f => `<option value="${f}"${(c.finish || fins[0]) === f ? " selected" : ""}>${FIN[f] || f}</option>`).join("")}</select>
+          <span class="seg" title="${c.cond ? "Loupe's suggestion is filled in - change it if it's off" : "Loupe had no suggestion - pick one"}">${COND_LIST.map(g => `<button type="button" class="btn small${g === cond ? "" : " ghost"}" data-pi-cond="${g}">${g}</button>`).join("")}</span></div>` : ""}</div>
+      <div class="pi-acts">${c.name && c.set ? `<button type="button" class="btn small" data-pi-add>Add</button>` : ""}<button type="button" class="btn small${c.name && c.set ? " ghost" : ""}" data-pi-chg>${c.name ? "Change" : "Name It"}</button><button type="button" class="btn small ghost" data-pi-skip>Skip</button></div></div>`; };
+  openModal(`<h3>📷 Cards From Your Photos</h3>
+    <p class="mut" style="font-size:13px;margin:4px 0 8px">Going into <b>${esc(binderName(imp.binder || ""))}</b>. Left: your photo. Right: Loupe's pick. Condition and printing are suggestions - fix anything that's off, then Add.
+      <b>${open.length}</b> to go${nAdd ? ` · ${nAdd} added` : ""}${nSkip ? ` · ${nSkip} skipped` : ""}.</p>
+    ${open.length ? "" : `<p><b>All done.</b> Every card from these photos is added or skipped.</p>`}
+    <div class="pi-list">${pages.map(p => { const its = open.filter(x => x.p === p); return its.length ? `<details class="pi-page"><summary>Page ${p.page} · ${its.length} to go <span class="mut">- tap to see the photo with its pockets numbered</span></summary><img src="data:image/jpeg;base64,${p.page_img}" alt="Page ${p.page}"></details>${its.map(card).join("")}` : ""; }).join("")}</div>
+    <div class="acts">${nSkip ? `<button class="btn ghost" id="piUnskip" type="button" style="margin-right:auto">Bring Back ${nSkip} Skipped</button>` : ""}<button class="btn ghost" id="piClose" type="button">Close</button>${sure.length > 1 ? `<button class="btn" id="piAll" type="button" title="Adds the cards with no question mark, as shown">Add All ${sure.length} Sure Cards</button>` : ""}</div>`, true);
+  const body = $("#colModalBody"), find = el => { const k = el.closest(".pi-row").dataset.k; return all.find(x => x.key === k); };
+  const mk = c => ({id: newId("c-"), binder: imp.binder || "", name: c.name, set: c.set, number: c.num, finish: c.finish || (c.finishes || [])[0] || "nonfoil", condition: c.cond || "NM", language: "EN", qty: "1", cost_each: "",
+    acquired: todayAZ(), source: imp.source || "", status: "owned", list_price: "", notes: "", scryfall_id: c.id || "", kind: "card", ref: ""});
+  const add = x => { const r = colAddRow(mk(x.c)); pimpDecide(x.key, "added", r.id); };
+  const after = () => { markDirty("collection"); renderCOL(); pimpDraw(id); };
+  $("#piClose").addEventListener("click", () => { closeModal(); renderColImports(); });
+  if ($("#piAll")) $("#piAll").addEventListener("click", () => { sure.forEach(add); toast(`Added ${sure.length} cards to ${binderName(imp.binder || "")}.`, 4000); after(); });
+  if ($("#piUnskip")) $("#piUnskip").addEventListener("click", () => { PIMP.dec = PIMP.dec.filter(r => !((r.key || "").startsWith(id + "/") && r.state === "skipped")); markDirty("pimp"); pimpDraw(id); });
+  body.querySelector(".pi-list").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b || !b.closest(".pi-row")) return; const x = find(b), c = x.c;
+    if (b.dataset.piAlt != null){ const a = c.alts[+b.dataset.piAlt], old = {id: c.id, set: c.set, num: c.num, set_name: c.set_name, img: c.img, t: c.t, finishes: c.finishes};
+      c.alts = c.alts.filter(y => y !== a).concat(old.set ? [old] : []); Object.assign(c, a, {sure: true, why: "", printed: ""});
+      c.finish = (a.finishes || []).includes(c.finish) ? c.finish : (a.finishes || []).includes("nonfoil") || !(a.finishes || []).length ? "nonfoil" : a.finishes[0]; return pimpDraw(id); }
+    if (b.dataset.piCond){ c.cond = b.dataset.piCond; b.parentNode.querySelectorAll("[data-pi-cond]").forEach(y => y.classList.toggle("ghost", y !== b)); return; }
+    if (b.dataset.piAdd != null){ add(x); return after(); }
+    if (b.dataset.piSkip != null){ pimpDecide(x.key, "skipped"); return pimpDraw(id); }
+    if (b.dataset.piChg != null) openColEdit(null, {name: c.name || "", set: c.set || "", number: c.num || "", finish: c.finish || "nonfoil", condition: c.cond || "NM", binder: imp.binder || "", source: imp.source || "", scryfall_id: c.id || ""},
+      {after: r => pimpDecide(x.key, "added", r.id), back: () => openPimpReview(id)});
+  });
+  body.querySelector(".pi-list").addEventListener("change", e => { if (e.target.matches("[data-pi-fin]")) find(e.target).c.finish = e.target.value; });
 }
 // keep sticky table headers just under the top bar
 (function(){ const h = document.querySelector("header"); const set = () => document.documentElement.style.setProperty("--hdr-h", h.offsetHeight + "px");
