@@ -6950,8 +6950,8 @@ function renderColImports(){
   if (ROLE !== "owner" || !PIMP.loaded){ box.innerHTML = ""; return; }
   const w = pimpWait(), rows = [], pl = (n, a) => `${n} ${a}${n === 1 ? "" : "s"}`;
   const row = (main, sub, btn) => `<div class="bdl-row" style="cursor:default"><span><b>${main}</b> <span class="mut">${sub}</span></span><span style="margin-left:auto;white-space:nowrap">${btn}</span></div>`;
-  Object.entries(w).forEach(([id, x]) => { const late = Date.now() - x.at > 20 * 60000;
-    rows.push(row(`Reading ${pl(x.pages, "page")}…`, `${esc(binderName(x.binder || ""))} · ${late ? "taking longer than it should" : "about 5 minutes - keep working, it shows up here"}`,
+  Object.entries(w).forEach(([id, x]) => { const late = Date.now() - x.at > (15 + 6 * x.pages) * 60000;
+    rows.push(row(`Reading ${pl(x.pages, "page")}…`, `${esc(binderName(x.binder || ""))} · ${late ? "taking longer than it should" : `about ${3 + 3 * x.pages} minutes - keep working, it shows up here`}`,
       late ? `<span class="btn small" role="button" data-pi-again="${esc(id)}">Try Again</span>` : "")); });
   PIMP.index.filter(x => !w[x.id]).forEach(x => {
     const done = pimpDone(x.id);
@@ -6995,7 +6995,7 @@ function openPhotoImport(files){
       st.textContent = "Starting the reader…";
       await server("importStart", id, binder, src, files.length);
       const w = pimpWait(); w[id] = {at: Date.now(), start: new Date().toISOString().slice(0, 16), pages: files.length, binder}; pimpWaitSet(w);
-      closeModal(); toast("Sent. Loupe is reading them - about 5 minutes. The list shows up on My Cards.", 7000); pimpLoad();
+      closeModal(); toast(`Sent. Loupe is reading them - about ${3 + 3 * files.length} minutes. The list shows up on My Cards.`, 7000); pimpLoad();
     }catch(e){ st.textContent = "Couldn't send: " + pimpErr(e); go.disabled = false; $("#piCancel").disabled = false; }
   });
 }
