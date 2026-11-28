@@ -7044,25 +7044,32 @@ function openPhotoImport(files){
   if (!files.length) return;
   openModal(`<h3>📷 Import Photos</h3><p class="mut" style="font-size:13px;margin:4px 0 10px">${files.length} photo${files.length === 1 ? "" : "s"} chosen. One binder page per photo, straight on, fronts showing, no flash glare across the names.
       Loupe reads each card and suggests the printing and condition - nothing is added until you confirm it.</p>
-    <div class="grid"><div><label for="piBinder">Binder</label><select id="piBinder">${binderList().map(([k]) => `<option value="${k}"${(COL.binder || "") === k ? " selected" : ""}>${esc(binderName(k))}</option>`).join("")}</select></div>
+    <div class="grid"><div><label for="piBinder">Binder</label><select id="piBinder">${binderList().map(([k]) => `<option value="${k}"${(COL.binder || "") === k ? " selected" : ""}>${esc(binderName(k))}</option>`).join("")}<option value="__new">New Binder…</option></select>
+        <input id="piNew" maxlength="40" placeholder="Name the new binder" style="width:100%;margin-top:6px" hidden></div>
       <div><label for="piSrc">Where From</label><input id="piSrc" placeholder="optional"></div></div>
     <p class="mut" id="piStat" style="font-size:13px;min-height:18px;margin:10px 0 0"></p>
     <div class="acts"><button class="btn ghost" id="piCancel" type="button">Cancel</button><button class="btn" id="piGo" type="button">Read ${files.length === 1 ? "This Page" : "These " + files.length + " Pages"}</button></div>`);
   $("#piCancel").addEventListener("click", closeModal);
+  $("#piBinder").addEventListener("change", e => { const nw = e.target.value === "__new"; $("#piNew").hidden = !nw; if (nw) $("#piNew").focus(); });
   // names are small print: keep the photo big (2600 px on the long side), unlike the deck box pictures
   const shrink = file => new Promise((res, rej) => { const img = new Image(), u = URL.createObjectURL(file);
     img.onload = () => { const sc = Math.min(1, 2600 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL("image/jpeg", 0.88).split(",")[1]); };
     img.onerror = () => { URL.revokeObjectURL(u); rej(new Error(file.name + " isn't a picture this browser can open.")); }; img.src = u; });
   $("#piGo").addEventListener("click", async () => {
-    const id = "pi-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), binder = $("#piBinder").value, src = $("#piSrc").value.trim(), go = $("#piGo"), st = $("#piStat");
+    const id = "pi-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), src = $("#piSrc").value.trim(), go = $("#piGo"), st = $("#piStat");
+    let binder = $("#piBinder").value;
+    if (binder === "__new"){   // made now, so the cards have somewhere to land when you confirm them
+      const v = $("#piNew").value.replace(/[|\r\n=\[\]]/g, " ").trim(); if (!v){ $("#piNew").focus(); return toast("Name the new binder."); }
+      binder = "b-" + Date.now().toString(36); binderSave(binderList().slice(1).concat([[binder, v]]));
+      $("#piBinder").insertAdjacentHTML("afterbegin", `<option value="${binder}">${esc(v)}</option>`); $("#piBinder").value = binder; $("#piNew").hidden = true; }
     go.disabled = true; $("#piCancel").disabled = true; $("#piBinder").disabled = true;
     try{
       for (const [i, f] of files.entries()){ st.textContent = `Sending page ${i + 1} of ${files.length}…`; await server("importPhoto", id, i + 1, await shrink(f)); }
       st.textContent = "Starting the reader…";
       await server("importStart", id, binder, src, files.length);
       const w = pimpWait(); w[id] = {at: Date.now(), start: new Date().toISOString().slice(0, 16), pages: files.length, binder}; pimpWaitSet(w);
-      closeModal(); toast(`Sent. Loupe is reading them - about ${3 + 3 * files.length} minutes. The list shows up on My Cards.`, 7000); pimpLoad();
+      closeModal(); renderCOL(); toast(`Sent. Loupe is reading them - about ${3 + 3 * files.length} minutes. The list shows up on My Cards.`, 7000); pimpLoad();
     }catch(e){ st.textContent = "Couldn't send: " + pimpErr(e); go.disabled = false; $("#piCancel").disabled = false; }
   });
 }
