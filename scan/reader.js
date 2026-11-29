@@ -141,23 +141,25 @@
       const t0 = performance.now(), sw = src.videoWidth || src.width, sh = src.videoHeight || src.height;
       area = area || {x: 0, y: 0, w: sw, h: sh};
       let f = null, quick = false;
-      if (spot && misses < 2){   // where the last card was: its top three-quarters (name down to type line), with room either side
-        const x = Math.max(0, spot.x - spot.w * 0.2), y = Math.max(0, spot.y - spot.h * 0.15), w = Math.min(sw - x, spot.w * 1.4), h = Math.min(sh - y, spot.h * 0.9);
+      const at = home || (misses < 2 ? spot : null);
+      if (at){   // where cards sit on this stand (or where the last one was): its top (name down to type line), with room either side - a quick look
+        const x = Math.max(0, at.x - at.w * 0.2), y = Math.max(0, at.y - at.h * 0.15), w = Math.min(sw - x, at.w * 1.4), h = Math.min(sh - y, at.h * 0.9);
         f = await look(src, x, y, w, h, 512); quick = true; }
-      if (!f || !f.card){ f = await look(src, area.x, area.y, area.w, area.h, 736); quick = false; }
+      if ((!f || !f.card) && (!at || misses % 3 === 2)){ f = await look(src, area.x, area.y, area.w, area.h, 736); quick = false; }   // the whole view: when there's no known spot, or the quick look keeps coming up empty
       const ms = Math.round(performance.now() - t0);
-      if (!f.card){ misses++; if (misses >= 2) spot = null; return {name: "", sure: 0, read: (f.raw || []).slice(-4).join(" | "), ms, card: null, boxes: f.boxes, tried: f.tried, quick}; }
+      if (!f.card){ misses++; if (misses >= 2) spot = null; if (misses > 40) home = null; return {name: "", sure: 0, read: (f.raw || []).slice(-4).join(" | "), ms, card: null, boxes: f.boxes, tried: f.tried, quick}; }
       misses = 0; spot = f.typed || Hmem ? f.card : null;   // only a box of known size is worth going back to
       return {name: f.name, sure: f.sure, read: f.raw.slice(-1)[0] || "", ms, card: f.card, typed: f.typed, real: f.real, boxes: f.boxes, tried: f.tried, quick};
     }
     async function readFoot(src, c){   // the small print at the foot of a found card -> its collector number / set code
       const t0 = performance.now(), sw = src.videoWidth || src.width, sh = src.videoHeight || src.height;
-      const fx = Math.max(0, c.x - c.w * 0.03), fy = Math.min(sh - 8, c.y + c.h * 0.87), fw = Math.min(sw - fx, c.w * 1.06), fh = Math.min(sh - fy, c.h * 0.16);
+      const fx = Math.max(0, c.x - c.w * 0.03), fy = Math.min(sh - 8, c.y + c.h * 0.895), fw = Math.min(sw - fx, c.w * 1.06), fh = Math.min(sh - fy, c.h * 0.14);
       if (fh < 8 || fw < 40) return {foot: "", hint: {nums: [], sets: []}, ms: 0};
-      const foot = await strip(src, fx, fy, fw, fh, Math.min(960, Math.max(480, Math.round(fw)))), ft = foot.map(l => l.text).join(" | ");
+      // tiny print: looked for at one and a half times its size in the picture
+      const foot = await strip(src, fx, fy, fw, fh, Math.min(1600, Math.max(640, Math.round(fw * 1.5)))), ft = foot.map(l => l.text).join(" | ");
       return {foot: ft, hint: footHint(ft), ms: Math.round(performance.now() - t0)};
     }
-    return {read, readFoot, strip, matchName: t => matchName(idx, t), names: names.length};
+    return {read, readFoot, strip, matchName: t => matchName(idx, t), names: names.length, home: () => home};
   }
   self.CardReader = {load, footHint, nameIndex, matchName};
 })();
