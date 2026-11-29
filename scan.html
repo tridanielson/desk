@@ -19,7 +19,7 @@
       <button id="go" type="button">Start Camera</button><p class="mut" id="load"></p></div></div>
   <div id="out"><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
 </div>
-<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js"></script>
+<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=3"></script>
 <script>
 const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0;
 function onScreen(card){   // a box in the camera's own pixels -> where it sits on screen (the video fills the view, cropped)
@@ -39,7 +39,7 @@ async function tick(){
     if (r.name){ $("#name").className = ""; $("#name").textContent = r.name;
       if (r.name !== last){ last = r.name; seen++; $("#log").insertAdjacentHTML("afterbegin", `<div>${seen}. ${r.name.replace(/[<&]/g, "")} <span class="mut">${(r.msName / 1000).toFixed(2)} s</span></div>`); } }
     else { $("#name").className = "no"; $("#name").textContent = r.read ? "Can't place it yet…" : "Waiting for a card…"; }
-    $("#info").textContent = `name in ${(r.msName / 1000).toFixed(2)} s · all ${(r.ms / 1000).toFixed(2)} s · saw: ${r.read || "-"}${r.hint.nums.length || r.hint.sets.length ? ` · number ${r.hint.nums.join(",") || "?"} ${r.hint.sets.join(",").toUpperCase()}` : r.foot ? " · foot: " + r.foot.slice(0, 40) : ""} · camera ${v.videoWidth}×${v.videoHeight}`;
+    $("#info").textContent = `name in ${(r.msName / 1000).toFixed(2)} s · all ${(r.ms / 1000).toFixed(2)} s · found ${r.boxes ?? "?"} pieces of text, read ${r.tried ?? "?"} · saw: ${r.read || "-"}${r.hint.nums.length || r.hint.sets.length ? ` · number ${r.hint.nums.join(",") || "?"} ${r.hint.sets.join(",").toUpperCase()}` : r.foot ? " · foot: " + r.foot.slice(0, 40) : ""} · camera ${v.videoWidth}×${v.videoHeight} · v3`;
   }catch(e){ $("#info").textContent = "Reader error: " + (e.message || e); }
   busy = false; setTimeout(tick, 120);
 }

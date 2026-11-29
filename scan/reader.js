@@ -108,20 +108,23 @@
     async function look(src, x, y, w, h, outW){   // one region -> {card box, name...} or null
       const k = outW / w, cw = Math.max(64, Math.round(outW / 32) * 32), ch = Math.max(64, Math.round(h * k / 32) * 32), c = crop(src, x, y, w, h, cw, ch), sx = w / cw, sy = h / ch;
       const bs = (await findText(c)).map(b => ({x: x + b.x * sx, y: y + b.y * sy, w: b.w * sx, h: b.h * sy})).sort((a, b) => a.y - b.y);
-      let title = null, hit = null, raw = [];
-      for (const b of bs.slice(0, 14)){   // the name is the topmost text on a card: stop at the first line that is a card name
-        if (b.h < 7 || b.w < b.h * 1.5) continue;
-        const r = await readLine(src, b); if (!r.text || r.sure < 0.45) continue;
+      let title = null, hit = null, raw = [], tried = 0;
+      // The name is the topmost text on a card: stop at the first line that is a card name. Whatever else is in view
+      // (a keyboard's key legends, a monitor) is skipped where it's plainly not a name (too short a box), and read otherwise.
+      for (const b of bs){
+        if (b.h < 7 || b.w < b.h * 2 || tried >= 60) continue;
+        tried++;
+        const r = await readLine(src, b); if (!r.text || r.sure < 0.4) continue;
         raw.push(r.text); b.t = r.text; const m = matchName(idx, r.text);
         if (m){ title = b; hit = m; break; }
       }
-      if (!title) return {raw};
+      if (!title) return {raw, boxes: bs.length, tried};
       let H = 0;
       for (const b of bs){ const dy = (b.y + b.h / 2) - (title.y + title.h / 2); if (dy < 5 * title.h || dy > 18 * title.h || Math.abs(b.x - title.x) > 6 * title.h) continue;
         const t = b.t || (await readLine(src, b)).text; if (isType(t)){ H = dy / 0.514; break; } }
       if (!(H / title.h >= 12 && H / title.h <= 40)) H = 21.5 * title.h * 0.78;   // (the box around a line is a little taller than its letters)
       const W = 0.716 * H, card = {x: title.x - 0.085 * W, y: title.y + title.h / 2 - 0.072 * H, w: W, h: H};
-      return {card, name: hit.name, sure: hit.sure, raw};
+      return {card, name: hit.name, sure: hit.sure, raw, boxes: bs.length, tried};
     }
     async function read(src, area){   // area: the part of the picture to search (the whole frame when left out)
       const t0 = performance.now(), sw = src.videoWidth || src.width, sh = src.videoHeight || src.height;
@@ -131,11 +134,11 @@
         f = await look(src, x, y, w, h, 512); }   // just the top of where the last card was
       if (!f || !f.card) f = await look(src, area.x, area.y, area.w, area.h, 736);
       const t1 = performance.now();
-      if (!f.card){ misses++; if (misses >= 2) spot = null; return {name: "", read: (f.raw || []).slice(0, 3).join(" | "), foot: "", hint: {nums: [], sets: []}, ms: Math.round(t1 - t0), msName: Math.round(t1 - t0), card: null}; }
+      if (!f.card){ misses++; if (misses >= 2) spot = null; return {name: "", read: (f.raw || []).slice(-4).join(" | "), foot: "", hint: {nums: [], sets: []}, ms: Math.round(t1 - t0), msName: Math.round(t1 - t0), card: null, boxes: f.boxes, tried: f.tried}; }
       spot = f.card; misses = 0;
       const c = f.card, fx = Math.max(0, c.x - c.w * 0.03), fy = Math.min(sh - 8, c.y + c.h * 0.86), fw = Math.min(sw - fx, c.w * 1.06), fh = Math.min(sh - fy, c.h * 0.17);
       const foot = fh > 8 && fw > 40 ? await strip(src, fx, fy, fw, fh, Math.min(960, Math.max(480, Math.round(fw)))) : [], ft = foot.map(l => l.text).join(" | ");
-      return {name: f.name, sure: f.sure, read: f.raw.slice(-1)[0] || "", foot: ft, hint: footHint(ft), ms: Math.round(performance.now() - t0), msName: Math.round(t1 - t0), card: c};
+      return {name: f.name, sure: f.sure, read: f.raw.slice(-1)[0] || "", foot: ft, hint: footHint(ft), ms: Math.round(performance.now() - t0), msName: Math.round(t1 - t0), card: c, boxes: f.boxes, tried: f.tried};
     }
     return {read, strip, matchName: t => matchName(idx, t), names: names.length};
   }
