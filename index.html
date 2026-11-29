@@ -7043,7 +7043,7 @@ function renderColImports(){
   const row = (main, sub, btn) => `<div class="bdl-row" style="cursor:default"><span><b>${main}</b> <span class="mut">${sub}</span></span><span style="margin-left:auto;white-space:nowrap">${btn}</span></div>`;
   const isLate = x => Date.now() - x.at > (15 + 6 * x.pages) * 60000, readingNow = x => x.status === "reading" && (!w[x.id] || (x.read_at || "") >= (w[x.id].start || ""));
   Object.entries(w).forEach(([id, x]) => { const late = isLate(x); if (PIMP.index.some(y => y.id === id && readingNow(y))) return;   // some pages are in: shown below with what's ready
-    rows.push(row(`Reading ${pl(x.pages, "page")}…`, `${esc(binderName(x.binder || ""))} · ${late ? "taking longer than it should" : `about ${2 + 3 * Math.ceil(x.pages / 6)} minutes - keep working, it shows up here`}`,
+    rows.push(row(`Reading ${pl(x.pages, "page")}…`, `${esc(binderName(x.binder || ""))} · ${late ? "taking longer than it should" : `about ${2 + 2 * Math.ceil(x.pages / 10)} minutes - keep working, it shows up here`}`,
       late ? `<span class="btn small" role="button" data-pi-again="${esc(id)}">Try Again</span>` : "")); });
   PIMP.index.filter(x => !w[x.id] || readingNow(x)).forEach(x => {
     const done = pimpDone(x.id), reading = x.status === "reading";
@@ -7114,7 +7114,7 @@ function openPhotoImport(first){
       st.textContent = "Starting the reader…";
       await server("importStart", id, binder, src, files.length);
       const w = pimpWait(); w[id] = {at: Date.now(), start: new Date().toISOString().slice(0, 16), pages: files.length, binder}; pimpWaitSet(w);
-      done(); closeModal(); renderCOL(); toast(`Sent - you can lock the phone. About ${2 + 3 * Math.ceil(files.length / 6)} minutes; each page shows up on My Cards as it's read.`, 8000); pimpLoad();
+      done(); closeModal(); renderCOL(); toast(`Sent - you can lock the phone. About ${2 + 2 * Math.ceil(files.length / 10)} minutes; each page shows up on My Cards as it's read.`, 8000); pimpLoad();
     }catch(e){ busyNow = false; st.textContent = `Page ${sent + 1} didn't send: ${pimpErr(e)}. ${sent ? "Earlier pages are safe. " : ""}Tap Try Again.`; $("#piCancel").disabled = false; draw(); }
   });
   add(first || []);
