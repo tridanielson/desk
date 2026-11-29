@@ -52,8 +52,13 @@
     const c = document.createElement("canvas"); c.width = outW; c.height = outH;
     const g = c.getContext("2d", {willReadFrequently: true}); g.imageSmoothingQuality = "high"; g.drawImage(src, x, y, w, h, 0, 0, outW, outH); return c;
   }
-  function tensor(c, mean, std, padW){   // BGR, channel-first, as the models were trained
+  function tensor(c, mean, std, padW, stretch){   // BGR, channel-first, as the models were trained
     const w = c.width, h = c.height, W = padW || w, d = c.getContext("2d", {willReadFrequently: true}).getImageData(0, 0, w, h).data, out = new Float32Array(3 * h * W);
+    if (stretch){   // faint lettering (dark ink on a dark title bar): spread what's there over the full range of light to dark
+      const hist = new Uint32Array(256); for (let i = 0; i < d.length; i += 4) hist[(d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10 | 0]++;
+      let lo = 0, hi = 255, n = 0; const cut = (d.length / 4) * 0.02; while (lo < 255 && (n += hist[lo]) < cut) lo++; n = 0; while (hi > 0 && (n += hist[hi]) < cut) hi--;
+      if (hi - lo > 12 && hi - lo < 200){ const k = 255 / (hi - lo); for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) d[i + j] = Math.max(0, Math.min(255, (d[i + j] - lo) * k)); }
+    }
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){ const i = (y * w + x) * 4, o = y * W + x;
       out[o] = (d[i + 2] / 255 - mean[0]) / std[0]; out[h * W + o] = (d[i + 1] / 255 - mean[1]) / std[1]; out[2 * h * W + o] = (d[i] / 255 - mean[2]) / std[2]; }
     return new ort.Tensor("float32", out, [1, 3, h, W]);
@@ -92,9 +97,9 @@
       const o = await det.run({[det.inputNames[0]]: tensor(c, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225])}), t = o[det.outputNames[0]];
       return boxes(t.data, t.dims[3], t.dims[2]);
     }
-    async function readLine(src, b){   // one box of text -> {text, sure}
+    async function readLine(src, b, stretch){   // one box of text -> {text, sure}
       const H = 48, w = Math.max(16, Math.min(960, Math.ceil(H * b.w / b.h))), W = Math.max(320, Math.ceil(w / 32) * 32), c = crop(src, b.x, b.y, b.w, b.h, w, H);
-      const o = await rec.run({[rec.inputNames[0]]: tensor(c, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5], W)}), t = o[rec.outputNames[0]], T = t.dims[1], C = t.dims[2], d = t.data;
+      const o = await rec.run({[rec.inputNames[0]]: tensor(c, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5], W, stretch)}), t = o[rec.outputNames[0]], T = t.dims[1], C = t.dims[2], d = t.data;
       let text = "", last = 0, conf = 0, n = 0;
       for (let i = 0; i < T; i++){ let best = 0, bv = -1; const off = i * C; for (let k = 0; k < C; k++) if (d[off + k] > bv){ bv = d[off + k]; best = k; }
         if (best && best !== last){ text += chars[best]; conf += bv; n++; } last = best; }
@@ -132,6 +137,27 @@
           if (nx){ const r2 = nx.t != null ? {text: nx.t} : await readLine(src, nx); nx.t = r2.text || ""; if (nx.t){ m = matchName(idx, r.text + " " + nx.t); if (m && m.sure === 1) m.sure = 0.9; } }
         }
         if (m){ title = b; hit = m; break; }
+      }
+      if (!title && Hmem && order[0] && order[0].t){
+        // The top piece of text may be only the start of the name (faint lettering found in part): read the whole width of
+        // the title bar from where it starts - as it is, then with its contrast stretched.
+        const b = order[0], W0 = 0.716 * Hmem, th = Math.max(b.h, 0.058 * Hmem);
+        for (const st of [false, true]){ const rect = {x: Math.max(0, b.x - 0.012 * W0), y: Math.max(0, b.y + b.h / 2 - th / 2), w: 0.74 * W0, h: th};
+          const r = await readLine(src, rect, st); tried++; if (!r.text || r.sure < 0.35) continue;
+          raw.push("{" + r.text + "}"); const m = matchName(idx, r.text);
+          if (m){ title = rect; title.t = r.text; hit = m.sure === 1 ? {name: m.name, sure: 0.95} : m; break; } }
+      }
+      if (!title && Hmem){
+        // The name wasn't found as text at all (faint lettering on some old frames), but the type line was read: the name
+        // sits a known distance above it. Read that strip directly - as it is, then with its contrast stretched.
+        const ty = order.find(b => b.t && isType(b.t));
+        if (ty){ const W0 = 0.716 * Hmem, yc = ty.y + ty.h / 2 - 0.514 * Hmem, th = 0.058 * Hmem;
+          outer: for (const dy of [0, -0.02, 0.02]) for (const st of [false, true]){
+            const rect = {x: Math.max(0, ty.x - 0.012 * W0), y: Math.max(0, yc + dy * Hmem - th / 2), w: 0.74 * W0, h: th};
+            const r = await readLine(src, rect, st); tried++; if (!r.text || r.sure < 0.35) continue;
+            raw.push("[" + r.text + "]"); const m = matchName(idx, r.text);
+            if (m){ title = rect; title.t = r.text; hit = m.sure === 1 ? {name: m.name, sure: 0.95} : m; break outer; } }
+        }
       }
       if (!title) return {raw, boxes: bs.length, tried};
       let H = 0, typed = false, looks = 0;
