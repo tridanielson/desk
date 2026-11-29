@@ -2092,7 +2092,8 @@ function showDetail(key){
       <div class="row" style="margin-top:8px">${c.u ? `<a href="${esc(c.u)}" target="_blank" rel="noopener">Scryfall</a>` : ""}
         <a href="https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(c.n + " " + c.sn)}&_sacat=183454" target="_blank" rel="noopener">eBay</a>
         <a href="https://www.tcgplayer.com/search/magic/product?q=${encodeURIComponent(c.n)}" target="_blank" rel="noopener">TCGplayer</a>
-        ${isWatched(c) ? '<span class="chip">★ On your watchlist</span>' : '<button class="btn small" id="dWatch">☆ Add to Watchlist</button>'}</div></div></div>
+        ${isWatched(c) ? '<span class="chip">★ On your watchlist</span>' : '<button class="btn small" id="dWatch">☆ Add to Watchlist</button>'}</div>
+      <p style="margin:8px 0 0;font-size:13px" data-found="${esc([c.s, c.num, c.f || "nonfoil"].join("|"))}"></p></div></div>
     <div class="grid2">
       <div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:8px"><b>Price history</b>
         <div class="row" id="ranges">${["3M","6M","1Y","All"].map(r => `<button class="btn ghost small" data-r="${r}">${r}</button>`).join("")}</div></div>
@@ -2107,6 +2108,7 @@ function showDetail(key){
       </div></div>
     </div>`;
   const wb = $("#dWatch"); if (wb) wb.addEventListener("click", () => { addWatch({name: c.n, set: c.s.toLowerCase(), collector_number: c.num, finish: c.f}); showDetail(key); });
+  foundInFill($("#detailBody"));
   $("#ranges").querySelectorAll("button").forEach(b => b.addEventListener("click", () => drawChart(c, w, b.dataset.r)));
   drawChart(c, w, "1Y");
 }
@@ -6533,6 +6535,29 @@ function colBinderHTML(show, bulk){
 const myP = i => COL.mp && i && i.sid ? COL.mp[i.sid + "|" + (i.finish || "nonfoil")] || null : null;
 function myTrend(x, g){ const m = x.row && x.row.proof === "artist" ? null : myP(x); if (!m || m.c30 == null) return '<span class="mut">–</span>';
   return `<button type="button" class="linkbtn" data-trend="${esc((g || x).gkey || (g || x).id)}" title="Price history">${pct(m.c30)}</button>`; }
+// ---- "Found in": which booster packs a card comes in, and how often. One small file per set on this site (boosters/<set>.json),
+// rebuilt weekly from the open pack-contents data (print sheets and pull weights). Odds for Collector boosters are the
+// community's reconstruction, so they say "about".
+const BST = {idx: null, sets: {}, at: "https://desk.havothcards.com/boosters/"};
+async function bstSet(sc){
+  sc = String(sc || "").toLowerCase(); if (!sc) return undefined;
+  if (!BST.idx) BST.idx = fetch(BST.at + "index.json").then(r => r.ok ? r.json() : null).catch(() => null);
+  const idx = await BST.idx; if (!idx || !idx.sets) return undefined;   // the pack data didn't load: say nothing rather than guess
+  if (!idx.sets.includes(sc)) return null;
+  if (!BST.sets[sc]) BST.sets[sc] = fetch(BST.at + encodeURIComponent(sc) + ".json").then(r => r.ok ? r.json() : undefined).catch(() => undefined);
+  return BST.sets[sc];
+}
+const bstOdds = p => p >= 1.5 ? `${Math.round(p)} in every pack` : p >= 0.95 ? "every pack" : p > 0.5 ? "most packs" : `1 in ${Math.round(1 / p).toLocaleString("en-US")} packs`;
+async function foundIn(set, num, finish){
+  const d = await bstSet(set); if (d === undefined) return "";
+  const n = String(num || "").toLowerCase(), foil = !!finish && finish !== "nonfoil", rows = d ? d.c[n + (foil ? "|f" : "")] : null;
+  if (!rows || !rows.length) return `<b>Found in:</b> not in booster packs${foil && d && d.c[n] ? " as a foil" : ""}`;
+  const main = rows.filter(r => d.t[r[0]] === 1), use = (main.length ? main : rows).slice().sort((a, b) => b[1] - a[1]);
+  return "<b>Found in:</b> " + use.slice(0, 4).map(([i, p]) => `${esc(d.b[i])} <span class="mut">(${/Collector/.test(d.b[i]) ? "about " : ""}${bstOdds(p)})</span>`).join(" · ") + (use.length > 4 ? ` · +${use.length - 4} more` : "");
+}
+function foundInFill(root){
+  (root || document).querySelectorAll("[data-found]").forEach(async el => { const [s, n, f] = el.dataset.found.split("|"); el.removeAttribute("data-found"); try{ el.innerHTML = await foundIn(s, n, f); }catch(e){} });
+}
 // tap a pocket: its copies (each lot), with Edit / Remove
 function openPocket(i){
   if (!i) return;
@@ -6544,13 +6569,14 @@ function openPocket(i){
     <div style="flex:1;min-width:220px"><h3 style="margin:0">${esc(i.name)}</h3><p class="mut" style="margin:2px 0 10px">${esc(i.set_name || i.set || "")}${i.number ? " #" + esc(i.number) : ""} · ${esc(i.finish || "")} · ${esc(i.condition || "")}</p>
       ${dkTagOf(i) ? `<p style="margin:0 0 8px">${dkTagHTML(i)}</p>` : ""}
       <p style="margin:0 0 10px">Have <b>${i.allLots ? tot : i.left}</b> · worth <b>${worthAll == null ? "–" : money(worthAll)}</b>${i.value_each != null ? ` (${money(i.value_each)} each)` : ""}</p>
+      ${i.kind === "card" && i.set && i.number ? `<p style="margin:0 0 10px;font-size:13px" data-found="${esc([i.set, i.number, i.finish || "nonfoil"].join("|"))}"></p>` : ""}
       ${(m => m ? `<div class="stats" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr));margin:0 0 10px">${stat("Market (NM)", money(m.p))}${stat("CK buylist", money(m.ck))}${stat("30 days", pct(m.c30))}${stat("90 days", pct(m.c90))}${stat("1 year", pct(m.c1y))}</div>
         ${m.h && m.h.length > 1 ? `<div class="row" id="pkRanges" style="justify-content:flex-end;margin-bottom:4px">${["3M","6M","1Y","All"].map(r => `<button class="btn ghost small" data-r="${r}">${r}</button>`).join("")}</div><div class="chartbox" style="height:200px"><canvas id="pkChart"></canvas></div>
         <p class="mut" style="font-size:12px;margin:4px 0 10px">Near Mint market and Card Kingdom's cash buylist, since ${esc(m.since || "–")}.</p>` : ""}` : "")(i.kind === "card" && !(i.row && i.row.proof === "artist") ? myP(i) : null)}
       ${lots.map(l => `<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:6px 0;gap:8px"><span>${l.left}× · ${esc(l.source || "Unspecified")}${l.acquired ? " · " + esc(l.acquired) : ""}${l.cost_each > 0 ? " · paid " + money(l.cost_each) : ""}${i.allLots && l.id === i.id ? ' <span class="mut">(this entry)</span>' : ""}</span>
         <span><button class="btn ghost small" data-pkrem="${esc(l.id)}">Remove</button> <button class="btn ghost small" data-pkedit="${esc(l.id)}">Edit</button></span></div>`).join("")}
     </div></div><div class="acts"><button class="btn" id="pkClose" type="button">Close</button></div>`);
-  $("#pkClose").addEventListener("click", closeModal);
+  $("#pkClose").addEventListener("click", closeModal); foundInFill($("#colModalBody"));
   const pm = i.kind === "card" && !(i.row && i.row.proof === "artist") ? myP(i) : null;
   if (pm && $("#pkChart")){ $("#pkRanges").querySelectorAll("button").forEach(b => b.addEventListener("click", () => drawChart(pm, null, b.dataset.r, "pk"))); drawChart(pm, null, "1Y", "pk"); }
   document.querySelectorAll("[data-pkedit]").forEach(b => b.addEventListener("click", () => { closeModal(); openColEdit(b.dataset.pkedit); }));
@@ -8671,9 +8697,10 @@ function openSetPocket(g, r, pr){
       <p style="margin:0 0 6px">${r.have ? `You have <b>${r.have}</b>${r.upgrade ? ' · <span class="badge" style="background:#3a2a1a;color:#f0a868">UPGRADE to NM</span>' : ""}` : "<b>You don't have this one.</b>"}</p>
       ${r.have ? `<div class="bdl-list" style="margin:0 0 12px">${setCopies(g, r.c, r.fin).map(x => `<div class="bdl-row" style="font-size:13px"><span>${copyLine(x)}</span>${READONLY && ROLE !== "user" ? "" : `<span style="margin-left:auto"><span class="btn ghost small" role="button" data-spedit="${esc(x.id)}">Edit</span></span>`}</div>`).join("")}</div>` : ""}
       <p style="margin:0 0 12px">Near Mint market: <b>${r.price == null ? "–" : money(r.price)}</b></p>
+      <p style="margin:0 0 12px;font-size:13px" data-found="${esc([r.c.set, r.c.collector_number, r.fin || "nonfoil"].join("|"))}"></p>
       <div class="row">${r.have ? `<button class="btn small" id="spAdd">+ Add a Copy</button><button class="btn ghost small" id="spRem">Remove</button>` : `<button class="btn small" id="spAdd">Got It</button>`}<a class="btn ghost small" href="${eb}" target="_blank" rel="noopener">eBay</a></div></div></div>
     <div class="acts"><button class="btn" id="spClose" type="button">Close</button></div>`);
-  $("#spClose").addEventListener("click", closeModal);
+  $("#spClose").addEventListener("click", closeModal); foundInFill($("#colModalBody"));
   if (READONLY && ROLE !== "user"){ ["#spAdd", "#spRem"].forEach(q => { const b = $(q); if (b) b.remove(); }); return; }
   document.querySelectorAll("[data-spedit]").forEach(b => b.addEventListener("click", () => openColEdit(b.dataset.spedit)));
   $("#spAdd").addEventListener("click", () => { closeModal(); openColEdit(null, {name: r.c.name, set: r.c.set, number: r.c.collector_number, finish: r.fin || "nonfoil", scryfall_id: r.c.id, source: "Set: " + r.c.set_name}); });
