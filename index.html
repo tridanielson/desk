@@ -6332,7 +6332,7 @@ function renderCOL(){
     <div id="colImports"></div>
     <div id="colWaiting"></div>
     <div class="cv-views" role="group" aria-label="Views">${VIEWS.map(([k, l, n, tip]) => `<button type="button" class="btn small${COL.view === k ? "" : " ghost"}" data-cview="${k}" title="${esc(tip)}">${l}${n != null ? ` <b>${n}</b>` : ""}</button>`).join("")}
-      ${COL.layout === "binder" && !READONLY ? `<button type="button" class="btn small${COL.sel ? "" : " ghost"}" id="colSelBtn" style="margin-left:auto" title="Tick several cards, then move them to another binder">${COL.sel ? "Done Selecting" : "Select"}</button>` : ""}<span class="seg cv-layout" role="group" aria-label="Layout"${COL.layout === "binder" && !READONLY ? "" : ' style="margin-left:auto"'}><button type="button" class="btn small${COL.layout === "binder" ? " ghost" : ""}" data-clayout="list">☰ List</button><button type="button" class="btn small${COL.layout === "binder" ? "" : " ghost"}" data-clayout="binder">▦ Binder</button></span>
+      ${COL.layout === "binder" && !READONLY ? `<button type="button" class="btn small${COL.sel ? "" : " ghost"}" id="colSelBtn" style="margin-left:auto" title="Tick several cards, then move them to another binder">${COL.sel ? "Done Selecting" : "Select"}</button>${COL.sel ? `<button type="button" class="btn small ghost" id="colSelAll" title="Every card in this view, including the ones behind Show More">Select All</button>` : ""}` : ""}<span class="seg cv-layout" role="group" aria-label="Layout"${COL.layout === "binder" && !READONLY ? "" : ' style="margin-left:auto"'}><button type="button" class="btn small${COL.layout === "binder" ? " ghost" : ""}" data-clayout="list">☰ List</button><button type="button" class="btn small${COL.layout === "binder" ? "" : " ghost"}" data-clayout="binder">▦ Binder</button></span>
       <input id="colQ" type="search" placeholder="Find a card…  s:leg  usd>50" value="${esc(COL.q)}" style="min-width:160px;flex:0 1 240px" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" class="btn ghost small" id="colQHelp" title="Search words">?</button></div>
     ${COL.back ? `<div class="row" style="gap:8px;margin:6px 0 0"><span class="mut" style="font-size:12.5px">Showing your copies of <b>${esc(COL.q)}</b> · Back returns to ${esc(COL.back.name)}</span></div>` : ""}
     <p class="mut" id="colViewTip" style="font-size:12px;margin:4px 0 8px">${esc((VIEWS.find(v => v[0] === COL.view) || [])[3] || "")}</p>
@@ -6345,6 +6345,9 @@ function renderCOL(){
   box.querySelectorAll("[data-cview]").forEach(b => b.addEventListener("click", () => { COL.view = b.dataset.cview; COL.limit = 150; COL.showBulk = false; delete TSORT["colTable"]; renderCOL(); }));
   $("#colMore").addEventListener("click", () => { COL.limit += 300; renderCOLList(); });
   if (box.querySelector("#colSelBtn")) box.querySelector("#colSelBtn").addEventListener("click", () => { COL.sel = COL.sel ? null : new Set(); renderCOL(); });
+  if (box.querySelector("#colSelAll")) box.querySelector("#colSelAll").addEventListener("click", () => {   // every card this view lists (search and tab applied); a second press clears
+    const ids = (COL.viewRows || []).filter(i => i.kind === "card").flatMap(colSelIds), all = ids.length && ids.every(x => COL.sel.has(x));
+    COL.sel = new Set(all ? [] : ids); renderCOLList(); });
   box.querySelectorAll("[data-clayout]").forEach(b => b.addEventListener("click", () => { COL.sel = null; COL.layout = b.dataset.clayout; store.set("pd_col_layout", COL.layout); renderCOL(); }));
   $("#colAdd").addEventListener("click", () => openColEdit(null));
   $("#colPaste").addEventListener("click", openColPaste);
@@ -6429,6 +6432,8 @@ function renderCOLList(){
   const open = COL.openGrp || (COL.openGrp = new Set());
   $("#colCount").textContent = "";
   const show = rows.slice(0, COL.limit);
+  COL.viewRows = rows;
+  if ($("#colSelAll")){ const ids = rows.filter(i => i.kind === "card").flatMap(colSelIds); $("#colSelAll").textContent = COL.sel && ids.length && ids.every(x => COL.sel.has(x)) ? "Select None" : "Select All"; }
   const bulkEnd = rows.length <= COL.limit ? bulk : [];   // the Bulk tile closes the list: only once every dearer card above it is showing
   const worth = i => i.value == null ? (i.pending ? '<span class="mut">next run</span>' : '<span class="mut">not priced</span>') : (i.approx ? "≈ " : "") + money(i.value);
   const meta = i => i.kind === "sealed" ? "Sealed · " + esc(i.meta) : `${esc(i.set_name || i.set)}${i.number ? " #" + esc(i.number) : ""} · ${esc(i.finish)} · ${esc(i.condition)}${(i.row && i.row.language || "EN").toUpperCase() !== "EN" ? " · <b>" + esc(langName(i.row.language)) + "</b>" : ""}${i.row && (i.row.signed || i.row.proof || i.row.grade || i.row.variant) ? " " + colSpecial(i.row) : ""}${dkTagHTML(i)}`;
