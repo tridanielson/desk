@@ -440,6 +440,10 @@ select option{background:var(--panel);color:var(--ink)}
 .pi-thumbs{display:flex;gap:8px;overflow-x:auto;padding:4px 0 6px;min-height:20px}.pi-th{position:relative;flex:none}.pi-th img{width:72px;height:96px;object-fit:cover;border-radius:6px;display:block;background:#8882}.pi-th.sent img{opacity:.45}
 .pi-th b{position:absolute;left:4px;top:4px;background:#000a;color:#fff;border-radius:9px;min-width:18px;height:18px;font-size:11px;line-height:18px;text-align:center;padding:0 4px}
 .pi-th button{position:absolute;right:2px;top:2px;width:22px;height:22px;border-radius:11px;border:0;background:#000a;color:#fff;font-size:12px;line-height:22px;padding:0;cursor:pointer}
+#piBig{position:fixed;z-index:400;right:16px;top:50%;transform:translateY(-50%);display:flex;gap:10px;padding:10px;background:#111e;border-radius:12px;box-shadow:0 10px 40px #0009;pointer-events:none}
+#piBig[hidden]{display:none}#piBig img{height:min(78vh,640px);width:auto;border-radius:10px;display:block}
+#piBig.tap{pointer-events:auto;left:0;right:0;top:0;bottom:0;transform:none;border-radius:0;align-items:center;justify-content:center;flex-wrap:wrap;overflow:auto}#piBig.tap img{height:auto;max-height:46vh;max-width:94vw}
+.pi-pics img{cursor:zoom-in}
 .pi-page{margin:8px 0 0;font-size:13px}.pi-page>summary{cursor:pointer;font-weight:600}.pi-page img{max-width:100%;border-radius:6px;margin-top:6px}
 @media (max-width:560px){.pi-row{flex-wrap:wrap}.pi-acts{flex-direction:row;width:100%;justify-content:flex-end}.pi-pics img,.pi-q{width:66px;height:92px}}
 .cv-views{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}
@@ -7162,7 +7166,7 @@ function pimpDraw(id){
     acquired: todayAZ(), source: imp.source || "", status: "owned", list_price: "", notes: "", scryfall_id: c.id || "", kind: "card", ref: ""});
   const add = x => { const r = colAddRow(mk(x.c)); pimpDecide(x.key, "added", r.id); };
   const after = () => { markDirty("collection"); renderCOL(); pimpDraw(id); };
-  $("#piClose").addEventListener("click", () => { closeModal(); renderColImports(); });
+  $("#piClose").addEventListener("click", () => { if ($("#piBig")) $("#piBig").hidden = true; closeModal(); renderColImports(); });
   if ($("#piAll")) $("#piAll").addEventListener("click", () => { sure.forEach(add); toast(`Added ${sure.length} cards to ${binderName(imp.binder || "")}.`, 4000); after(); });
   if ($("#piUnskip")) $("#piUnskip").addEventListener("click", () => { PIMP.dec = PIMP.dec.filter(r => !((r.key || "").startsWith(id + "/") && r.state === "skipped")); markDirty("pimp"); pimpDraw(id); });
   body.querySelector(".pi-list").addEventListener("click", e => {
@@ -7177,6 +7181,14 @@ function pimpDraw(id){
       {after: r => pimpDecide(x.key, "added", r.id), back: () => openPimpReview(id)});
   });
   body.querySelector(".pi-list").addEventListener("change", e => { if (e.target.matches("[data-pi-fin]")) find(e.target).c.finish = e.target.value; });
+  // a closer look: hover a picture (mouse) or tap it (phone) and both - your photo and Loupe's pick - show large, side by side
+  const big = () => $("#piBig") || document.body.appendChild(Object.assign(document.createElement("div"), {id: "piBig", hidden: true}));
+  const show = img => { const el = big(), pics = [...img.closest(".pi-pics").querySelectorAll("img")]; el.innerHTML = pics.map(i => `<img src="${i.src}" alt="">`).join(""); el.hidden = false; };
+  const list = body.querySelector(".pi-list"), touch = matchMedia("(hover: none)").matches;
+  if (!touch){ list.addEventListener("mouseover", e => { if (e.target.matches(".pi-pics img")) show(e.target); });
+    list.addEventListener("mouseout", e => { if (e.target.matches(".pi-pics img")) big().hidden = true; }); }
+  else { list.addEventListener("click", e => { if (e.target.matches(".pi-pics img")){ show(e.target); big().classList.add("tap"); } });
+    big().onclick = () => { big().hidden = true; }; }
 }
 // keep sticky table headers just under the top bar
 (function(){ const h = document.querySelector("header"); const set = () => document.documentElement.style.setProperty("--hdr-h", h.offsetHeight + "px");
