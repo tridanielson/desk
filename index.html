@@ -444,6 +444,7 @@ select option{background:var(--panel);color:var(--ink)}
 #piBig[hidden]{display:none}#piBig img{height:min(78vh,640px);width:auto;border-radius:10px;display:block}
 #piBig.tap{pointer-events:auto;left:0;right:0;top:0;bottom:0;transform:none;border-radius:0;align-items:center;justify-content:center;flex-wrap:wrap;overflow:auto}#piBig.tap img{height:auto;max-height:46vh;max-width:94vw}
 .pi-pics img{cursor:zoom-in}
+.pi-allc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;margin:0 0 6px;padding:8px 10px;border:1px solid var(--line, #8883);border-radius:8px}
 .pi-page{margin:8px 0 0;font-size:13px}.pi-page>summary{cursor:pointer;font-weight:600}.pi-page img{max-width:100%;border-radius:6px;margin-top:6px}
 @media (max-width:560px){.pi-row{flex-wrap:wrap}.pi-acts{flex-direction:row;width:100%;justify-content:flex-end}.pi-pics img,.pi-q{width:66px;height:92px}}
 .cv-views{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}
@@ -5625,6 +5626,7 @@ async function loadCOL(force){
     if (mergeGoals() | mergeDupRows()) markDirty("collection");   // a set is completed in every version: one goal per set (non-foil + foil + etched)
     await loadSDFiles();   // sealed product (accounts keep their own, like the collection)
     COL.loaded = true; pimpLoad();
+    try{ quickPrice(colItems("*").filter(i => i.pending && i.kind === "card").slice(0, 80).map(i => i.row)); }catch(e){}   // added on the phone, looking on the PC
   }catch(e){ COL.error = e.message; }
   COL.loading = false; renderCOL(); if (document.querySelector("#tab-sets.on")) renderSETS(); if (document.querySelector("#tab-sealed.on")) renderSD(); if (document.querySelector("#tab-decks.on") && typeof renderDECKS === "function") renderDECKS();
   if (SL.ordersOpen && typeof renderSLOrders === "function") renderSLOrders();
@@ -6120,6 +6122,24 @@ function openSDEdit(id, pre){
   if (!id) $("#sdeMore").addEventListener("click", () => save(true));
 }
 // ---- live numbers: quantities from your files right now, values from the last run
+// A card you just added has no price until the next price run. Until then: today's market price for that exact printing,
+// looked up from Scryfall the moment you add it (shown with "≈" - the run replaces it with the real worth for its condition).
+const QUICKP = (() => { try{ return JSON.parse(store.get("pd_quickp") || "{}") || {}; }catch{ return {}; } })();
+const quickKey = r => [(r.set || "").toLowerCase(), String(r.number || "").toLowerCase(), r.finish || "nonfoil"].join("|");
+let QUICK_Q = Promise.resolve();
+function quickPrice(rows){
+  rows = (rows || []).filter(r => r && (r.kind || "card") === "card" && r.set && r.number && r.proof !== "artist" && !QUICKP[quickKey(r)]);
+  if (!rows.length) return;
+  QUICK_Q = QUICK_Q.then(async () => { let got = 0;
+    for (const r of rows){ const k = quickKey(r); if (QUICKP[k]) continue;
+      try{ const c = await sf(`/cards/${encodeURIComponent(r.set.toLowerCase())}/${encodeURIComponent(r.number)}`), p = (c && c.prices) || {};
+        const m = parseFloat(r.finish === "foil" ? p.usd_foil : r.finish === "etched" ? p.usd_etched : p.usd);
+        QUICKP[k] = {m: isFinite(m) ? m : null, sid: (c && c.id) || "", sn: (c && c.set_name) || "", at: Date.now()}; got++; }catch(e){}
+      await new Promise(res => setTimeout(res, 120)); }
+    if (!got) return;
+    const old = Date.now() - 4 * 864e5; Object.keys(QUICKP).forEach(k => { if (QUICKP[k].at < old) delete QUICKP[k]; });
+    store.set("pd_quickp", JSON.stringify(QUICKP)); renderCOL(); });
+}
 function colItems(b){
   if (b === undefined) b = COL.binder || "";
   const val = new Map(((COL.data && COL.data.items) || []).map(i => [i.id, i]));
@@ -6134,7 +6154,8 @@ function colItems(b){
   const lend = r => { if ((r.kind || "card") !== "card" || r.proof === "artist" || !r.set || !r.number) return null; const a = lendP.get(printKey(r)); if (!a) return null;
     const w = lendV.get(colCardKey(r)); return Object.assign({}, a, w ? {value_each: w.value_each, approx: w.approx} : {}); };
   return COL.inv.map((r, idx) => [r, idx]).filter(([r]) => b === "*" || binderOf(r) === b).map(([r, idx]) => {
-    const v = val.get(r.id) || lend(r) || {}; const qty = parseInt(r.qty) || 0; const left = Math.max(0, qty - (sold[r.id] || 0));
+    const qk = (r.kind || "card") === "card" && r.proof !== "artist" && r.set && r.number ? QUICKP[quickKey(r)] : null;
+    const v = val.get(r.id) || lend(r) || (qk && qk.m != null ? {sid: r.scryfall_id || qk.sid, set_name: qk.sn, market_each: qk.m, value_each: qk.m, approx: true, lent: true} : null) || {}; const qty = parseInt(r.qty) || 0; const left = Math.max(0, qty - (sold[r.id] || 0));
     const cost = numOrNull(r.cost_each) || 0; let each = v.value_each ?? null, approxSL = false;
     if (r.proof === "artist") each = numOrNull(r.own_value);   // no market for an Artist Proof: your number (or none)
     if (each == null && r.kind === "secret_lair" && r.ref && SL.orders){ const ln = SL.orders.lines.find(x => x.line_id === r.ref); if (ln && ln.value != null && ln.qty){ each = Math.round(ln.value / ln.qty * 100) / 100; approxSL = true; } }
@@ -6913,6 +6934,7 @@ function openColEdit(id, pre, hooks){   // hooks {after(row), back()}: opened fr
     let added = null;
     if (id) Object.assign(r, upd); else added = colAddRow(Object.assign({}, r, upd, {id: newId("c-")}));
     if (hooks && hooks.after && added) hooks.after(added);
+    if (added) quickPrice([added]);
     markDirty("collection"); renderCOL(); if (document.querySelector("#tab-sets.on")) renderSETS();
     if (more){   // keep the same card filled in for the next copy - usually just a different condition
       addedNote(`${upd.qty} × ${name}${upd.condition ? " · " + upd.condition : ""}${upd.cost_each ? " · " + money(+upd.cost_each) + " each" : ""}`);
@@ -7143,6 +7165,8 @@ function pimpDraw(id){
   const nAdd = [...dec.values()].filter(r => r.state === "added").length, nSkip = [...dec.values()].filter(r => r.state === "skipped").length;
   const sure = open.filter(x => x.c.name && x.c.set && x.c.sure);
   const FIN = {nonfoil: "Non-Foil", foil: "Foil", etched: "Etched"};
+  const allC = store.get("pd_pimp_cond_" + id) || "";   // "every card is LP": your call for the whole batch, until you change one by hand
+  if (allC) all.forEach(x => { if (!x.c._mine) x.c.cond = allC; });
   const card = ({c, key}) => { const fins = (c.finishes && c.finishes.length ? c.finishes : ["nonfoil", "foil", "etched"]), cond = c.cond || "NM", alts = c.alts || [];
     const flag = !c.name ? `<div class="pi-flag">Loupe couldn't read the name${c.read ? ` <span class="mut">(saw “${esc(c.read)}”)</span>` : ""} - tap Name It.</div>`
       : !c.set ? `<div class="pi-flag">Pick the printing - tap Change.</div>`
@@ -7158,15 +7182,18 @@ function pimpDraw(id){
   openModal(`<h3>📷 Cards From Your Photos</h3>
     <p class="mut" style="font-size:13px;margin:4px 0 8px">Going into <b>${esc(binderName(imp.binder || ""))}</b>. Left: your photo. Right: Loupe's pick. Condition and printing are suggestions - fix anything that's off, then Add.
       <b>${open.length}</b> to go${nAdd ? ` · ${nAdd} added` : ""}${nSkip ? ` · ${nSkip} skipped` : ""}.</p>
-    ${open.length ? "" : `<p><b>All done.</b> Every card from these photos is added or skipped.</p>`}
+    ${open.length ? `<div class="pi-allc"><b>Condition for all:</b> <span class="seg">${COND_LIST.map(g => `<button type="button" class="btn small${g === allC ? "" : " ghost"}" data-pi-allc="${g}">${g}</button>`).join("")}</span>
+      <span class="mut">${allC ? `every card is ${allC} unless you change it` : "Loupe's guesses are filled in - they're rough through a sleeve. Tap one to set every card."}</span></div>` : `<p><b>All done.</b> Every card from these photos is added or skipped.</p>`}
     <div class="pi-list">${pages.map(p => { const its = open.filter(x => x.p === p); return its.length ? `<details class="pi-page"><summary>Page ${p.page} · ${its.length} to go <span class="mut">- tap to see the photo with its pockets numbered</span></summary><img src="data:image/jpeg;base64,${p.page_img}" alt="Page ${p.page}"></details>${its.map(card).join("")}` : ""; }).join("")}</div>
     <div class="acts">${nSkip ? `<button class="btn ghost" id="piUnskip" type="button" style="margin-right:auto">Bring Back ${nSkip} Skipped</button>` : ""}<button class="btn ghost" id="piClose" type="button">Close</button>${sure.length > 1 ? `<button class="btn" id="piAll" type="button" title="Adds the cards with no question mark, as shown">Add All ${sure.length} Sure Cards</button>` : ""}</div>`, true);
   const body = $("#colModalBody"), find = el => { const k = el.closest(".pi-row").dataset.k; return all.find(x => x.key === k); };
   const mk = c => ({id: newId("c-"), binder: imp.binder || "", name: c.name, set: c.set, number: c.num, finish: c.finish || (c.finishes || [])[0] || "nonfoil", condition: c.cond || "NM", language: "EN", qty: "1", cost_each: "",
     acquired: todayAZ(), source: imp.source || "", status: "owned", list_price: "", notes: "", scryfall_id: c.id || "", kind: "card", ref: ""});
-  const add = x => { const r = colAddRow(mk(x.c)); pimpDecide(x.key, "added", r.id); };
-  const after = () => { markDirty("collection"); renderCOL(); pimpDraw(id); };
+  const fresh = [];
+  const add = x => { const r = colAddRow(mk(x.c)); fresh.push(r); pimpDecide(x.key, "added", r.id); };
+  const after = () => { markDirty("collection"); renderCOL(); quickPrice(fresh.splice(0)); pimpDraw(id); };
   $("#piClose").addEventListener("click", () => { if ($("#piBig")) $("#piBig").hidden = true; closeModal(); renderColImports(); });
+  body.querySelectorAll("[data-pi-allc]").forEach(b => b.addEventListener("click", () => { store.set("pd_pimp_cond_" + id, b.dataset.piAllc); all.forEach(x => { delete x.c._mine; }); pimpDraw(id); }));
   if ($("#piAll")) $("#piAll").addEventListener("click", () => { sure.forEach(add); toast(`Added ${sure.length} cards to ${binderName(imp.binder || "")}.`, 4000); after(); });
   if ($("#piUnskip")) $("#piUnskip").addEventListener("click", () => { PIMP.dec = PIMP.dec.filter(r => !((r.key || "").startsWith(id + "/") && r.state === "skipped")); markDirty("pimp"); pimpDraw(id); });
   body.querySelector(".pi-list").addEventListener("click", e => {
@@ -7174,7 +7201,7 @@ function pimpDraw(id){
     if (b.dataset.piAlt != null){ const a = c.alts[+b.dataset.piAlt], old = {id: c.id, set: c.set, num: c.num, set_name: c.set_name, img: c.img, t: c.t, finishes: c.finishes};
       c.alts = c.alts.filter(y => y !== a).concat(old.set ? [old] : []); Object.assign(c, a, {sure: true, why: "", printed: ""});
       c.finish = (a.finishes || []).includes(c.finish) ? c.finish : (a.finishes || []).includes("nonfoil") || !(a.finishes || []).length ? "nonfoil" : a.finishes[0]; return pimpDraw(id); }
-    if (b.dataset.piCond){ c.cond = b.dataset.piCond; b.parentNode.querySelectorAll("[data-pi-cond]").forEach(y => y.classList.toggle("ghost", y !== b)); return; }
+    if (b.dataset.piCond){ c.cond = b.dataset.piCond; c._mine = true; b.parentNode.querySelectorAll("[data-pi-cond]").forEach(y => y.classList.toggle("ghost", y !== b)); return; }
     if (b.dataset.piAdd != null){ add(x); return after(); }
     if (b.dataset.piSkip != null){ pimpDecide(x.key, "skipped"); return pimpDraw(id); }
     if (b.dataset.piChg != null) openColEdit(null, {name: c.name || "", set: c.set || "", number: c.num || "", finish: c.finish || "nonfoil", condition: c.cond || "NM", binder: imp.binder || "", source: imp.source || "", scryfall_id: c.id || ""},
