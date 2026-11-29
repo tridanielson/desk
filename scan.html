@@ -19,7 +19,7 @@
       <button id="go" type="button">Start Camera</button><p class="mut" id="load"></p></div></div>
   <div id="out"><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
 </div>
-<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=5"></script>
+<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=6"></script>
 <script>
 const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0, prev = "", swapped = true, AC = null;
 function onScreen(card){   // a box in the camera's own pixels -> where it sits on screen (the video fills the view, cropped)
@@ -59,7 +59,7 @@ async function tick(){
     g.style.borderColor = ok ? "#5fd08a" : "#f0a868"; lastCard = r.card;
     const line = `${new Date().toISOString().slice(14, 19)} ${foot ? "NEW" : ok ? "ok " : r.name ? "1st" : "-- "} ${(r.name || "").slice(0, 22).padEnd(22)} ${String(r.ms).padStart(4)}ms ${r.quick ? "q" : "F"}${r.typed ? "T" : "-"} mv${mv.toFixed(0).padStart(3)} txt${r.boxes ?? "?"}/${r.tried ?? "?"} saw:${(r.read || "").slice(0, 20)}${foot ? ` ft(${foot.ms}):${foot.foot.slice(0, 26)} => ${foot.hint.nums.join(",")} ${foot.hint.sets.join(",")}` : ""}`;
     recs.unshift(line); recs.length = Math.min(recs.length, 14);
-    $("#info").textContent = `look ${(r.ms / 1000).toFixed(2)} s · ${r.quick ? "quick" : "full"} · saw: ${r.read || "-"} · camera ${v.videoWidth}×${v.videoHeight} · v5`;
+    $("#info").textContent = `look ${(r.ms / 1000).toFixed(2)} s · ${r.quick ? "quick" : "full"} · saw: ${r.read || "-"} · camera ${v.videoWidth}×${v.videoHeight} · v${VERSION}`;
   }catch(e){ $("#info").textContent = "Reader error: " + (e.message || e); recs.unshift("ERR " + String(e.message || e).slice(0, 90)); }
   busy = false; setTimeout(tick, 60);
 }
@@ -77,7 +77,7 @@ async function liveSend(){
     const g = c.getContext("2d"); g.drawImage(v, a.x, a.y, a.w, a.h, 0, 0, W, FH);
     if (lastCard){ g.strokeStyle = "#35e07a"; g.lineWidth = 4; g.strokeRect((lastCard.x - a.x) * k, (lastCard.y - a.y) * k, lastCard.w * k, lastCard.h * k); }
     g.fillStyle = "#000"; g.fillRect(0, FH, W, CH); g.fillStyle = "#fff"; g.font = "13px monospace";
-    g.fillText(`#${liveN + 1} ${new Date().toISOString().slice(11, 19)}Z v5 camera ${v.videoWidth}x${v.videoHeight} seen ${Math.round(a.w)}x${Math.round(a.h)} shown:${$("#name").textContent.slice(0, 40)}`, 8, FH + 20);
+    g.fillText(`#${liveN + 1} ${new Date().toISOString().slice(11, 19)}Z v${VERSION} camera ${v.videoWidth}x${v.videoHeight} seen ${Math.round(a.w)}x${Math.round(a.h)} shown:${$("#name").textContent.slice(0, 40)}`, 8, FH + 20);
     recs.slice(0, 13).forEach((r, i) => g.fillText(r.slice(0, 110), 8, FH + 42 + i * 20));
     const b64 = c.toDataURL("image/jpeg", 0.72).split(",")[1];
     const res = await fetch(API, {method: "POST", body: JSON.stringify({fn: "importPhoto", args: [tok(), "scan-live01", (liveN % 30) + 1, b64]}), headers: {"Content-Type": "text/plain;charset=utf-8"}, credentials: "omit", redirect: "follow"});
@@ -88,6 +88,11 @@ async function liveSend(){
 }
 function showLive(){ let el = $("#live"); if (!el){ el = document.createElement("div"); el.id = "live"; el.className = "mut"; $("#out").appendChild(el); } el.textContent = liveMsg; }
 setInterval(liveSend, 6000);
+// ---- updates itself: when a newer version of this page is published, it reloads and starts the camera again by itself
+const VERSION = "6";
+setInterval(async () => { try{ const j = await (await fetch("scan/version.json?t=" + Date.now(), {cache: "no-store"})).json();
+  if (j.v && j.v !== VERSION){ try{ sessionStorage.setItem("scanAuto", "1"); }catch(e){} location.replace("scan.html?v=" + encodeURIComponent(j.v)); } }catch(e){} }, 12000);
+try{ if (sessionStorage.getItem("scanAuto")){ sessionStorage.removeItem("scanAuto"); setTimeout(() => $("#go") && $("#go").click(), 300); } }catch(e){}
 $("#go").addEventListener("click", async () => {
   $("#go").disabled = true;
   try{ AC = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){}
