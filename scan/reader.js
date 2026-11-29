@@ -115,7 +115,8 @@
     // type line under the art says how big it is - the same way the binder pages are read. Once a card has been found,
     // the next look starts in that same spot (cards land in the same place on a stand), which is quicker.
     const TYPE = ["legendary", "basic", "snow", "kindred", "tribal", "world", "token", "artifact", "enchantment", "creature", "land", "instant", "sorcery", "planeswalker", "battle", "summon", "enchant ", "interrupt"];
-    const isType = t => { t = t.trim(); return t.length >= 3 && t.length < 50 && /^[A-Z]/.test(t) && !/[.,]/.test(t) && TYPE.some(w => t.toLowerCase().startsWith(w)); };
+    const isType = t => { t = t.trim(); if (!(t.length >= 3 && t.length < 50 && /^[A-Z]/.test(t) && !/[.,]/.test(t))) return false;
+      const l = t.toLowerCase(); return TYPE.some(w => l.startsWith(w)) || TYPE.some(w => w.length >= 6 && l.length >= w.length - 1 && lev(l.slice(0, w.length), w, 1) <= 1); };   // ("Soreery": one letter misread)
     let spot = null, misses = 0, Hmem = 0, home = null;   // home: where a card whose type line was read sat - on a stand, where every card sits
     try{ const m = JSON.parse(localStorage.getItem("scanHome") || "null"); if (m && m.H > 50){ Hmem = m.H; home = m.home; } }catch(e){}   // Hmem: how tall a card is in this camera's picture, learned when a type line was read (a stand never changes it)
     async function look(src, x, y, w, h, outW, most){   // most: how many pieces of text to try as the name   // one region -> {card box, name...} or {raw}
@@ -125,10 +126,21 @@
       // are tried. (Reading every line of the text box is what made a card with a hard-to-read name take seconds a look.)
       const order = bs.filter(b => b.h >= 7 && b.w >= b.h * 2).slice(0, most || 3);
       let title = null, hit = null, raw = [], tried = 0;
+      // A stylised or faint title often comes back as two or three scraps on one line. When the top line is in pieces
+      // (and a card's size is known), read the whole title bar in one go, from the leftmost scrap - before trying the scraps.
+      const wide = async (x0, yc, hh) => { const W0 = 0.716 * Hmem, th = Math.max(hh, 0.058 * Hmem);
+        for (const st of [false, true]){ const rect = {x: Math.max(0, x0 - 0.012 * W0), y: Math.max(0, yc - th / 2), w: 0.74 * W0, h: th};
+          const r = await readLine(src, rect, st); tried++; if (!r.text || r.sure < 0.35) continue;
+          raw.push("{" + r.text + "}"); const m = matchName(idx, r.text);
+          if (m){ title = rect; title.t = r.text; hit = m.sure === 1 ? {name: m.name, sure: 0.95} : m; return true; } }
+        return false; };
+      const top = order[0] ? order.filter(b => Math.abs(b.y + b.h / 2 - (order[0].y + order[0].h / 2)) < 0.6 * order[0].h) : [];
+      const left = top.length ? top.reduce((a, b) => b.x < a.x ? b : a) : null;
+
       // The name is the topmost text on a card: stop at the first line that is a card name. Whatever else is in view
       // (a keyboard's key legends, a monitor) is skipped where it's plainly not a name (too short a box), and read otherwise.
       for (const b of order){
-        if (tried >= 8) continue;
+        if (title || tried >= 8) continue;
         tried++;
         const r = await readLine(src, b); if (!r.text || r.sure < 0.4) continue;
         raw.push(r.text); b.t = r.text; let m = matchName(idx, r.text);
@@ -138,26 +150,22 @@
         }
         if (m){ title = b; hit = m; break; }
       }
-      if (!title && Hmem && order[0] && order[0].t){
-        // The top piece of text may be only the start of the name (faint lettering found in part): read the whole width of
-        // the title bar from where it starts - as it is, then with its contrast stretched.
-        const b = order[0], W0 = 0.716 * Hmem, th = Math.max(b.h, 0.058 * Hmem);
-        for (const st of [false, true]){ const rect = {x: Math.max(0, b.x - 0.012 * W0), y: Math.max(0, b.y + b.h / 2 - th / 2), w: 0.74 * W0, h: th};
-          const r = await readLine(src, rect, st); tried++; if (!r.text || r.sure < 0.35) continue;
-          raw.push("{" + r.text + "}"); const m = matchName(idx, r.text);
-          if (m){ title = rect; title.t = r.text; hit = m.sure === 1 ? {name: m.name, sure: 0.95} : m; break; } }
-      }
       if (!title && Hmem){
-        // The name wasn't found as text at all (faint lettering on some old frames), but the type line was read: the name
-        // sits a known distance above it. Read that strip directly - as it is, then with its contrast stretched.
-        const ty = order.find(b => b.t && isType(b.t));
-        if (ty){ const W0 = 0.716 * Hmem, yc = ty.y + ty.h / 2 - 0.514 * Hmem, th = 0.058 * Hmem;
+        // The name didn't read as found (faint lettering on some old frames, a showcase title in scraps). The type line
+        // reads fine on those cards, and the name sits a known distance above it, starting at the same left edge: read
+        // that strip of the title bar directly - as it is, then with its contrast stretched.
+        let ty = order.find(b => b.t && isType(b.t));
+        if (!ty && left){ let n = 0; for (const b of bs){ const dy = b.y + b.h / 2 - (left.y + left.h / 2); if (Math.abs(dy - 0.514 * Hmem) > 0.1 * Hmem || n++ >= 2) continue;
+          if (b.t == null){ b.t = (await readLine(src, b)).text || ""; tried++; } if (isType(b.t)){ ty = b; break; } } }
+        if (ty){ const tyc = ty.y + ty.h / 2, row = bs.filter(b => Math.abs(b.y + b.h / 2 - tyc) < 0.6 * ty.h), x0 = Math.min(...row.map(b => b.x)), W0 = 0.716 * Hmem, th = 0.058 * Hmem;
           outer: for (const dy of [0, -0.02, 0.02]) for (const st of [false, true]){
-            const rect = {x: Math.max(0, ty.x - 0.012 * W0), y: Math.max(0, yc + dy * Hmem - th / 2), w: 0.74 * W0, h: th};
+            const rect = {x: Math.max(0, x0 - 0.012 * W0), y: Math.max(0, tyc - 0.514 * Hmem + dy * Hmem - th / 2), w: 0.74 * W0, h: th};
             const r = await readLine(src, rect, st); tried++; if (!r.text || r.sure < 0.35) continue;
             raw.push("[" + r.text + "]"); const m = matchName(idx, r.text);
             if (m){ title = rect; title.t = r.text; hit = m.sure === 1 ? {name: m.name, sure: 0.95} : m; break outer; } }
         }
+        // no type line to go by: the whole width of the title bar from the leftmost piece of the top line
+        if (!title && left && !isType(left.t || "")) await wide(left.x, left.y + left.h / 2, left.h);
       }
       if (!title) return {raw, boxes: bs.length, tried};
       let H = 0, typed = false, looks = 0;
