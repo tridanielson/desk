@@ -6429,6 +6429,7 @@ function renderCOLList(){
   const open = COL.openGrp || (COL.openGrp = new Set());
   $("#colCount").textContent = "";
   const show = rows.slice(0, COL.limit);
+  const bulkEnd = rows.length <= COL.limit ? bulk : [];   // the Bulk tile closes the list: only once every dearer card above it is showing
   const worth = i => i.value == null ? (i.pending ? '<span class="mut">next run</span>' : '<span class="mut">not priced</span>') : (i.approx ? "≈ " : "") + money(i.value);
   const meta = i => i.kind === "sealed" ? "Sealed · " + esc(i.meta) : `${esc(i.set_name || i.set)}${i.number ? " #" + esc(i.number) : ""} · ${esc(i.finish)} · ${esc(i.condition)}${(i.row && i.row.language || "EN").toUpperCase() !== "EN" ? " · <b>" + esc(langName(i.row.language)) + "</b>" : ""}${i.row && (i.row.signed || i.row.proof || i.row.grade || i.row.variant) ? " " + colSpecial(i.row) : ""}${dkTagHTML(i)}`;
   const acts = i => i.kind === "sealed" ? `<span class="btn ghost small" role="button" data-tosealed="${esc(i.name)}" title="Mark opened, given or sold on the Sealed tab">On Sealed tab</span>`
@@ -6447,10 +6448,10 @@ function renderCOLList(){
       <div class="t-sub">Have ${x.left}${x.own > x.left ? " · own " + x.own : ""}${x.cost_each > 0 ? ` · paid ${money(x.cost_each)} each` : x.cost_each < 0 ? " · paid: mixed" : ""}</div><div class="t-chips mk">${many && !lot ? `<button class="btn ghost small" type="button" data-cgrp="${esc(i.gkey)}">${isOpen ? "▴" : "▾"} ${x.lots.length} lots</button>` : acts(x)}</div></div>
       <div class="t-right"><div class="t-price">${worth(x)}</div>${x.value == null ? "" : `<div style="font-size:12px">${many && !lot ? colChangeSum(x.lots) : colChange(x)}</div>`}${!lot && myP(x) && myP(x).c30 != null && !(x.row && x.row.proof === "artist") ? `<div style="font-size:12px">30d ${myTrend(x, i)}</div>` : ""}</div></div>`;
     return tile(i, false) + (isOpen ? i.lots.map(l => tile(l, true)).join("") : ""); }).join("")
-    + (bulk.length ? `<div class="tile cv-bulk"><div class="t-main"><div class="t-name">Bulk under ${"$" + BULK_EACH}</div><div class="t-sub">${bulk.reduce((t, i) => t + i.left, 0)} cards</div><div class="t-chips"><button class="btn ghost small" type="button" data-showbulk="1">Show Bulk</button></div></div><div class="t-right"><div class="t-price">${money(Math.round(bulk.reduce((t, i) => t + (i.value || 0), 0) * 100) / 100)}</div></div></div>` : "")
+    + (bulkEnd.length ? `<div class="tile cv-bulk"><div class="t-main"><div class="t-name">Bulk under ${"$" + BULK_EACH}</div><div class="t-sub">${bulk.reduce((t, i) => t + i.left, 0)} cards</div><div class="t-chips"><button class="btn ghost small" type="button" data-showbulk="1">Show Bulk</button></div></div><div class="t-right"><div class="t-price">${money(Math.round(bulk.reduce((t, i) => t + (i.value || 0), 0) * 100) / 100)}</div></div></div>` : "")
     || '<p class="empty">Nothing here yet.</p>';
   // the binder holds singles only - sealed product lives on the Sealed tab (and in the List view)
-  if (COL.layout === "binder") $("#colBinder").innerHTML = colBinderHTML(show.map((i, k) => Object.assign({}, i, {_k: k})).filter(i => i.kind === "card"), bulk);
+  if (COL.layout === "binder") $("#colBinder").innerHTML = colBinderHTML(show.map((i, k) => Object.assign({}, i, {_k: k})).filter(i => i.kind === "card"), bulkEnd);
   document.querySelectorAll("#colBinder [data-pocket]").forEach(b => b.addEventListener("click", () => { const i = show[+b.dataset.pocket];
     if (!COL.sel) return openPocket(i);
     const ids = colSelIds(i); if (!ids.length) return toast("Secret Lair cards stay with their order.");
@@ -6461,6 +6462,7 @@ function renderCOLList(){
   document.querySelectorAll("#colBody [data-cgrp]").forEach(b => b.addEventListener("click", () => { const k = b.dataset.cgrp; open.has(k) ? open.delete(k) : open.add(k); renderCOLList(); }));
   document.querySelectorAll("#colBody [data-showbulk]").forEach(b => b.addEventListener("click", () => { COL.showBulk = true; COL.limit = 100000; renderCOLList(); }));
   $("#colMore").hidden = rows.length <= COL.limit;
+  if (rows.length > COL.limit){ const more = rows.length - COL.limit; $("#colMore").textContent = `Show More · ${more} more card${more === 1 ? "" : "s"}${bulk.length ? ", then Bulk" : ""}`; }
   document.querySelectorAll("#colBody [data-edit]").forEach(b => b.addEventListener("click", () => openColEdit(b.dataset.edit)));
   document.querySelectorAll("#colBody [data-crem]").forEach(b => b.addEventListener("click", () => openColRemove(b.dataset.crem)));
   document.querySelectorAll("#colBody [data-tosealed]").forEach(b => b.addEventListener("click", () => { SD.q = b.dataset.tosealed.slice(0, 40); SD.status = "sealed"; switchTab("sealed"); }));
