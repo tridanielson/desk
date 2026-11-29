@@ -9,7 +9,7 @@
   #guide{position:absolute;border:3px solid #5fd08a;border-radius:10px;pointer-events:none}#guide[hidden]{display:none}
   #out{padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#1b1917;border-top:1px solid #333;min-height:124px}
   #name{font-size:22px;font-weight:700;min-height:30px}#name.no{color:#999;font-weight:500;font-size:17px}
-  .mut{color:#9a958c;font-size:13px}#log{margin-top:6px;font-size:13px;color:#bbb;max-height:64px;overflow:auto}
+  .mut{color:#9a958c;font-size:13px}#log{margin-top:6px;font-size:13px;color:#bbb;max-height:110px;overflow:auto}#info{word-break:break-word}
   #start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#12110f}
   button{font:inherit;font-weight:600;padding:12px 22px;border-radius:10px;border:0;background:#e0884a;color:#1a1208}
 </style></head>
@@ -19,9 +19,9 @@
       <button id="go" type="button">Start Camera</button><p class="mut" id="load"></p></div></div>
   <div id="out"><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
 </div>
-<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=3"></script>
+<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=4"></script>
 <script>
-const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0;
+const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0, prev = "", hist = [];
 function onScreen(card){   // a box in the camera's own pixels -> where it sits on screen (the video fills the view, cropped)
   const view = $("#view").getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight, k = Math.max(view.width / vw, view.height / vh), ox = (vw * k - view.width) / 2, oy = (vh * k - view.height) / 2;
   return {left: card.x * k - ox, top: card.y * k - oy, width: card.w * k, height: card.h * k, k, ox, oy, view};
@@ -36,10 +36,14 @@ async function tick(){
   try{
     const r = await R.read(v, seenArea()), g = $("#guide");
     g.hidden = !r.card; if (r.card){ const s = onScreen(r.card); Object.assign(g.style, {left: s.left + "px", top: s.top + "px", width: s.width + "px", height: s.height + "px"}); }
-    if (r.name){ $("#name").className = ""; $("#name").textContent = r.name;
-      if (r.name !== last){ last = r.name; seen++; $("#log").insertAdjacentHTML("afterbegin", `<div>${seen}. ${r.name.replace(/[<&]/g, "")} <span class="mut">${(r.msName / 1000).toFixed(2)} s</span></div>`); } }
-    else { $("#name").className = "no"; $("#name").textContent = r.read ? "Can't place it yet…" : "Waiting for a card…"; }
-    $("#info").textContent = `name in ${(r.msName / 1000).toFixed(2)} s · all ${(r.ms / 1000).toFixed(2)} s · found ${r.boxes ?? "?"} pieces of text, read ${r.tried ?? "?"} · saw: ${r.read || "-"}${r.hint.nums.length || r.hint.sets.length ? ` · number ${r.hint.nums.join(",") || "?"} ${r.hint.sets.join(",").toUpperCase()}` : r.foot ? " · foot: " + r.foot.slice(0, 40) : ""} · camera ${v.videoWidth}×${v.videoHeight} · v3`;
+    // one look can misread (a card still moving, a blurred frame): a name counts once two looks in a row agree
+    hist.unshift(r.name ? r.name : r.read ? "(" + r.read.slice(0, 18) + ")" : "-"); hist.length = Math.min(hist.length, 6);
+    const agreed = r.name && r.name === prev; prev = r.name;
+    if (agreed){ $("#name").className = ""; $("#name").textContent = r.name;
+      if (r.name !== last){ last = r.name; seen++; $("#log").insertAdjacentHTML("afterbegin", `<div>${seen}. ${r.name.replace(/[<&]/g, "")} <span class="mut">${(r.msName / 1000).toFixed(2)} s${r.hint.nums.length ? " · #" + r.hint.nums[0] + " " + r.hint.sets.join(",").toUpperCase() : ""}</span></div>`); } }
+    else if (!r.name){ $("#name").className = "no"; $("#name").textContent = r.read ? "Can't place it yet…" : "Waiting for a card…"; }
+    g.style.borderColor = agreed ? "#5fd08a" : "#f0a868";
+    $("#info").textContent = `name in ${(r.msName / 1000).toFixed(2)} s · all ${(r.ms / 1000).toFixed(2)} s · found ${r.boxes ?? "?"} pieces of text, read ${r.tried ?? "?"} · saw: ${r.read || "-"}${r.hint.nums.length || r.hint.sets.length ? ` · number ${r.hint.nums.join(",") || "?"} ${r.hint.sets.join(",").toUpperCase()}` : r.foot ? " · foot: " + r.foot.slice(0, 40) : ""} · camera ${v.videoWidth}×${v.videoHeight} · last looks: ${hist.join(" / ")} · v4`;
   }catch(e){ $("#info").textContent = "Reader error: " + (e.message || e); }
   busy = false; setTimeout(tick, 120);
 }
