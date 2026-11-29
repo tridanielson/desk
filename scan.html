@@ -19,7 +19,7 @@
       <button id="go" type="button">Start Camera</button><p class="mut" id="load"></p></div></div>
   <div id="out"><button id="stop" type="button" hidden style="float:right;padding:8px 16px;margin-left:10px">Stop</button><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
 </div>
-<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=17"></script>
+<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=18"></script>
 <script>
 const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0, prev = "", swapped = true, AC = null, same = 0, stuck = 0, gone = true, held = null, votes = {};
 addEventListener("touchstart", () => { try{ if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== "running") AC.resume(); }catch(e){} }, {passive: true});   // sound needs a touch first (after the page updates itself, too)
@@ -42,7 +42,7 @@ function moved(){
 function beep(){ try{ const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 1320; g.gain.value = 0.15; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.07); }catch(e){} }
 function addFoot(foot){ const d = $("#log").firstElementChild; if (d && foot && foot.hint.nums.length) d.querySelector("span").append(" · #" + foot.hint.nums[0] + " " + foot.hint.sets.join(",").toUpperCase()); }
 function counted(name, note, ms, foot){   // one card read: beep, flash, list it
-  last = name; swapped = false; gone = false; settle = null; stuck = 0; seen++; same = 0; votes = {}; beep();
+  last = name; swapped = false; gone = false; settle = null; land = null; lastPos = null; maxB = 0; stuck = 0; seen++; same = 0; votes = {}; beep();
   $("#name").className = ""; $("#name").textContent = name;
   const fl = $("#flash"); fl.style.transition = "none"; fl.style.opacity = "0.55"; requestAnimationFrame(() => { fl.style.transition = "opacity .5s"; fl.style.opacity = "0"; });
   $("#log").insertAdjacentHTML("afterbegin", `<div>${seen}. ${name.replace(/[<&]/g, "")} <span class="mut">${note}${(ms / 1000).toFixed(2)} s${foot && foot.hint.nums.length ? " · #" + foot.hint.nums[0] + " " + foot.hint.sets.join(",").toUpperCase() : ""}</span></div>`);
@@ -67,7 +67,14 @@ async function tick(){
     // an odd frame) counts after three still looks in a row say the same thing.
     same = r.name && r.name === prev ? same + 1 : 0; prev = r.name;
     if (r.name !== last && (r.name || !settle)) gone = true;
-    if (!r.name && (r.boxes ?? 9) <= 1 && last){ gone = true; settle = null; }   // nothing where the card was: it has been taken away, so the same name next is another copy   // something else was seen since the last card: the same name again is another copy
+    if (!r.name && (r.boxes ?? 9) <= 1 && last){ gone = true; settle = null; }
+    // The same name again: is it the same card, or another copy swapped in? The hand tells nothing when the swap is quick,
+    // the card does: once it has been seen lying in one place, seeing it somewhere else means it was picked up - and so
+    // does seeing well under half of its text (it's on its way in or out).
+    if (r.name && r.name === last && r.card && !gone){ const c = r.card, d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+      if ((land && d(c, land) > 0.07 * c.h) || (maxB >= 6 && (r.boxes || 0) < maxB / 2)){ gone = true; settle = null; }
+      else { if (lastPos && d(c, lastPos) < 0.02 * c.h) land = {x: c.x, y: c.y}; maxB = Math.max(maxB, r.boxes || 0); }
+      lastPos = {x: c.x, y: c.y}; }   // nothing where the card was: it has been taken away, so the same name next is another copy   // something else was seen since the last card: the same name again is another copy
     // Votes: how many looks at this card have said each name. An exact name on a real card needs one; anything less sure
     // needs two looks to agree (three for a near-miss on a card that isn't "real") - not necessarily one after the other,
     // because a hard title reads on some looks and not on others.
@@ -88,6 +95,7 @@ async function tick(){
     const instant = sureName && !still && r.real && r.sure >= 0.95 && r.name !== last;
     if (ok && (still || instant)){ const nm = carry ? carry.name : r.name, cd = carry ? carry.card : r.card;
       counted(nm, carry ? "" : r.real ? "" : "check · ", performance.now() - t0); how = carry ? "HLD" : instant ? "FST" : "NEW"; held = null;   // the beep first: the small print is read after
+      land = instant ? null : {x: cd.x, y: cd.y}; lastPos = {x: cd.x, y: cd.y}; maxB = r.boxes || 0;
       if (instant) settle = {at: performance.now()}; else { foot = await R.readFoot(v, cd); addFoot(foot); } }
     else if ((stuck === 2 || stuck === 6) && (r.card || R.home())){   // a card is lying there but its name won't settle (a showcase frame's lettering, glare): its number and set code say what it is
       foot = await R.readFoot(v, r.card && r.real ? r.card : R.home() || r.card);
@@ -96,14 +104,14 @@ async function tick(){
     }
     if (!how && !r.name && swapped){ $("#name").className = "no"; $("#name").textContent = r.read ? "Can't place it yet…" : "Waiting for a card…"; }
     g.style.borderColor = how || ok ? "#5fd08a" : "#f0a868"; lastCard = r.card;
-    const line = `${new Date().toISOString().slice(14, 19)} ${how || (ok ? "ok " : r.name ? "1st" : "-- ")} ${(how === "HLD" || how === "NUM" ? last : r.name || "").slice(0, 22).padEnd(22)} ${String(r.ms).padStart(4)}ms ${r.quick ? "q" : "F"}${r.typed ? "T" : r.real ? "p" : "-"} mv${mv.toFixed(0).padStart(3)} txt${r.boxes ?? "?"}/${r.tried ?? "?"} saw:${(r.read || "").slice(0, 20)}${foot ? ` ft(${foot.ms}):${foot.foot.slice(0, 30)} => ${foot.hint.nums.join(",")} ${foot.hint.sets.join(",")}` : ""}`;
+    const line = `${new Date().toISOString().slice(14, 19)} ${how || (ok ? "ok " : r.name ? "1st" : "-- ")} ${(how === "HLD" || how === "NUM" ? last : r.name || "").slice(0, 22).padEnd(22)} ${String(r.ms).padStart(4)}ms ${r.quick ? "q" : "F"}${r.typed ? "T" : r.real ? "p" : "-"} mv${mv.toFixed(0).padStart(3)}${r.card ? " @" + Math.round(r.card.x / 10) + "," + Math.round(r.card.y / 10) : ""}${gone ? " G" : ""} txt${r.boxes ?? "?"}/${r.tried ?? "?"} saw:${(r.read || "").slice(0, 20)}${foot ? ` ft(${foot.ms}):${foot.foot.slice(0, 30)} => ${foot.hint.nums.join(",")} ${foot.hint.sets.join(",")}` : ""}`;
     recs.unshift(line); recs.length = Math.min(recs.length, 14);
     $("#info").textContent = `look ${(r.ms / 1000).toFixed(2)} s · ${r.quick ? "quick" : "full"} · saw: ${r.read || "-"} · camera ${v.videoWidth}×${v.videoHeight} · v${VERSION}`;
   }catch(e){ $("#info").textContent = "Reader error: " + (e.message || e); recs.unshift("ERR " + String(e.message || e).slice(0, 90)); }
   busy = false; setTimeout(tick, wait);
 }
 // Stop: the camera goes off and nothing is read or sent. Start picks up where it left off (the list stays).
-let paused = false, idle = 0, settle = null;
+let paused = false, idle = 0, settle = null, land = null, lastPos = null, maxB = 0;
 async function setPaused(p){
   paused = p; $("#stop").textContent = p ? "Start" : "Stop";
   if (p){ (v.srcObject ? v.srcObject.getTracks() : []).forEach(t => t.stop()); v.srcObject = null; $("#guide").hidden = true; $("#name").className = "no"; $("#name").textContent = "Stopped."; $("#info").textContent = `${seen} card${seen === 1 ? "" : "s"} read. Tap Start to carry on.`; }
@@ -137,7 +145,7 @@ async function liveSend(){
 function showLive(){ let el = $("#live"); if (!el){ el = document.createElement("div"); el.id = "live"; el.className = "mut"; $("#out").appendChild(el); } el.textContent = liveMsg; }
 setInterval(liveSend, 6000);
 // ---- updates itself: when a newer version of this page is published, it reloads and starts the camera again by itself
-const VERSION = "17";
+const VERSION = "18";
 setInterval(async () => { try{ const j = await (await fetch("scan/version.json?t=" + Date.now(), {cache: "no-store"})).json();
   if (j.v && j.v !== VERSION){ try{ sessionStorage.setItem("scanAuto", "1"); }catch(e){} location.replace("scan.html?v=" + encodeURIComponent(j.v)); } }catch(e){} }, 12000);
 try{ if (sessionStorage.getItem("scanAuto")){ sessionStorage.removeItem("scanAuto"); setTimeout(() => $("#go") && $("#go").click(), 300); } }catch(e){}
