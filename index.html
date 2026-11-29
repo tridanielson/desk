@@ -7014,22 +7014,25 @@ async function pimpLoad(){
     if (ready){ pimpWaitSet(w); toast("📷 Your photos are read - Review them on My Cards.", 6000); } else pimpWaitSet(w);
   }catch(e){}
   renderColImports(); clearTimeout(PIMP.t);
-  if (Object.keys(pimpWait()).length) PIMP.t = setTimeout(pimpLoad, document.hidden ? 60000 : 30000);
+  PIMP.at = Date.now();
+  if (Object.keys(pimpWait()).length || PIMP.index.some(x => x.status === "reading")) PIMP.t = setTimeout(pimpLoad, document.hidden ? 60000 : 30000);
 }
+// photos sent from the phone show up on the PC without a reload: looked for again when you come back to the desk
+document.addEventListener("visibilitychange", () => { if (!document.hidden && ROLE === "owner" && PIMP.loaded && Date.now() - (PIMP.at || 0) > 45000) pimpLoad(); });
 function renderColImports(){
   const box = $("#colImports"); if (!box) return;
   if (ROLE !== "owner" || !PIMP.loaded){ box.innerHTML = ""; return; }
   const w = pimpWait(), rows = [], pl = (n, a) => `${n} ${a}${n === 1 ? "" : "s"}`;
   const row = (main, sub, btn) => `<div class="bdl-row" style="cursor:default"><span><b>${main}</b> <span class="mut">${sub}</span></span><span style="margin-left:auto;white-space:nowrap">${btn}</span></div>`;
-  const isLate = x => Date.now() - x.at > (15 + 6 * x.pages) * 60000, readingNow = x => x.status === "reading" && w[x.id] && (x.read_at || "") >= (w[x.id].start || "");
+  const isLate = x => Date.now() - x.at > (15 + 6 * x.pages) * 60000, readingNow = x => x.status === "reading" && (!w[x.id] || (x.read_at || "") >= (w[x.id].start || ""));
   Object.entries(w).forEach(([id, x]) => { const late = isLate(x); if (PIMP.index.some(y => y.id === id && readingNow(y))) return;   // some pages are in: shown below with what's ready
     rows.push(row(`Reading ${pl(x.pages, "page")}…`, `${esc(binderName(x.binder || ""))} · ${late ? "taking longer than it should" : `about ${3 + 3 * x.pages} minutes - keep working, it shows up here`}`,
       late ? `<span class="btn small" role="button" data-pi-again="${esc(id)}">Try Again</span>` : "")); });
   PIMP.index.filter(x => !w[x.id] || readingNow(x)).forEach(x => {
     const done = pimpDone(x.id), reading = x.status === "reading";
     if (done.some(r => r.state === "cleared")) return;
-    if (reading){ const left = x.cards - done.length, late = w[x.id] && isLate(w[x.id]);
-      rows.push(row(left > 0 ? `${pl(left, "card")} to confirm so far` : "Reading…", `${esc(binderName(x.binder || ""))} · ${late ? "stopped at" : "reading"} page ${Math.min((x.pages || []).length + 1, x.total || 1)} of ${x.total || "?"}`,
+    if (reading){ const left = x.cards - done.length, late = w[x.id] ? isLate(w[x.id]) : Date.now() - Date.parse((x.read_at || "") + "Z") > (20 + 6 * (x.total || 1)) * 60000;
+      rows.push(row(left > 0 ? `${pl(left, "card")} to confirm so far` : `Reading ${pl(x.total || 1, "page")}…`, `${esc(binderName(x.binder || ""))} · ${late ? "stopped at" : "reading"} page ${Math.min((x.pages || []).length + 1, x.total || 1)} of ${x.total || "?"}`,
         `${late ? `<span class="btn small ghost" role="button" data-pi-again="${esc(x.id)}">Try Again</span> ` : ""}${left > 0 ? `<span class="btn small" role="button" data-pi-review="${esc(x.id)}">Review</span>` : ""}`));
       return; }
     if (x.status !== "ready" || !x.cards){
