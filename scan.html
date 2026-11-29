@@ -19,7 +19,7 @@
       <button id="go" type="button">Start Camera</button><p class="mut" id="load"></p></div></div>
   <div id="out"><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
 </div>
-<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=6"></script>
+<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=7"></script>
 <script>
 const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0, prev = "", swapped = true, AC = null;
 function onScreen(card){   // a box in the camera's own pixels -> where it sits on screen (the video fills the view, cropped)
@@ -48,16 +48,17 @@ async function tick(){
     const r = await R.read(v, seenArea()), g = $("#guide");
     g.hidden = !r.card; if (r.card){ const s = onScreen(r.card); Object.assign(g.style, {left: s.left + "px", top: s.top + "px", width: s.width + "px", height: s.height + "px"}); }
     // an exact card name is believed at once; a near-miss spelling needs a second look that agrees (a moving card blurs)
-    const ok = !!r.name && (r.sure === 1 || r.name === prev); prev = r.name;
+    // ...and it has to be a real card (type line read, or sitting where cards sit - not a word from a text box), lying still
+    const still = mv < 12, ok = !!r.name && r.real && (r.sure === 1 || r.name === prev); prev = r.name;
     let foot = null;
-    if (ok && (r.name !== last || swapped)){   // a new card on the stand (or another copy of the same one)
+    if (ok && still && (r.name !== last || swapped)){   // a new card on the stand (or another copy of the same one)
       last = r.name; swapped = false; seen++; beep();
       $("#name").className = ""; $("#name").textContent = r.name;
       foot = await R.readFoot(v, r.card); thumbPrev = null; moved();
       $("#log").insertAdjacentHTML("afterbegin", `<div>${seen}. ${r.name.replace(/[<&]/g, "")} <span class="mut">${(r.ms / 1000).toFixed(2)} s${foot.hint.nums.length ? " · #" + foot.hint.nums[0] + " " + foot.hint.sets.join(",").toUpperCase() : ""}</span></div>`);
     } else if (!r.name && swapped){ $("#name").className = "no"; $("#name").textContent = r.read ? "Can't place it yet…" : "Waiting for a card…"; }
     g.style.borderColor = ok ? "#5fd08a" : "#f0a868"; lastCard = r.card;
-    const line = `${new Date().toISOString().slice(14, 19)} ${foot ? "NEW" : ok ? "ok " : r.name ? "1st" : "-- "} ${(r.name || "").slice(0, 22).padEnd(22)} ${String(r.ms).padStart(4)}ms ${r.quick ? "q" : "F"}${r.typed ? "T" : "-"} mv${mv.toFixed(0).padStart(3)} txt${r.boxes ?? "?"}/${r.tried ?? "?"} saw:${(r.read || "").slice(0, 20)}${foot ? ` ft(${foot.ms}):${foot.foot.slice(0, 26)} => ${foot.hint.nums.join(",")} ${foot.hint.sets.join(",")}` : ""}`;
+    const line = `${new Date().toISOString().slice(14, 19)} ${foot ? "NEW" : ok ? "ok " : r.name ? "1st" : "-- "} ${(r.name || "").slice(0, 22).padEnd(22)} ${String(r.ms).padStart(4)}ms ${r.quick ? "q" : "F"}${r.typed ? "T" : r.real ? "p" : "-"} mv${mv.toFixed(0).padStart(3)} txt${r.boxes ?? "?"}/${r.tried ?? "?"} saw:${(r.read || "").slice(0, 20)}${foot ? ` ft(${foot.ms}):${foot.foot.slice(0, 26)} => ${foot.hint.nums.join(",")} ${foot.hint.sets.join(",")}` : ""}`;
     recs.unshift(line); recs.length = Math.min(recs.length, 14);
     $("#info").textContent = `look ${(r.ms / 1000).toFixed(2)} s · ${r.quick ? "quick" : "full"} · saw: ${r.read || "-"} · camera ${v.videoWidth}×${v.videoHeight} · v${VERSION}`;
   }catch(e){ $("#info").textContent = "Reader error: " + (e.message || e); recs.unshift("ERR " + String(e.message || e).slice(0, 90)); }
@@ -89,7 +90,7 @@ async function liveSend(){
 function showLive(){ let el = $("#live"); if (!el){ el = document.createElement("div"); el.id = "live"; el.className = "mut"; $("#out").appendChild(el); } el.textContent = liveMsg; }
 setInterval(liveSend, 6000);
 // ---- updates itself: when a newer version of this page is published, it reloads and starts the camera again by itself
-const VERSION = "6";
+const VERSION = "7";
 setInterval(async () => { try{ const j = await (await fetch("scan/version.json?t=" + Date.now(), {cache: "no-store"})).json();
   if (j.v && j.v !== VERSION){ try{ sessionStorage.setItem("scanAuto", "1"); }catch(e){} location.replace("scan.html?v=" + encodeURIComponent(j.v)); } }catch(e){} }, 12000);
 try{ if (sessionStorage.getItem("scanAuto")){ sessionStorage.removeItem("scanAuto"); setTimeout(() => $("#go") && $("#go").click(), 300); } }catch(e){}

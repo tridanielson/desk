@@ -104,28 +104,38 @@
     // the next look starts in that same spot (cards land in the same place on a stand), which is quicker.
     const TYPE = ["legendary", "basic", "snow", "kindred", "tribal", "world", "token", "artifact", "enchantment", "creature", "land", "instant", "sorcery", "planeswalker", "battle", "summon", "enchant ", "interrupt"];
     const isType = t => { t = t.trim(); return t.length >= 3 && t.length < 50 && /^[A-Z]/.test(t) && !/[.,]/.test(t) && TYPE.some(w => t.toLowerCase().startsWith(w)); };
-    let spot = null, misses = 0, Hmem = 0;   // Hmem: how tall a card is in this camera's picture, learned when a type line was read (a stand never changes it)
-    async function look(src, x, y, w, h, outW){   // one region -> {card box, name...} or null
+    let spot = null, misses = 0, Hmem = 0, home = null;   // home: where a card whose type line was read sat - on a stand, where every card sits
+    try{ const m = JSON.parse(localStorage.getItem("scanHome") || "null"); if (m && m.H > 50){ Hmem = m.H; home = m.home; } }catch(e){}   // Hmem: how tall a card is in this camera's picture, learned when a type line was read (a stand never changes it)
+    async function look(src, x, y, w, h, outW){   // one region -> {card box, name...} or {raw}
       const k = outW / w, cw = Math.max(64, Math.round(outW / 32) * 32), ch = Math.max(64, Math.round(h * k / 32) * 32), c = crop(src, x, y, w, h, cw, ch), sx = w / cw, sy = h / ch;
       const bs = (await findText(c)).map(b => ({x: x + b.x * sx, y: y + b.y * sy, w: b.w * sx, h: b.h * sy})).sort((a, b) => a.y - b.y);
+      // where the name should be, if a card sat here before: try the text nearest that spot first
+      const want = home ? {x: home.x + 0.085 * home.w, y: home.y + 0.072 * home.h} : null, far = b => want ? Math.hypot(b.x - want.x, b.y + b.h / 2 - want.y) : b.y;
+      const order = bs.slice().sort((a, b) => far(a) - far(b));
       let title = null, hit = null, raw = [], tried = 0;
       // The name is the topmost text on a card: stop at the first line that is a card name. Whatever else is in view
       // (a keyboard's key legends, a monitor) is skipped where it's plainly not a name (too short a box), and read otherwise.
-      for (const b of bs){
-        if (b.h < 7 || b.w < b.h * 2 || tried >= 60) continue;
+      for (const b of order){
+        if (b.h < 7 || b.w < b.h * 2 || tried >= 40) continue;
         tried++;
         const r = await readLine(src, b); if (!r.text || r.sure < 0.4) continue;
         raw.push(r.text); b.t = r.text; const m = matchName(idx, r.text);
         if (m){ title = b; hit = m; break; }
       }
       if (!title) return {raw, boxes: bs.length, tried};
-      let H = 0, typed = false;
+      let H = 0, typed = false, looks = 0;
+      // the type line: the first text under the art (art has none) - or, once a card's size is known, the text at that distance
       for (const b of bs){ const dy = (b.y + b.h / 2) - (title.y + title.h / 2); if (dy < 5 * title.h || dy > 18 * title.h || Math.abs(b.x - title.x) > 6 * title.h) continue;
+        if (Hmem && Math.abs(dy - 0.514 * Hmem) > 0.11 * Hmem) continue;
+        if (++looks > 4) break;
         const t = b.t || (await readLine(src, b)).text; if (isType(t)){ H = dy / 0.514; break; } }
-      if (H / title.h >= 12 && H / title.h <= 40){ typed = true; Hmem = Hmem ? 0.6 * Hmem + 0.4 * H : H; }
+      if (H / title.h >= 12 && H / title.h <= 40){ typed = true; Hmem = Hmem && Math.abs(H - Hmem) < 0.2 * Hmem ? 0.6 * Hmem + 0.4 * H : H; }
       else H = Hmem || 21.5 * title.h * 0.78;   // no type line read: the size learned from earlier cards, else a guess from the lettering
       const W = 0.716 * H, card = {x: title.x - 0.085 * W, y: title.y + title.h / 2 - 0.072 * H, w: W, h: H};
-      return {card, name: hit.name, sure: hit.sure, raw, boxes: bs.length, tried, typed};
+      // a card for certain: its type line was read, or it sits just where the last such card sat (a word in a text box does neither)
+      const placed = !!home && Math.abs(card.y - home.y) < 0.12 * H && Math.abs(card.x - home.x) < 0.2 * W;
+      if (typed){ home = card; try{ localStorage.setItem("scanHome", JSON.stringify({H: Hmem, home})); }catch(e){} }
+      return {card, name: hit.name, sure: hit.sure, raw, boxes: bs.length, tried, typed, real: typed || placed};
     }
     async function read(src, area){   // area: the part of the picture to search (the whole frame when left out). Name only - readFoot is a second, optional step
       const t0 = performance.now(), sw = src.videoWidth || src.width, sh = src.videoHeight || src.height;
@@ -138,7 +148,7 @@
       const ms = Math.round(performance.now() - t0);
       if (!f.card){ misses++; if (misses >= 2) spot = null; return {name: "", sure: 0, read: (f.raw || []).slice(-4).join(" | "), ms, card: null, boxes: f.boxes, tried: f.tried, quick}; }
       misses = 0; spot = f.typed || Hmem ? f.card : null;   // only a box of known size is worth going back to
-      return {name: f.name, sure: f.sure, read: f.raw.slice(-1)[0] || "", ms, card: f.card, typed: f.typed, boxes: f.boxes, tried: f.tried, quick};
+      return {name: f.name, sure: f.sure, read: f.raw.slice(-1)[0] || "", ms, card: f.card, typed: f.typed, real: f.real, boxes: f.boxes, tried: f.tried, quick};
     }
     async function readFoot(src, c){   // the small print at the foot of a found card -> its collector number / set code
       const t0 = performance.now(), sw = src.videoWidth || src.width, sh = src.videoHeight || src.height;
