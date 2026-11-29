@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scan Test - Havoth Price Desk</title>
+<style>
+  html,body{margin:0;height:100%;background:#12110f;color:#eee;font:16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
+  #stage{position:fixed;inset:0;display:flex;flex-direction:column}
+  #view{position:relative;flex:1;min-height:0;overflow:hidden;background:#000}
+  video{width:100%;height:100%;object-fit:cover;display:block}
+  #guide{position:absolute;border:3px solid #f0a868;border-radius:14px;box-shadow:0 0 0 2000px #0007;pointer-events:none}
+  #guide.ok{border-color:#5fd08a}
+  #out{padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#1b1917;border-top:1px solid #333;min-height:124px}
+  #name{font-size:22px;font-weight:700;min-height:30px}#name.no{color:#999;font-weight:500;font-size:17px}
+  .mut{color:#9a958c;font-size:13px}#log{margin-top:6px;font-size:13px;color:#bbb;max-height:64px;overflow:auto}
+  #start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#12110f}
+  button{font:inherit;font-weight:600;padding:12px 22px;border-radius:10px;border:0;background:#e0884a;color:#1a1208}
+</style></head>
+<body><div id="stage">
+  <div id="view"><video id="v" playsinline muted autoplay></video><div id="guide"></div>
+    <div id="start"><h2 style="margin:0">Scan Test</h2><p class="mut" style="max-width:340px;margin:0">Reads a card's name on this phone, nothing is sent anywhere and nothing is saved. Put the card inside the outline. The first load takes a moment (about 25 MB); after that it's quick.</p>
+      <button id="go" type="button">Start Camera</button><p class="mut" id="load"></p></div></div>
+  <div id="out"><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
+</div>
+<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js"></script>
+<script>
+const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0;
+function guideBox(){   // the outline: a card's shape, as big as fits; returns its box on screen and in the camera's own pixels
+  const view = $("#view").getBoundingClientRect(), gw = Math.min(view.width * 0.86, (view.height * 0.9) * 63 / 88), gh = gw * 88 / 63, gx = (view.width - gw) / 2, gy = (view.height - gh) / 2;
+  Object.assign($("#guide").style, {left: gx + "px", top: gy + "px", width: gw + "px", height: gh + "px"});
+  const vw = v.videoWidth, vh = v.videoHeight; if (!vw) return null;
+  const k = Math.max(view.width / vw, view.height / vh), ox = (vw * k - view.width) / 2, oy = (vh * k - view.height) / 2;   // object-fit: cover
+  return {x: (gx + ox) / k, y: (gy + oy) / k, w: gw / k, h: gh / k};
+}
+async function tick(){
+  if (!R || busy || document.hidden){ return setTimeout(tick, 200); }
+  const box = guideBox(); if (!box){ return setTimeout(tick, 200); }
+  busy = true;
+  try{
+    const r = await R.read(v, box);
+    $("#guide").classList.toggle("ok", !!r.name);
+    if (r.name){ $("#name").className = ""; $("#name").textContent = r.name;
+      if (r.name !== last){ last = r.name; seen++; $("#log").insertAdjacentHTML("afterbegin", `<div>${seen}. ${r.name.replace(/[<&]/g, "")} <span class="mut">${(r.msName / 1000).toFixed(2)} s</span></div>`); } }
+    else { $("#name").className = "no"; $("#name").textContent = r.read ? "Can't place it yet…" : "Waiting for a card…"; }
+    $("#info").textContent = `name in ${(r.msName / 1000).toFixed(2)} s · all ${(r.ms / 1000).toFixed(2)} s · saw: ${r.read || "-"}${r.hint.nums.length || r.hint.sets.length ? ` · number ${r.hint.nums.join(",") || "?"} ${r.hint.sets.join(",").toUpperCase()}` : r.foot ? " · foot: " + r.foot.slice(0, 40) : ""} · camera ${v.videoWidth}×${v.videoHeight}`;
+  }catch(e){ $("#info").textContent = "Reader error: " + (e.message || e); }
+  busy = false; setTimeout(tick, 120);
+}
+$("#go").addEventListener("click", async () => {
+  $("#go").disabled = true;
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: "environment"}, width: {ideal: 1920}, height: {ideal: 1080}}});
+    v.srcObject = stream; await v.play();
+    R = await CardReader.load((what, p) => { $("#load").textContent = `Loading: ${what}${p ? " " + Math.round(p * 100) + "%" : "…"}`; });
+    if (!R.names) $("#load").textContent = "The list of card names didn't load - check the connection and reload.";
+    else { $("#start").remove(); addEventListener("resize", guideBox); guideBox(); tick(); }
+  }catch(e){ $("#load").textContent = "Couldn't start: " + (e.message || e); $("#go").disabled = false; }
+});
+</script></body></html>
