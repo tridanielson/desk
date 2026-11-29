@@ -6,11 +6,13 @@
   const norm = s => String(s).toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 
   // ---- names: every real card name; a two-faced card answers to its front face
+  // Spaces are dropped before comparing: the reader often runs words together ("OrcGeneral", "LordofTresserhorn").
+  const squash = s => norm(s).replace(/ /g, "");
   function nameIndex(names){
     const by = new Map(), lens = new Map(), add = (k, front) => { if (k && !by.has(k)){ by.set(k, front); (lens.get(k.length) || lens.set(k.length, []).get(k.length)).push(k); } };
-    names.forEach(n => { const f = n.split(" // ")[0].trim(); add(norm(f), f); });
-    names.forEach(n => { if (n.includes(" // ")){ const f = n.split(" // ")[0].trim(); [n].concat(n.split(" // ").slice(1)).forEach(p => add(norm(p), f)); } });
-    return {by, lens};
+    names.forEach(n => { const f = n.split(" // ")[0].trim(); add(squash(f), f); });
+    names.forEach(n => { if (n.includes(" // ")){ const f = n.split(" // ")[0].trim(); [n].concat(n.split(" // ").slice(1)).forEach(p => add(squash(p), f)); } });
+    return {by, lens, keys: [...by.keys()]};
   }
   function lev(a, b, max){   // edit distance, giving up past max
     if (Math.abs(a.length - b.length) > max) return max + 1;
@@ -20,23 +22,28 @@
       if (low > max) return max + 1; prev = cur; }
     return prev[b.length];
   }
-  function matchName(idx, text){   // -> {name, sure} or null. Exact (minus stray mana-cost letters) is certain; else the one clearly closest name
-    const t = norm(text); if (!t) return null;
-    const toks = t.split(" ");
+  // -> {name, sure} or null. sure 1: the letters are exactly a card's name (minus stray mana-cost letters). Below 1: the one
+  // clearly closest name (a letter or two misread), or the only name that starts with what was read (a long title cut short).
+  function matchName(idx, text){
+    const toks = norm(text).split(" ").filter(Boolean); if (!toks.length) return null;
     for (let cut = 0; cut <= Math.min(3, toks.length - 1); cut++){
       if (cut && toks[toks.length - cut].length > 2) break;
-      const k = toks.slice(0, toks.length - cut).join(" "); if (k.length >= 3 && idx.by.has(k)) return {name: idx.by.get(k), sure: 1};
+      const k = toks.slice(0, toks.length - cut).join(""); if (k.length >= 3 && idx.by.has(k)) return {name: idx.by.get(k), sure: 1};
     }
-    if (t.length < 5) return null;
-    const max = Math.max(1, Math.floor(t.length * 0.14)); let best = null, d1 = max + 1, d2 = max + 1;
-    for (let n = t.length - 3; n <= t.length + 3; n++) for (const k of idx.lens.get(n) || []){
+    const t = toks.join(""); if (t.length < 7) return null;   // a short scrap ("Dream") is never guessed at
+    const max = Math.max(1, Math.floor(t.length * 0.15)); let best = null, d1 = max + 1, d2 = max + 1;
+    for (let n = t.length - max; n <= t.length + max; n++) for (const k of idx.lens.get(n) || []){
       const d = lev(t, k, max + 1); if (d < d1){ d2 = d1; d1 = d; best = k; } else if (d < d2) d2 = d; }
-    return best && d1 <= max && d2 - d1 >= 1 ? {name: idx.by.get(best), sure: +(1 - d1 / t.length).toFixed(2)} : null;
+    if (best && d1 <= max && d2 - d1 >= 1) return {name: idx.by.get(best), sure: +(1 - d1 / t.length).toFixed(2)};
+    if (t.length >= 10){ let only = null, n = 0; for (const k of idx.keys){ if (k.length > t.length && k.length <= t.length * 1.7 && k.startsWith(t)){ only = k; if (++n > 1) break; } }
+      if (n === 1) return {name: idx.by.get(only), sure: 0.8}; }
+    return null;
   }
   function footHint(text){   // the small print at the foot: "004/361" or "R 0112" is the collector number, "CLB • EN" the set
     const nums = [], sets = []; let m;
-    const a = /(?<!\d)(\d{1,4})\s*\/\s*\d{2,4}(?!\d)/g, b = /(?<![A-Za-z0-9])[CURMSLTPV]\s?(0\d{3})(?!\d)/g, c = /(?<![A-Za-z0-9])([A-Z0-9]{3,5})\s*[•·.*-]\s*EN(?![A-Za-z])/g;
+    const a = /(?<!\d)(\d{1,4})\s*\/\s*\d{2,4}(?!\d)/g, b = /(?<![A-Za-z0-9])[CURMSLTPV]\s?(0\d{3})(?!\d)/g, c = /(?<![A-Za-z0-9])([A-Z0-9]{3,5})\s*[•·.*-]\s*EN/g, d = /(?<![A-Za-z0-9])([A-Z][A-Z0-9]{2,3})EN[A-Z]{0,7}(?![a-z])/g;
     while ((m = a.exec(text))) nums.push(String(parseInt(m[1], 10))); while ((m = b.exec(text))) nums.push(String(parseInt(m[1], 10))); while ((m = c.exec(text))) sets.push(m[1].toLowerCase());
+    if (!sets.length) while ((m = d.exec(text))) sets.push(m[1].toLowerCase());   // the dot between set code and language not read ("SLZEN...")
     return {nums: [...new Set(nums)], sets: [...new Set(sets)]};
   }
 
@@ -119,7 +126,11 @@
         if (b.h < 7 || b.w < b.h * 2 || tried >= 40) continue;
         tried++;
         const r = await readLine(src, b); if (!r.text || r.sure < 0.4) continue;
-        raw.push(r.text); b.t = r.text; const m = matchName(idx, r.text);
+        raw.push(r.text); b.t = r.text; let m = matchName(idx, r.text);
+        if (!m){   // a title the detector cut in two (glare, odd lettering): the piece to its right on the same line, joined on
+          const yc = b.y + b.h / 2, nx = bs.filter(n => n !== b && n.x > b.x && Math.abs(n.y + n.h / 2 - yc) < 0.5 * b.h && n.x - (b.x + b.w) < 3 * b.h).sort((p, q) => p.x - q.x)[0];
+          if (nx){ const r2 = nx.t != null ? {text: nx.t} : await readLine(src, nx); nx.t = r2.text || ""; if (nx.t){ m = matchName(idx, r.text + " " + nx.t); if (m && m.sure === 1) m.sure = 0.9; } }
+        }
         if (m){ title = b; hit = m; break; }
       }
       if (!title) return {raw, boxes: bs.length, tried};
@@ -143,8 +154,8 @@
       let f = null, quick = false;
       const at = home || (misses < 2 ? spot : null);
       if (at){   // where cards sit on this stand (or where the last one was): its top (name down to type line), with room either side - a quick look
-        const x = Math.max(0, at.x - at.w * 0.2), y = Math.max(0, at.y - at.h * 0.15), w = Math.min(sw - x, at.w * 1.4), h = Math.min(sh - y, at.h * 0.9);
-        f = await look(src, x, y, w, h, 512); quick = true; }
+        const x = Math.max(0, at.x - at.w * 0.3), y = Math.max(0, at.y - at.h * 0.35), w = Math.min(sw - x, at.w * 1.6), h = Math.min(sh - y, at.h * 1.25);   // (a card is set down by hand: not in quite the same place twice)
+        f = await look(src, x, y, w, h, 544); quick = true; }
       if ((!f || !f.card) && (!at || misses % 3 === 2)){ f = await look(src, area.x, area.y, area.w, area.h, 736); quick = false; }   // the whole view: when there's no known spot, or the quick look keeps coming up empty
       const ms = Math.round(performance.now() - t0);
       if (!f.card){ misses++; if (misses >= 2) spot = null; if (misses > 40) home = null; return {name: "", sure: 0, read: (f.raw || []).slice(-4).join(" | "), ms, card: null, boxes: f.boxes, tried: f.tried, quick}; }

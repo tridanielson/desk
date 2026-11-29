@@ -19,9 +19,9 @@
       <button id="go" type="button">Start Camera</button><p class="mut" id="load"></p></div></div>
   <div id="out"><button id="stop" type="button" hidden style="float:right;padding:8px 16px;margin-left:10px">Stop</button><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
 </div>
-<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=9"></script>
+<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=10"></script>
 <script>
-const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0, prev = "", swapped = true, AC = null, same = 0, blank = 0;
+const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0, prev = "", swapped = true, AC = null, same = 0, stuck = 0, gone = true;
 addEventListener("touchstart", () => { try{ if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== "running") AC.resume(); }catch(e){} }, {passive: true});   // sound needs a touch first (after the page updates itself, too)
 function onScreen(card){   // a box in the camera's own pixels -> where it sits on screen (the video fills the view, cropped)
   const view = $("#view").getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight, k = Math.max(view.width / vw, view.height / vh), ox = (vw * k - view.width) / 2, oy = (vh * k - view.height) / 2;
@@ -41,7 +41,7 @@ function moved(){
 }
 function beep(){ try{ const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 1320; g.gain.value = 0.15; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.07); }catch(e){} }
 function counted(name, note, ms, foot){   // one card read: beep, flash, list it
-  last = name; swapped = false; seen++; same = 0; blank = 0; beep();
+  last = name; swapped = false; gone = false; stuck = 0; seen++; same = 0; beep();
   $("#name").className = ""; $("#name").textContent = name;
   const fl = $("#flash"); fl.style.transition = "none"; fl.style.opacity = "0.55"; requestAnimationFrame(() => { fl.style.transition = "opacity .5s"; fl.style.opacity = "0"; });
   $("#log").insertAdjacentHTML("afterbegin", `<div>${seen}. ${name.replace(/[<&]/g, "")} <span class="mut">${note}${(ms / 1000).toFixed(2)} s${foot && foot.hint.nums.length ? " · #" + foot.hint.nums[0] + " " + foot.hint.sets.join(",").toUpperCase() : ""}</span></div>`);
@@ -52,7 +52,7 @@ async function tick(){
   if (!v.videoWidth){ return setTimeout(tick, 200); }
   busy = true; let wait = 60;
   try{
-    const mv = moved(); if (mv > 12) swapped = true;
+    const mv = moved(); if (mv > 12) swapped = true; if (mv > 40) gone = true;   // a hand through the view: the card was really changed, not just nudged
     idle = mv < 3 ? idle + 1 : 0;
     if (!swapped && last){ busy = false; return setTimeout(tick, 90); }   // the card that was just read is still lying there: nothing to do until it's swapped
     const t0 = performance.now(), r = await R.read(v, seenArea()), g = $("#guide"), still = mv < 12;
@@ -60,13 +60,16 @@ async function tick(){
     // An exact card name on a real card (type line read, or sitting where cards sit), lying still, is believed at once.
     // A near-miss spelling needs a second look that agrees. A name that is neither "real" (a land with no type line read,
     // an odd frame) counts after three still looks in a row say the same thing.
-    same = r.name && r.name === prev ? same + 1 : 0; prev = r.name; blank = r.name ? 0 : still ? blank + 1 : 0;
-    const ok = !!r.name && (r.real ? (r.sure === 1 || same >= 1) : same >= 2);
+    same = r.name && r.name === prev ? same + 1 : 0; prev = r.name;
+    if (r.name !== last) gone = true;   // something else was seen since the last card: the same name again is another copy
+    const ok = !!r.name && (r.real ? (r.sure === 1 || same >= 1) : same >= 2) && (r.name !== last || gone);
+    stuck = ok || !still ? 0 : stuck + 1;
     let foot = null, how = "";
     if (ok && still){ foot = await R.readFoot(v, r.card); counted(r.name, r.real ? "" : "check · ", performance.now() - t0, foot); how = "NEW"; }
-    else if (!r.name && blank === 2 && R.home()){   // a card is there but its name won't read (a showcase frame's lettering): its number and set code say what it is
-      foot = await R.readFoot(v, R.home());
-      if (foot.hint.nums.length && foot.hint.sets.length){ try{ const c = await (await fetch(`https://api.scryfall.com/cards/${foot.hint.sets[0]}/${foot.hint.nums[0]}`)).json(); if (c && c.name){ counted(c.name.split(" // ")[0], "by its number · ", performance.now() - t0, foot); how = "NUM"; } }catch(e){} }
+    else if ((stuck === 2 || stuck === 6) && (r.card || R.home())){   // a card is lying there but its name won't settle (a showcase frame's lettering, glare): its number and set code say what it is
+      foot = await R.readFoot(v, r.card && r.real ? r.card : R.home() || r.card);
+      if (foot.hint.nums.length && foot.hint.sets.length){ try{ const c = await (await fetch(`https://api.scryfall.com/cards/${foot.hint.sets[0]}/${foot.hint.nums[0]}`)).json();
+        if (c && c.name && (c.name !== last || gone)){ counted(c.name.split(" // ")[0], "by its number · ", performance.now() - t0, foot); how = "NUM"; } }catch(e){} }
     }
     if (!how && !r.name && swapped){ $("#name").className = "no"; $("#name").textContent = r.read ? "Can't place it yet…" : "Waiting for a card…"; }
     g.style.borderColor = how || ok ? "#5fd08a" : "#f0a868"; lastCard = r.card;
@@ -112,7 +115,7 @@ async function liveSend(){
 function showLive(){ let el = $("#live"); if (!el){ el = document.createElement("div"); el.id = "live"; el.className = "mut"; $("#out").appendChild(el); } el.textContent = liveMsg; }
 setInterval(liveSend, 6000);
 // ---- updates itself: when a newer version of this page is published, it reloads and starts the camera again by itself
-const VERSION = "9";
+const VERSION = "10";
 setInterval(async () => { try{ const j = await (await fetch("scan/version.json?t=" + Date.now(), {cache: "no-store"})).json();
   if (j.v && j.v !== VERSION){ try{ sessionStorage.setItem("scanAuto", "1"); }catch(e){} location.replace("scan.html?v=" + encodeURIComponent(j.v)); } }catch(e){} }, 12000);
 try{ if (sessionStorage.getItem("scanAuto")){ sessionStorage.removeItem("scanAuto"); setTimeout(() => $("#go") && $("#go").click(), 300); } }catch(e){}
