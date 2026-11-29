@@ -1182,11 +1182,17 @@ const toCSV = (cols, rows) => [cols.join(","), ...rows.map(r => cols.map(c => cs
 // when it's served from desk.havothcards.com. The plain request sends no Google cookies, so being
 // signed in to several Google accounts no longer matters.
 const API_URL = window.PRICE_DESK_API || "";
+// A phone that is locked (or switched to another app) freezes the page: a save that was on its way then never answers, and
+// "Saving…" would sit there forever. Every call can be given up on - after 3 minutes by itself, and saves straight away when
+// you come back to the desk - and a save that was given up on is simply sent again (saves are safe to repeat).
+const API_LIVE = new Set();
 async function apiCall(fn, args){
-  let r;
-  try{ r = await fetch(API_URL, {method: "POST", body: JSON.stringify({fn, args}), headers: {"Content-Type": "text/plain;charset=utf-8"}, credentials: "omit", redirect: "follow"}); }
+  let r, text; const live = {ctl: new AbortController(), fn, at: Date.now()}; API_LIVE.add(live);
+  const tm = setTimeout(() => live.ctl.abort(), 180000);
+  try{ r = await fetch(API_URL, {method: "POST", body: JSON.stringify({fn, args}), headers: {"Content-Type": "text/plain;charset=utf-8"}, credentials: "omit", redirect: "follow", signal: live.ctl.signal});
+    text = await r.text(); }
   catch(e){ throw new Error("Can't reach the Price Desk server. Check your connection and try again."); }
-  const text = await r.text();
+  finally{ clearTimeout(tm); API_LIVE.delete(live); }
   let j; try{ j = JSON.parse(text); }catch(e){
     throw new Error(/doPost|Script function not found/i.test(text) ? "UPDATE: The Apps Script code is out of date. Paste the latest Code.gs, Save, then Deploy → Manage deployments → Edit → New version." : "The server sent an unexpected reply (HTTP " + r.status + ").");
   }
@@ -1597,8 +1603,19 @@ function markDirty(file){
   const p = $("#pending");
   if (!S.dirty.size){ if (!AUTOSAVE.busy && p.dataset.state !== "error") p.hidden = true; return; }
   p.hidden = false; p.dataset.state = "pending"; p.textContent = "Saving…";
-  clearTimeout(AUTOSAVE.t); AUTOSAVE.t = setTimeout(() => saveAll(), 2000);
+  clearTimeout(AUTOSAVE.t); AUTOSAVE.t = setTimeout(() => saveAll(), 700);
 }
+// Leaving the desk (locking the phone, switching apps): send what's waiting NOW, not after the usual short pause.
+// Coming back: a save that was caught mid-way by the freeze is given up on and sent again.
+let HID_AT = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden){ HID_AT = Date.now(); if (S.dirty.size && !AUTOSAVE.busy){ clearTimeout(AUTOSAVE.t); saveAll(); } return; }
+  if (!HID_AT || Date.now() - HID_AT < 4000) return;
+  const was = HID_AT;   // a save whose answer arrived while frozen finishes by itself in a moment; one still hanging after 6 s is dead
+  setTimeout(() => API_LIVE.forEach(l => { if (l.fn === "saveFile" && l.at <= was + 1000) l.ctl.abort(); }), 6000);
+  if (S.dirty.size && !AUTOSAVE.busy){ clearTimeout(AUTOSAVE.t); clearTimeout(AUTOSAVE.rt); saveAll(); }
+});
+window.addEventListener("pagehide", () => { if (S.dirty.size && !AUTOSAVE.busy){ clearTimeout(AUTOSAVE.t); saveAll(); } });
 async function putIfChanged(path, text, sha, msg){   // skip files that didn't actually change
   if (AUTOSAVE.last[path] === text) return sha;
   if (BIGF.has(path)) throw new Error(`Couldn't read ${path} in full, so it wasn't saved (your changes are kept). Reload the page.`);
