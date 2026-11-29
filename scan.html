@@ -19,7 +19,7 @@
       <button id="go" type="button">Start Camera</button><p class="mut" id="load"></p></div></div>
   <div id="out"><button id="stop" type="button" hidden style="float:right;padding:8px 16px;margin-left:10px">Stop</button><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
 </div>
-<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=16"></script>
+<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=17"></script>
 <script>
 const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0, prev = "", swapped = true, AC = null, same = 0, stuck = 0, gone = true, held = null, votes = {};
 addEventListener("touchstart", () => { try{ if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== "running") AC.resume(); }catch(e){} }, {passive: true});   // sound needs a touch first (after the page updates itself, too)
@@ -42,7 +42,7 @@ function moved(){
 function beep(){ try{ const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 1320; g.gain.value = 0.15; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.07); }catch(e){} }
 function addFoot(foot){ const d = $("#log").firstElementChild; if (d && foot && foot.hint.nums.length) d.querySelector("span").append(" · #" + foot.hint.nums[0] + " " + foot.hint.sets.join(",").toUpperCase()); }
 function counted(name, note, ms, foot){   // one card read: beep, flash, list it
-  last = name; swapped = false; gone = false; stuck = 0; seen++; same = 0; votes = {}; beep();
+  last = name; swapped = false; gone = false; settle = null; stuck = 0; seen++; same = 0; votes = {}; beep();
   $("#name").className = ""; $("#name").textContent = name;
   const fl = $("#flash"); fl.style.transition = "none"; fl.style.opacity = "0.55"; requestAnimationFrame(() => { fl.style.transition = "opacity .5s"; fl.style.opacity = "0"; });
   $("#log").insertAdjacentHTML("afterbegin", `<div>${seen}. ${name.replace(/[<&]/g, "")} <span class="mut">${note}${(ms / 1000).toFixed(2)} s${foot && foot.hint.nums.length ? " · #" + foot.hint.nums[0] + " " + foot.hint.sets.join(",").toUpperCase() : ""}</span></div>`);
@@ -53,16 +53,11 @@ async function tick(){
   if (!v.videoWidth){ return setTimeout(tick, 200); }
   busy = true; let wait = 60;
   try{
-    const mv = moved(); if (mv > 12) swapped = true; if (mv > 18) gone = true;   // a hand through the view: the card was changed (two copies of one card look the same - the hand is the only sign)
+    const mv = moved(); if (mv > 12) swapped = true; if (mv > 18 && !settle) gone = true;   // a hand through the view: the card was changed (two copies of one card look the same - the hand is the only sign)
     idle = mv < 3 ? idle + 1 : 0;
-    // Counted while the hand was still setting it down: wait for the view to settle (then read the small print) before
-    // watching for the next swap - otherwise the hand leaving would look like one.
-    if (settle){
-      settle.calm = mv < 6 ? settle.calm + 1 : 0;
-      if (settle.calm >= 2){ const cd = settle.card; settle = null; const foot = await R.readFoot(v, cd); addFoot(foot); recs.unshift(`${new Date().toISOString().slice(14, 19)} FT  ft(${foot.ms}):${foot.foot.slice(0, 40)} => ${foot.hint.nums.join(",")} ${foot.hint.sets.join(",")}`); }
-      else if (performance.now() - settle.at > 2500) settle = null;   // never settled: carry on watching
-      busy = false; return setTimeout(tick, 80);
-    }
+    // Counted while the hand was still setting it down: the hand leaving is not a swap. Looks carry on until the card
+    // is seen lying still (then its small print is read) - or seen gone, which is how a second copy of it gets counted.
+    if (settle){ swapped = true; idle = 0; }
     if (idle > 12 && swapped){ busy = false; return setTimeout(tick, 120); }   // nothing in view, nothing moving: just watch for movement (cheap), so the next card is seen the moment it arrives
     if (!swapped && last){ busy = false; return setTimeout(tick, 90); }   // the card that was just read is still lying there: nothing to do until it's swapped
     const t0 = performance.now(), r = await R.read(v, seenArea()), g = $("#guide"), still = mv < 12;
@@ -71,7 +66,8 @@ async function tick(){
     // A near-miss spelling needs a second look that agrees. A name that is neither "real" (a land with no type line read,
     // an odd frame) counts after three still looks in a row say the same thing.
     same = r.name && r.name === prev ? same + 1 : 0; prev = r.name;
-    if (r.name !== last) gone = true;   // something else was seen since the last card: the same name again is another copy
+    if (r.name !== last && (r.name || !settle)) gone = true;
+    if (!r.name && (r.boxes ?? 9) <= 1 && last){ gone = true; settle = null; }   // nothing where the card was: it has been taken away, so the same name next is another copy   // something else was seen since the last card: the same name again is another copy
     // Votes: how many looks at this card have said each name. An exact name on a real card needs one; anything less sure
     // needs two looks to agree (three for a near-miss on a card that isn't "real") - not necessarily one after the other,
     // because a hard title reads on some looks and not on others.
@@ -86,12 +82,13 @@ async function tick(){
     const ok = sureName || !!carry;
     stuck = ok || !still ? 0 : stuck + 1;
     let foot = null, how = "";
+    if (settle && r.name === last && r.card && mv < 8){ settle = null; swapped = false; foot = await R.readFoot(v, r.card); addFoot(foot); how = "FT "; }   // it has come to rest
     // An exact name on a real card that isn't the card just counted is right whether or not the hand has let go: it
     // counts there and then. (The same name again could be the old card on its way out - that waits until it lies still.)
     const instant = sureName && !still && r.real && r.sure >= 0.95 && r.name !== last;
     if (ok && (still || instant)){ const nm = carry ? carry.name : r.name, cd = carry ? carry.card : r.card;
       counted(nm, carry ? "" : r.real ? "" : "check · ", performance.now() - t0); how = carry ? "HLD" : instant ? "FST" : "NEW"; held = null;   // the beep first: the small print is read after
-      if (instant) settle = {at: performance.now(), card: cd, calm: 0}; else { foot = await R.readFoot(v, cd); addFoot(foot); } }
+      if (instant) settle = {at: performance.now()}; else { foot = await R.readFoot(v, cd); addFoot(foot); } }
     else if ((stuck === 2 || stuck === 6) && (r.card || R.home())){   // a card is lying there but its name won't settle (a showcase frame's lettering, glare): its number and set code say what it is
       foot = await R.readFoot(v, r.card && r.real ? r.card : R.home() || r.card);
       if (foot.hint.nums.length && foot.hint.sets.length){ try{ const c = await (await fetch(`https://api.scryfall.com/cards/${foot.hint.sets[0]}/${foot.hint.nums[0]}`)).json();
@@ -140,7 +137,7 @@ async function liveSend(){
 function showLive(){ let el = $("#live"); if (!el){ el = document.createElement("div"); el.id = "live"; el.className = "mut"; $("#out").appendChild(el); } el.textContent = liveMsg; }
 setInterval(liveSend, 6000);
 // ---- updates itself: when a newer version of this page is published, it reloads and starts the camera again by itself
-const VERSION = "16";
+const VERSION = "17";
 setInterval(async () => { try{ const j = await (await fetch("scan/version.json?t=" + Date.now(), {cache: "no-store"})).json();
   if (j.v && j.v !== VERSION){ try{ sessionStorage.setItem("scanAuto", "1"); }catch(e){} location.replace("scan.html?v=" + encodeURIComponent(j.v)); } }catch(e){} }, 12000);
 try{ if (sessionStorage.getItem("scanAuto")){ sessionStorage.removeItem("scanAuto"); setTimeout(() => $("#go") && $("#go").click(), 300); } }catch(e){}
