@@ -104,7 +104,7 @@
     // the next look starts in that same spot (cards land in the same place on a stand), which is quicker.
     const TYPE = ["legendary", "basic", "snow", "kindred", "tribal", "world", "token", "artifact", "enchantment", "creature", "land", "instant", "sorcery", "planeswalker", "battle", "summon", "enchant ", "interrupt"];
     const isType = t => { t = t.trim(); return t.length >= 3 && t.length < 50 && /^[A-Z]/.test(t) && !/[.,]/.test(t) && TYPE.some(w => t.toLowerCase().startsWith(w)); };
-    let spot = null, misses = 0;
+    let spot = null, misses = 0, Hmem = 0;   // Hmem: how tall a card is in this camera's picture, learned when a type line was read (a stand never changes it)
     async function look(src, x, y, w, h, outW){   // one region -> {card box, name...} or null
       const k = outW / w, cw = Math.max(64, Math.round(outW / 32) * 32), ch = Math.max(64, Math.round(h * k / 32) * 32), c = crop(src, x, y, w, h, cw, ch), sx = w / cw, sy = h / ch;
       const bs = (await findText(c)).map(b => ({x: x + b.x * sx, y: y + b.y * sy, w: b.w * sx, h: b.h * sy})).sort((a, b) => a.y - b.y);
@@ -119,28 +119,35 @@
         if (m){ title = b; hit = m; break; }
       }
       if (!title) return {raw, boxes: bs.length, tried};
-      let H = 0;
+      let H = 0, typed = false;
       for (const b of bs){ const dy = (b.y + b.h / 2) - (title.y + title.h / 2); if (dy < 5 * title.h || dy > 18 * title.h || Math.abs(b.x - title.x) > 6 * title.h) continue;
         const t = b.t || (await readLine(src, b)).text; if (isType(t)){ H = dy / 0.514; break; } }
-      if (!(H / title.h >= 12 && H / title.h <= 40)) H = 21.5 * title.h * 0.78;   // (the box around a line is a little taller than its letters)
+      if (H / title.h >= 12 && H / title.h <= 40){ typed = true; Hmem = Hmem ? 0.6 * Hmem + 0.4 * H : H; }
+      else H = Hmem || 21.5 * title.h * 0.78;   // no type line read: the size learned from earlier cards, else a guess from the lettering
       const W = 0.716 * H, card = {x: title.x - 0.085 * W, y: title.y + title.h / 2 - 0.072 * H, w: W, h: H};
-      return {card, name: hit.name, sure: hit.sure, raw, boxes: bs.length, tried};
+      return {card, name: hit.name, sure: hit.sure, raw, boxes: bs.length, tried, typed};
     }
-    async function read(src, area){   // area: the part of the picture to search (the whole frame when left out)
+    async function read(src, area){   // area: the part of the picture to search (the whole frame when left out). Name only - readFoot is a second, optional step
       const t0 = performance.now(), sw = src.videoWidth || src.width, sh = src.videoHeight || src.height;
       area = area || {x: 0, y: 0, w: sw, h: sh};
-      let f = null;
-      if (spot && misses < 2){ const g = 0.22, x = Math.max(0, spot.x - spot.w * g), y = Math.max(0, spot.y - spot.h * g), w = Math.min(sw - x, spot.w * (1 + 2 * g)), h = Math.min(sh - y, spot.h * (0.45 + g));
-        f = await look(src, x, y, w, h, 512); }   // just the top of where the last card was
-      if (!f || !f.card) f = await look(src, area.x, area.y, area.w, area.h, 736);
-      const t1 = performance.now();
-      if (!f.card){ misses++; if (misses >= 2) spot = null; return {name: "", read: (f.raw || []).slice(-4).join(" | "), foot: "", hint: {nums: [], sets: []}, ms: Math.round(t1 - t0), msName: Math.round(t1 - t0), card: null, boxes: f.boxes, tried: f.tried}; }
-      spot = f.card; misses = 0;
-      const c = f.card, fx = Math.max(0, c.x - c.w * 0.03), fy = Math.min(sh - 8, c.y + c.h * 0.86), fw = Math.min(sw - fx, c.w * 1.06), fh = Math.min(sh - fy, c.h * 0.17);
-      const foot = fh > 8 && fw > 40 ? await strip(src, fx, fy, fw, fh, Math.min(960, Math.max(480, Math.round(fw)))) : [], ft = foot.map(l => l.text).join(" | ");
-      return {name: f.name, sure: f.sure, read: f.raw.slice(-1)[0] || "", foot: ft, hint: footHint(ft), ms: Math.round(performance.now() - t0), msName: Math.round(t1 - t0), card: c, boxes: f.boxes, tried: f.tried};
+      let f = null, quick = false;
+      if (spot && misses < 2){   // where the last card was: its top three-quarters (name down to type line), with room either side
+        const x = Math.max(0, spot.x - spot.w * 0.2), y = Math.max(0, spot.y - spot.h * 0.15), w = Math.min(sw - x, spot.w * 1.4), h = Math.min(sh - y, spot.h * 0.9);
+        f = await look(src, x, y, w, h, 512); quick = true; }
+      if (!f || !f.card){ f = await look(src, area.x, area.y, area.w, area.h, 736); quick = false; }
+      const ms = Math.round(performance.now() - t0);
+      if (!f.card){ misses++; if (misses >= 2) spot = null; return {name: "", sure: 0, read: (f.raw || []).slice(-4).join(" | "), ms, card: null, boxes: f.boxes, tried: f.tried, quick}; }
+      misses = 0; spot = f.typed || Hmem ? f.card : null;   // only a box of known size is worth going back to
+      return {name: f.name, sure: f.sure, read: f.raw.slice(-1)[0] || "", ms, card: f.card, typed: f.typed, boxes: f.boxes, tried: f.tried, quick};
     }
-    return {read, strip, matchName: t => matchName(idx, t), names: names.length};
+    async function readFoot(src, c){   // the small print at the foot of a found card -> its collector number / set code
+      const t0 = performance.now(), sw = src.videoWidth || src.width, sh = src.videoHeight || src.height;
+      const fx = Math.max(0, c.x - c.w * 0.03), fy = Math.min(sh - 8, c.y + c.h * 0.87), fw = Math.min(sw - fx, c.w * 1.06), fh = Math.min(sh - fy, c.h * 0.16);
+      if (fh < 8 || fw < 40) return {foot: "", hint: {nums: [], sets: []}, ms: 0};
+      const foot = await strip(src, fx, fy, fw, fh, Math.min(960, Math.max(480, Math.round(fw)))), ft = foot.map(l => l.text).join(" | ");
+      return {foot: ft, hint: footHint(ft), ms: Math.round(performance.now() - t0)};
+    }
+    return {read, readFoot, strip, matchName: t => matchName(idx, t), names: names.length};
   }
   self.CardReader = {load, footHint, nameIndex, matchName};
 })();

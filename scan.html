@@ -19,9 +19,9 @@
       <button id="go" type="button">Start Camera</button><p class="mut" id="load"></p></div></div>
   <div id="out"><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
 </div>
-<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=4"></script>
+<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=5"></script>
 <script>
-const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0, prev = "", hist = [];
+const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0, prev = "", swapped = true, AC = null;
 function onScreen(card){   // a box in the camera's own pixels -> where it sits on screen (the video fills the view, cropped)
   const view = $("#view").getBoundingClientRect(), vw = v.videoWidth, vh = v.videoHeight, k = Math.max(view.width / vw, view.height / vh), ox = (vw * k - view.width) / 2, oy = (vh * k - view.height) / 2;
   return {left: card.x * k - ox, top: card.y * k - oy, width: card.w * k, height: card.h * k, k, ox, oy, view};
@@ -29,24 +29,39 @@ function onScreen(card){   // a box in the camera's own pixels -> where it sits 
 function seenArea(){   // the part of the camera picture that is on screen: that's where to look
   const s = onScreen({x: 0, y: 0, w: 0, h: 0}); return {x: s.ox / s.k, y: s.oy / s.k, w: s.view.width / s.k, h: s.view.height / s.k};
 }
+// Has the card been swapped? A tiny grey copy of the middle of the view, compared look to look: a card lying still barely
+// changes, a hand and a new card change it a lot. That is what lets a second copy of the same card count as a new card.
+let thumbPrev = null;
+function moved(){
+  const a = seenArea(), c = moved.c || (moved.c = Object.assign(document.createElement("canvas"), {width: 24, height: 32})), g = c.getContext("2d", {willReadFrequently: true});
+  g.drawImage(v, a.x + a.w * 0.2, a.y + a.h * 0.2, a.w * 0.6, a.h * 0.6, 0, 0, 24, 32);
+  const d = g.getImageData(0, 0, 24, 32).data, t = new Float32Array(768); for (let i = 0; i < 768; i++) t[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
+  let diff = 0; if (thumbPrev) for (let i = 0; i < 768; i++) diff += Math.abs(t[i] - thumbPrev[i]); thumbPrev = t; return diff / 768;
+}
+function beep(){ try{ const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 1320; g.gain.value = 0.15; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.07); }catch(e){} }
 async function tick(){
   if (!R || busy || document.hidden){ return setTimeout(tick, 200); }
   if (!v.videoWidth){ return setTimeout(tick, 200); }
   busy = true;
   try{
+    const mv = moved(); if (mv > 12) swapped = true;
     const r = await R.read(v, seenArea()), g = $("#guide");
     g.hidden = !r.card; if (r.card){ const s = onScreen(r.card); Object.assign(g.style, {left: s.left + "px", top: s.top + "px", width: s.width + "px", height: s.height + "px"}); }
-    // one look can misread (a card still moving, a blurred frame): a name counts once two looks in a row agree
-    hist.unshift(r.name ? r.name : r.read ? "(" + r.read.slice(0, 18) + ")" : "-"); hist.length = Math.min(hist.length, 6);
-    const agreed = r.name && r.name === prev; prev = r.name;
-    if (agreed){ $("#name").className = ""; $("#name").textContent = r.name;
-      if (r.name !== last){ last = r.name; seen++; $("#log").insertAdjacentHTML("afterbegin", `<div>${seen}. ${r.name.replace(/[<&]/g, "")} <span class="mut">${(r.msName / 1000).toFixed(2)} s${r.hint.nums.length ? " · #" + r.hint.nums[0] + " " + r.hint.sets.join(",").toUpperCase() : ""}</span></div>`); } }
-    else if (!r.name){ $("#name").className = "no"; $("#name").textContent = r.read ? "Can't place it yet…" : "Waiting for a card…"; }
-    g.style.borderColor = agreed ? "#5fd08a" : "#f0a868"; lastCard = r.card;
-    recs.unshift(`${new Date().toISOString().slice(14, 19)} ${agreed ? "OK " : r.name ? "1st" : "-- "} ${(r.name || "").slice(0, 24).padEnd(24)} ${String(r.msName).padStart(4)}/${String(r.ms).padStart(4)}ms txt${r.boxes ?? "?"}/${r.tried ?? "?"} saw:${(r.read || "").slice(0, 22)} ft:${(r.foot || "").slice(0, 16)}`); recs.length = Math.min(recs.length, 14);
-    $("#info").textContent = `name in ${(r.msName / 1000).toFixed(2)} s · all ${(r.ms / 1000).toFixed(2)} s · found ${r.boxes ?? "?"} pieces of text, read ${r.tried ?? "?"} · saw: ${r.read || "-"}${r.hint.nums.length || r.hint.sets.length ? ` · number ${r.hint.nums.join(",") || "?"} ${r.hint.sets.join(",").toUpperCase()}` : r.foot ? " · foot: " + r.foot.slice(0, 40) : ""} · camera ${v.videoWidth}×${v.videoHeight} · last looks: ${hist.join(" / ")} · v4`;
-  }catch(e){ $("#info").textContent = "Reader error: " + (e.message || e); }
-  busy = false; setTimeout(tick, 120);
+    // an exact card name is believed at once; a near-miss spelling needs a second look that agrees (a moving card blurs)
+    const ok = !!r.name && (r.sure === 1 || r.name === prev); prev = r.name;
+    let foot = null;
+    if (ok && (r.name !== last || swapped)){   // a new card on the stand (or another copy of the same one)
+      last = r.name; swapped = false; seen++; beep();
+      $("#name").className = ""; $("#name").textContent = r.name;
+      foot = await R.readFoot(v, r.card); thumbPrev = null; moved();
+      $("#log").insertAdjacentHTML("afterbegin", `<div>${seen}. ${r.name.replace(/[<&]/g, "")} <span class="mut">${(r.ms / 1000).toFixed(2)} s${foot.hint.nums.length ? " · #" + foot.hint.nums[0] + " " + foot.hint.sets.join(",").toUpperCase() : ""}</span></div>`);
+    } else if (!r.name && swapped){ $("#name").className = "no"; $("#name").textContent = r.read ? "Can't place it yet…" : "Waiting for a card…"; }
+    g.style.borderColor = ok ? "#5fd08a" : "#f0a868"; lastCard = r.card;
+    const line = `${new Date().toISOString().slice(14, 19)} ${foot ? "NEW" : ok ? "ok " : r.name ? "1st" : "-- "} ${(r.name || "").slice(0, 22).padEnd(22)} ${String(r.ms).padStart(4)}ms ${r.quick ? "q" : "F"}${r.typed ? "T" : "-"} mv${mv.toFixed(0).padStart(3)} txt${r.boxes ?? "?"}/${r.tried ?? "?"} saw:${(r.read || "").slice(0, 20)}${foot ? ` ft(${foot.ms}):${foot.foot.slice(0, 26)} => ${foot.hint.nums.join(",")} ${foot.hint.sets.join(",")}` : ""}`;
+    recs.unshift(line); recs.length = Math.min(recs.length, 14);
+    $("#info").textContent = `look ${(r.ms / 1000).toFixed(2)} s · ${r.quick ? "quick" : "full"} · saw: ${r.read || "-"} · camera ${v.videoWidth}×${v.videoHeight} · v5`;
+  }catch(e){ $("#info").textContent = "Reader error: " + (e.message || e); recs.unshift("ERR " + String(e.message || e).slice(0, 90)); }
+  busy = false; setTimeout(tick, 60);
 }
 // ---- live troubleshooting (Josh asked for it): every few seconds, what the camera sees plus the last looks are saved to the
 // private files (imports/scan-live01/) where Claude can read them. Uses the desk's own sign-in on this phone; stops by itself.
@@ -61,9 +76,9 @@ async function liveSend(){
     const a = seenArea(), W = 900, k = W / a.w, FH = Math.round(a.h * k), CH = 300, c = document.createElement("canvas"); c.width = W; c.height = FH + CH;
     const g = c.getContext("2d"); g.drawImage(v, a.x, a.y, a.w, a.h, 0, 0, W, FH);
     if (lastCard){ g.strokeStyle = "#35e07a"; g.lineWidth = 4; g.strokeRect((lastCard.x - a.x) * k, (lastCard.y - a.y) * k, lastCard.w * k, lastCard.h * k); }
-    g.fillStyle = "#000"; g.fillRect(0, FH, W, CH); g.fillStyle = "#fff"; g.font = "15px monospace";
-    g.fillText(`#${liveN + 1} ${new Date().toISOString().slice(11, 19)}Z v4 camera ${v.videoWidth}x${v.videoHeight} seen ${Math.round(a.w)}x${Math.round(a.h)} shown:${$("#name").textContent.slice(0, 40)}`, 8, FH + 20);
-    recs.slice(0, 13).forEach((r, i) => g.fillText(r.slice(0, 98), 8, FH + 42 + i * 20));
+    g.fillStyle = "#000"; g.fillRect(0, FH, W, CH); g.fillStyle = "#fff"; g.font = "13px monospace";
+    g.fillText(`#${liveN + 1} ${new Date().toISOString().slice(11, 19)}Z v5 camera ${v.videoWidth}x${v.videoHeight} seen ${Math.round(a.w)}x${Math.round(a.h)} shown:${$("#name").textContent.slice(0, 40)}`, 8, FH + 20);
+    recs.slice(0, 13).forEach((r, i) => g.fillText(r.slice(0, 110), 8, FH + 42 + i * 20));
     const b64 = c.toDataURL("image/jpeg", 0.72).split(",")[1];
     const res = await fetch(API, {method: "POST", body: JSON.stringify({fn: "importPhoto", args: [tok(), "scan-live01", (liveN % 30) + 1, b64]}), headers: {"Content-Type": "text/plain;charset=utf-8"}, credentials: "omit", redirect: "follow"});
     const j = await res.json(); if (!j.ok) throw new Error(j.error || "server");
@@ -75,6 +90,7 @@ function showLive(){ let el = $("#live"); if (!el){ el = document.createElement(
 setInterval(liveSend, 6000);
 $("#go").addEventListener("click", async () => {
   $("#go").disabled = true;
+  try{ AC = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){}
   try{
     const stream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: "environment"}, width: {ideal: 3840}, height: {ideal: 2160}}});   // as sharp as the phone gives: the number at the foot of a card is tiny
     v.srcObject = stream; await v.play();
