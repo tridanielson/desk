@@ -19,7 +19,7 @@
       <button id="go" type="button">Start Camera</button><p class="mut" id="load"></p></div></div>
   <div id="out"><button id="stop" type="button" hidden style="float:right;padding:8px 16px;margin-left:10px">Stop</button><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
 </div>
-<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=13"></script>
+<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=14"></script>
 <script>
 const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0, prev = "", swapped = true, AC = null, same = 0, stuck = 0, gone = true, held = null, votes = {};
 addEventListener("touchstart", () => { try{ if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== "running") AC.resume(); }catch(e){} }, {passive: true});   // sound needs a touch first (after the page updates itself, too)
@@ -126,12 +126,18 @@ async function liveSend(){
 function showLive(){ let el = $("#live"); if (!el){ el = document.createElement("div"); el.id = "live"; el.className = "mut"; $("#out").appendChild(el); } el.textContent = liveMsg; }
 setInterval(liveSend, 6000);
 // ---- updates itself: when a newer version of this page is published, it reloads and starts the camera again by itself
-const VERSION = "13";
+const VERSION = "14";
 setInterval(async () => { try{ const j = await (await fetch("scan/version.json?t=" + Date.now(), {cache: "no-store"})).json();
   if (j.v && j.v !== VERSION){ try{ sessionStorage.setItem("scanAuto", "1"); }catch(e){} location.replace("scan.html?v=" + encodeURIComponent(j.v)); } }catch(e){} }, 12000);
 try{ if (sessionStorage.getItem("scanAuto")){ sessionStorage.removeItem("scanAuto"); setTimeout(() => $("#go") && $("#go").click(), 300); } }catch(e){}
+async function signedIn(){   // owner only: the desk's own sign-in on this phone, checked by the server
+  if (!tok()) return false;
+  try{ const j = await (await fetch(API, {method: "POST", body: JSON.stringify({fn: "codeStatus", args: [tok()]}), headers: {"Content-Type": "text/plain;charset=utf-8"}, credentials: "omit", redirect: "follow"})).json(); return !!j.ok; }catch(e){ return null; }
+}
 $("#go").addEventListener("click", async () => {
-  $("#go").disabled = true;
+  $("#go").disabled = true; $("#load").textContent = "Checking sign-in…";
+  const ok = await signedIn();
+  if (!ok){ $("#load").innerHTML = ok === null ? "Couldn't check your sign-in. Try again." : 'Owner only. <a href="./" style="color:#e0884a">Sign in to the desk</a> first, then come back.'; $("#go").disabled = false; return; }
   try{ AC = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){}
   try{
     v.srcObject = await camera(); await v.play();

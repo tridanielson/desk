@@ -749,6 +749,7 @@ body:not(.ui-ready) #nav button:not(.pre){display:none}
     <button data-tab="train" data-group="train" class="owner-only" title="How Loupe and SlaveAI are doing against your answers - always up to date">Results</button>
     <button data-tab="quick" data-group="train" class="owner-only" title="One question, 3 seconds each: is this the printing? Teaches Loupe fastest">Quick Review</button>
     <button data-tab="audit" data-group="train" class="owner-only" title="The complete check - card, condition, back, damage - on a random sample (keeps the scores honest)">Full Review</button>
+    <button id="scanTempBtn" data-group="train" class="owner-only" title="Test screen: reads loose cards with the phone camera">Card ID Scan (Temp)</button>
     <button data-tab="guide" data-group="guide" title="How to spot fakes and proxies, and tell look-alike editions apart">ID &amp; Fake Guide</button>
     <button data-tab="settings" data-group="setup" title="Deal rules, alert defaults, condition values, selling fees">Settings</button>
     <button data-tab="connect" data-group="setup" title="Connection status and a guide to every tab">Setup &amp; Help</button>
@@ -9062,7 +9063,7 @@ function switchTab(name){
   if (name === "guide") renderGuide();
   if (name === "settings" && !READONLY){ if (!FB.loaded) loadFB(); else renderReasonEditor(); }
 }
-document.querySelectorAll("#nav button").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+document.querySelectorAll("#nav button").forEach(b => b.addEventListener("click", () => b.dataset.tab ? switchTab(b.dataset.tab) : (location.href = "scan.html")));
 
 // ---------------------------------------------------------------- load / save
 async function loadAll(){
