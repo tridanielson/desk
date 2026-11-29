@@ -113,17 +113,17 @@
     const isType = t => { t = t.trim(); return t.length >= 3 && t.length < 50 && /^[A-Z]/.test(t) && !/[.,]/.test(t) && TYPE.some(w => t.toLowerCase().startsWith(w)); };
     let spot = null, misses = 0, Hmem = 0, home = null;   // home: where a card whose type line was read sat - on a stand, where every card sits
     try{ const m = JSON.parse(localStorage.getItem("scanHome") || "null"); if (m && m.H > 50){ Hmem = m.H; home = m.home; } }catch(e){}   // Hmem: how tall a card is in this camera's picture, learned when a type line was read (a stand never changes it)
-    async function look(src, x, y, w, h, outW){   // one region -> {card box, name...} or {raw}
+    async function look(src, x, y, w, h, outW, most){   // most: how many pieces of text to try as the name   // one region -> {card box, name...} or {raw}
       const k = outW / w, cw = Math.max(64, Math.round(outW / 32) * 32), ch = Math.max(64, Math.round(h * k / 32) * 32), c = crop(src, x, y, w, h, cw, ch), sx = w / cw, sy = h / ch;
       const bs = (await findText(c)).map(b => ({x: x + b.x * sx, y: y + b.y * sy, w: b.w * sx, h: b.h * sy})).sort((a, b) => a.y - b.y);
-      // where the name should be, if a card sat here before: try the text nearest that spot first
-      const want = home ? {x: home.x + 0.085 * home.w, y: home.y + 0.072 * home.h} : null, far = b => want ? Math.hypot(b.x - want.x, b.y + b.h / 2 - want.y) : b.y;
-      const order = bs.slice().sort((a, b) => far(a) - far(b));
+      // The name is the topmost text on a card, and on a stand there is nothing above the card: only the top few pieces
+      // are tried. (Reading every line of the text box is what made a card with a hard-to-read name take seconds a look.)
+      const order = bs.filter(b => b.h >= 7 && b.w >= b.h * 2).slice(0, most || 3);
       let title = null, hit = null, raw = [], tried = 0;
       // The name is the topmost text on a card: stop at the first line that is a card name. Whatever else is in view
       // (a keyboard's key legends, a monitor) is skipped where it's plainly not a name (too short a box), and read otherwise.
       for (const b of order){
-        if (b.h < 7 || b.w < b.h * 2 || tried >= 40) continue;
+        if (tried >= 8) continue;
         tried++;
         const r = await readLine(src, b); if (!r.text || r.sure < 0.4) continue;
         raw.push(r.text); b.t = r.text; let m = matchName(idx, r.text);
@@ -144,7 +144,7 @@
       else H = Hmem || 21.5 * title.h * 0.78;   // no type line read: the size learned from earlier cards, else a guess from the lettering
       const W = 0.716 * H, card = {x: title.x - 0.085 * W, y: title.y + title.h / 2 - 0.072 * H, w: W, h: H};
       // a card for certain: its type line was read, or it sits just where the last such card sat (a word in a text box does neither)
-      const placed = !!home && Math.abs(card.y - home.y) < 0.12 * H && Math.abs(card.x - home.x) < 0.2 * W;
+      const placed = !!home && Math.abs(card.y - home.y) < 0.22 * H && Math.abs(card.x - home.x) < 0.3 * W;
       if (typed){ home = card; try{ localStorage.setItem("scanHome", JSON.stringify({H: Hmem, home})); }catch(e){} }
       return {card, name: hit.name, sure: hit.sure, raw, boxes: bs.length, tried, typed, real: typed || placed};
     }
@@ -155,8 +155,8 @@
       const at = home || (misses < 2 ? spot : null);
       if (at){   // where cards sit on this stand (or where the last one was): its top (name down to type line), with room either side - a quick look
         const x = Math.max(0, at.x - at.w * 0.3), y = Math.max(0, at.y - at.h * 0.35), w = Math.min(sw - x, at.w * 1.6), h = Math.min(sh - y, at.h * 1.25);   // (a card is set down by hand: not in quite the same place twice)
-        f = await look(src, x, y, w, h, 544); quick = true; }
-      if ((!f || !f.card) && (!at || misses % 3 === 2)){ f = await look(src, area.x, area.y, area.w, area.h, 736); quick = false; }   // the whole view: when there's no known spot, or the quick look keeps coming up empty
+        f = await look(src, x, y, w, h, 544, 3); quick = true; }
+      if ((!f || !f.card) && (!at || misses % 3 === 2)){ f = await look(src, area.x, area.y, area.w, area.h, 736, 6); quick = false; }   // the whole view: when there's no known spot, or the quick look keeps coming up empty
       const ms = Math.round(performance.now() - t0);
       if (!f.card){ misses++; if (misses >= 2) spot = null; if (misses > 40) home = null; return {name: "", sure: 0, read: (f.raw || []).slice(-4).join(" | "), ms, card: null, boxes: f.boxes, tried: f.tried, quick}; }
       misses = 0; spot = f.typed || Hmem ? f.card : null;   // only a box of known size is worth going back to
