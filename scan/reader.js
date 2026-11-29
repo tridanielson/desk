@@ -194,7 +194,7 @@
       if (at){   // where cards sit on this stand (or where the last one was): its top (name down to type line), with room either side - a quick look
         const x = Math.max(0, at.x - at.w * 0.3), y = Math.max(0, at.y - at.h * 0.35), w = Math.min(sw - x, at.w * 1.6), h = Math.min(sh - y, at.h * 1.25);   // (a card is set down by hand: not in quite the same place twice)
         f = await look(src, x, y, w, h, 544, 3); quick = true; }
-      if ((!f || !f.card) && (!at || misses % 3 === 2)){ f = await look(src, area.x, area.y, area.w, area.h, 736, 6); quick = false; }   // the whole view: when there's no known spot, or the quick look keeps coming up empty
+      if ((!f || !f.card) && (!at || misses % (home ? 9 : 3) === 2)){ f = await look(src, area.x, area.y, area.w, area.h, 736, 6); quick = false; }   // the whole view: when there's no known spot, or the quick look keeps coming up empty
       const ms = Math.round(performance.now() - t0);
       if (!f.card){ misses++; if (misses >= 2) spot = null; if (misses > 40) home = null; return {name: "", sure: 0, read: (f.raw || []).slice(-4).join(" | "), ms, card: null, boxes: f.boxes, tried: f.tried, quick}; }
       misses = 0; spot = f.typed || Hmem ? f.card : null;   // only a box of known size is worth going back to
