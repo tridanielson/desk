@@ -125,10 +125,10 @@
       // The name is the topmost text on a card, and on a stand there is nothing above the card: only the top few pieces
       // are tried. (Reading every line of the text box is what made a card with a hard-to-read name take seconds a look.)
       const order = bs.filter(b => b.h >= 7 && b.w >= b.h * 2).slice(0, most || 3);
-      let title = null, hit = null, raw = [], tried = 0;
+      let title = null, hit = null, raw = [], tried = 0, Hh = Hmem;
       // A stylised or faint title often comes back as two or three scraps on one line. When the top line is in pieces
       // (and a card's size is known), read the whole title bar in one go, from the leftmost scrap - before trying the scraps.
-      const wide = async (x0, yc, hh) => { const W0 = 0.716 * Hmem, th = Math.max(hh, 0.058 * Hmem);
+      const wide = async (x0, yc, hh) => { const W0 = 0.716 * Hh, th = Math.max(hh, 0.058 * Hh);
         for (const st of [false, true]){ const rect = {x: Math.max(0, x0 - 0.012 * W0), y: Math.max(0, yc - th / 2), w: 0.74 * W0, h: th};
           const r = await readLine(src, rect, st); tried++; if (!r.text || r.sure < 0.35) continue;
           raw.push("{" + r.text + "}"); const m = matchName(idx, r.text);
@@ -150,16 +150,20 @@
         }
         if (m){ title = b; hit = m; break; }
       }
-      if (!title && Hmem){
+      // No card read yet on this phone, so no size learned: the card's own text gives it, near enough - its lines run
+      // from the name at the top to the small print at the foot.
+      if (!title && !Hmem && left && bs.length >= 5){ const col = bs.filter(b => b.y >= left.y && b.x + b.w / 2 > left.x - 2 * left.h), est = (Math.max(...col.map(b => b.y + b.h)) - left.y) / 0.885;
+        if (est / left.h >= 12 && est / left.h <= 40) Hh = est; }
+      if (!title && Hh){
         // The name didn't read as found (faint lettering on some old frames, a showcase title in scraps). The type line
         // reads fine on those cards, and the name sits a known distance above it, starting at the same left edge: read
         // that strip of the title bar directly - as it is, then with its contrast stretched.
         let ty = order.find(b => b.t && isType(b.t));
-        if (!ty && left){ let n = 0; for (const b of bs){ const dy = b.y + b.h / 2 - (left.y + left.h / 2); if (Math.abs(dy - 0.514 * Hmem) > 0.1 * Hmem || n++ >= 2) continue;
+        if (!ty && left){ let n = 0; for (const b of bs){ const dy = b.y + b.h / 2 - (left.y + left.h / 2); if (Math.abs(dy - 0.514 * Hh) > 0.1 * Hh || n++ >= 2) continue;
           if (b.t == null){ b.t = (await readLine(src, b)).text || ""; tried++; } if (isType(b.t)){ ty = b; break; } } }
-        if (ty){ const tyc = ty.y + ty.h / 2, row = bs.filter(b => Math.abs(b.y + b.h / 2 - tyc) < 0.6 * ty.h), x0 = Math.min(...row.map(b => b.x)), W0 = 0.716 * Hmem, th = 0.058 * Hmem;
+        if (ty){ const tyc = ty.y + ty.h / 2, row = bs.filter(b => Math.abs(b.y + b.h / 2 - tyc) < 0.6 * ty.h), x0 = Math.min(...row.map(b => b.x)), W0 = 0.716 * Hh, th = 0.058 * Hh;
           outer: for (const dy of [0, -0.02, 0.02]) for (const st of [false, true]){
-            const rect = {x: Math.max(0, x0 - 0.012 * W0), y: Math.max(0, tyc - 0.514 * Hmem + dy * Hmem - th / 2), w: 0.74 * W0, h: th};
+            const rect = {x: Math.max(0, x0 - 0.012 * W0), y: Math.max(0, tyc - 0.514 * Hh + dy * Hh - th / 2), w: 0.74 * W0, h: th};
             const r = await readLine(src, rect, st); tried++; if (!r.text || r.sure < 0.35) continue;
             raw.push("[" + r.text + "]"); const m = matchName(idx, r.text);
             if (m){ title = rect; title.t = r.text; hit = m.sure === 1 ? {name: m.name, sure: 0.95} : m; break outer; } }
@@ -175,7 +179,7 @@
         if (++looks > 4) break;
         const t = b.t || (await readLine(src, b)).text; if (isType(t)){ H = dy / 0.514; break; } }
       if (H / title.h >= 12 && H / title.h <= 40){ typed = true; Hmem = Hmem && Math.abs(H - Hmem) < 0.2 * Hmem ? 0.6 * Hmem + 0.4 * H : H; }
-      else H = Hmem || 21.5 * title.h * 0.78;   // no type line read: the size learned from earlier cards, else a guess from the lettering
+      else H = Hh || 21.5 * title.h * 0.78;   // no type line read: the size learned from earlier cards, else a guess from the lettering
       const W = 0.716 * H, card = {x: title.x - 0.085 * W, y: title.y + title.h / 2 - 0.072 * H, w: W, h: H};
       // a card for certain: its type line was read, or it sits just where the last such card sat (a word in a text box does neither)
       const placed = !!home && Math.abs(card.y - home.y) < 0.22 * H && Math.abs(card.x - home.x) < 0.3 * W;
