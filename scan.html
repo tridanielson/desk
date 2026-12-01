@@ -18,10 +18,10 @@
 <body><div id="stage">
   <div id="view"><video id="v" playsinline muted autoplay></video><div id="guide" hidden></div><div id="flash"></div>
     <div id="start"><h2 style="margin:0">Scan Test</h2><p class="mut" style="max-width:340px;margin:0">Test screen: reads a card's name on this phone and adds nothing to your cards. Tap a counted line to mark it wrong, Missed One when a card didn't count, Send Run when done. The first load takes a moment (about 25 MB).</p>
-      <button id="go" type="button">Start Camera</button><p class="mut" id="load"></p></div></div>
+      <button id="go" type="button">Start Camera</button><p class="mut" id="load"></p><p class="mut" id="ver0" style="margin:0"></p></div></div>
   <div id="out"><div id="bar" hidden><button id="stop" type="button">Stop</button><button id="newrun" type="button" class="alt">New Run</button><button id="missed" type="button" class="alt">Missed One</button><button id="sendrun" type="button" class="alt">Send Run</button><button id="reload" type="button" class="alt">Reload</button><span class="mut" id="ver"></span></div><div class="mut" id="note"></div><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
 </div>
-<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=25"></script>
+<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=26"></script>
 <script>
 const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0, prev = "", swapped = true, AC = null, same = 0, stuck = 0, gone = true, held = null, votes = {};
 addEventListener("touchstart", () => { try{ if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== "running") AC.resume(); }catch(e){} }, {passive: true});   // sound needs a touch first (after the page updates itself, too)
@@ -226,7 +226,7 @@ async function liveSend(){
 function showLive(){ let el = $("#live"); if (!el){ el = document.createElement("div"); el.id = "live"; el.className = "mut"; $("#out").appendChild(el); } el.textContent = liveMsg; }
 setInterval(liveSend, 6000);
 // ---- updates itself: when a newer version of this page is published, it reloads and starts the camera again by itself
-const VERSION = "25"; $("#ver").textContent = "v" + VERSION;
+const VERSION = "26"; $("#ver").textContent = "v" + VERSION; if ($("#ver0")) $("#ver0").textContent = "Version " + VERSION;
 setInterval(async () => { try{ const j = await (await fetch("scan/version.json?t=" + Date.now(), {cache: "no-store"})).json();
   if (j.v && j.v !== VERSION){ try{ sessionStorage.setItem("scanAuto", "1"); }catch(e){} location.replace("scan.html?v=" + encodeURIComponent(j.v)); } }catch(e){} }, 12000);
 try{ if (sessionStorage.getItem("scanAuto")){ sessionStorage.removeItem("scanAuto"); setTimeout(() => $("#go") && $("#go").click(), 300); } }catch(e){}
