@@ -124,7 +124,7 @@
     const TYPE = ["legendary", "basic", "snow", "kindred", "tribal", "world", "token", "artifact", "enchantment", "creature", "land", "instant", "sorcery", "planeswalker", "battle", "summon", "enchant ", "interrupt"];
     const isType = t => { t = t.trim(); if (!(t.length >= 3 && t.length < 50 && /^[A-Z]/.test(t) && !/[.,]/.test(t))) return false;
       const l = t.toLowerCase(); return TYPE.some(w => l.startsWith(w)) || TYPE.some(w => w.length >= 6 && l.length >= w.length - 1 && lev(l.slice(0, w.length), w, 1) <= 1); };   // ("Soreery": one letter misread)
-    let spot = null, misses = 0, lost = 0, blank = 0, Hmem = 0, home = null, fastDone = false, bare = 0;   // home: where a card whose type line was read sat - on a stand, where every card sits
+    let spot = null, misses = 0, lost = 0, blank = 0, Hmem = 0, home = null, fastDone = false, bare = 0, stillNow = true;   // home: where a card whose type line was read sat - on a stand, where every card sits
     try{ const m = JSON.parse(localStorage.getItem("scanHome") || "null"); if (m && m.H > 50){ Hmem = m.H; home = m.home; } }catch(e){}   // Hmem: how tall a card is in this camera's picture, learned when a type line was read (a stand never changes it)
     async function look(src, x, y, w, h, outW, most){   // most: how many pieces of text to try as the name   // one region -> {card box, name...} or {raw}
       const k = outW / w, cw = Math.max(64, Math.round(outW / 32) * 32), ch = Math.max(64, Math.round(h * k / 32) * 32), c = crop(src, x, y, w, h, cw, ch), sx = w / cw, sy = h / ch;
@@ -220,13 +220,13 @@
       const W = 0.716 * H, card = {x: title.x - 0.085 * W, y: title.y + title.h / 2 - 0.072 * H, w: W, h: H};
       // a card for certain: its type line was read, or it sits just where the last such card sat (a word in a text box does neither)
       const placed = !!home && Math.abs(card.y - home.y) < 0.22 * H && Math.abs(card.x - home.x) < 0.3 * W;
-      if (typed){ home = card; try{ localStorage.setItem("scanHome", JSON.stringify({H: Hmem, home})); }catch(e){} }
+      if (typed && stillNow){ home = card; try{ localStorage.setItem("scanHome", JSON.stringify({H: Hmem, home})); }catch(e){} }
       return {card, name: hit.name, sure: hit.sure, raw, boxes: bs.length, tried, typed, real: typed || placed};
     }
     async function read(src, area, opt){   // area: the part of the picture to search (the whole frame when left out). Name only - readFoot is a second, optional step
       const t0 = performance.now(), sw = src.videoWidth || src.width, sh = src.videoHeight || src.height;
       area = area || {x: 0, y: 0, w: sw, h: sh};
-      let f = null, quick = false;
+      let f = null, quick = false; stillNow = !opt || opt.still !== false;
       // On a stand every card lies in the same place: read the strip where its name is, straight off - no searching for
       // text first. Taken only when it is exactly a card's name; anything else goes the long way below.
       fastDone = false;
@@ -238,6 +238,7 @@
           let m = matchName(idx, r.text, {strip: true}); if (m && (m.half || (m.sure < 1 && isType(r.text)))) m = null;
           if (m && (!best || m.sure > best.sure)){ best = m; txt = r.text; } if (best && best.sure === 1) break; }
         fastDone = true;
+        if (opt && opt.quickOnly){ misses++; return {name: "", sure: 0, read: txt || "", ms: Math.round(performance.now() - t0), card: null, boxes: 5, tried: 1, quick: true}; }   // something is moving there (a hand, a card on its way): the long search waits until it lies still
         if (bare && bare % 4){ misses++; return {name: "", sure: 0, read: "", ms: Math.round(performance.now() - t0), card: null, boxes: 0, tried: 1, quick: true}; }   // (every fourth time the whole search runs anyway: a card lying somewhere else, a name band too faint for this)
         if (best){ misses = 0; lost = 0; spot = home; return {name: best.name, sure: best.sure === 1 ? 0.95 : best.sure, read: "=" + txt, ms: Math.round(performance.now() - t0), card: home, boxes: 9, tried: 1, quick: true, typed: false, real: true, fast: true}; } }
       const at = home || (misses < 2 ? spot : null);

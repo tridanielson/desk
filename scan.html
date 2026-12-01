@@ -21,7 +21,7 @@
       <button id="go" type="button">Start Camera</button><p class="mut" id="load"></p><p class="mut" id="ver0" style="margin:0"></p></div></div>
   <div id="out"><div id="bar" hidden><button id="stop" type="button">Stop</button><button id="newrun" type="button" class="alt">New Run</button><button id="missed" type="button" class="alt">Missed One</button><button id="sendrun" type="button" class="alt">Send Run</button><button id="reload" type="button" class="alt">Reload</button><span class="mut" id="ver"></span></div><div class="mut" id="note"></div><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
 </div>
-<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=27"></script>
+<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=28"></script>
 <script>
 const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0, prev = "", swapped = true, AC = null, same = 0, stuck = 0, gone = true, held = null, votes = {};
 addEventListener("touchstart", () => { try{ if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== "running") AC.resume(); }catch(e){} }, {passive: true});   // sound needs a touch first (after the page updates itself, too)
@@ -45,7 +45,9 @@ function moved(){
 // The card's own patch of the picture, small and grey with its average taken out (so a change of light is no change).
 // Two copies of one card look the same lying there - but while one is swapped for the other, this patch changes completely.
 const cth = document.createElement("canvas"); cth.width = 16; cth.height = 22;
-function cardThumb(c){ const g = cth.getContext("2d", {willReadFrequently: true}); g.drawImage(v, c.x, c.y, c.w, c.h, 0, 0, 16, 22);
+const cth1 = document.createElement("canvas"); cth1.width = 192; cth1.height = 264; const cth2 = document.createElement("canvas"); cth2.width = 48; cth2.height = 66;
+function cardThumb(c){ const g = cth.getContext("2d", {willReadFrequently: true});   // shrunk in three steps: a straight 47-fold shrink picks single pixels, and a pixel of camera shake then looks like movement
+  cth1.getContext("2d").drawImage(v, c.x, c.y, c.w, c.h, 0, 0, 192, 264); cth2.getContext("2d").drawImage(cth1, 0, 0, 192, 264, 0, 0, 48, 66); g.drawImage(cth2, 0, 0, 48, 66, 0, 0, 16, 22);
   const d = g.getImageData(0, 0, 16, 22).data, t = new Float32Array(352); let m = 0; for (let i = 0; i < 352; i++){ t[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3; m += t[i]; } m /= 352; for (let i = 0; i < 352; i++) t[i] -= m; return t; }
 const cdiff = (a, b) => { let s = 0; for (let i = 0; i < 352; i++) s += Math.abs(a[i] - b[i]); return s / 352; };
 let restCard = null, cardHist = [], dcMax = 0;
@@ -71,15 +73,17 @@ async function tick(){
     //  - no longer like that picture     = the card is being taken away -> the same name may count again
     // Hands moving elsewhere in view don't matter, and two copies of one card can be told apart by the swap between them.
     const P = R.home() || lastRect, nowC = performance.now(); let pc = null, sc = -1, stillC = false, dc = 0;
+    if (P !== lastP){ cardHist = []; lastP = P; if (restCard || arm){ restCard = null; if (last) arm = {at: nowC, calm: 0}; } }   // the place cards lie was learned anew: start watching that patch afresh
     if (P){ pc = cardThumb(P); let old = null; for (const e of cardHist) if (nowC - e.t >= 200) old = e;   // the newest picture at least a fifth of a second old
-      if (old){ sc = cdiff(pc, old.th); stillC = sc < 6; }
+      if (old){ sc = cdiff(pc, old.th); stillC = sc < 8; }
       cardHist.push({t: nowC, th: pc}); while (cardHist.length && nowC - cardHist[0].t > 700) cardHist.shift(); }
-    if (arm){ arm.calm = stillC ? arm.calm + 1 : 0; if (arm.calm >= 2 && !arm.ready){ arm.ready = true; arm.late = nowC - arm.at > 1200; arm.th = pc;
-        const l = `${stamp()} ..  patch still ${Math.round(nowC - arm.at)}ms after the count${arm.late ? " LATE" : ""}`; run.log.push(l); recs.unshift(l); } }
-    else if (restCard && !gone && pc){ dc = cdiff(pc, restCard.th); if (dc > 16){ gone = true; votes = {}; } }
+    if (arm){ arm.calm = stillC ? arm.calm + 1 : 0; if (arm.calm >= 2 && !arm.ready){ arm.ready = true; arm.th = pc;
+        const l = `${stamp()} ..  patch still ${Math.round(nowC - arm.at)}ms after the count`; run.log.push(l); recs.unshift(l); } }
+    else if (restCard && !gone && pc){ dc = cdiff(pc, restCard.th); over = dc > 16 ? over + 1 : 0;
+      if (over >= 2 || dc > 30){ gone = true; votes = {}; over = 0; const l = `${stamp()} ..  swap seen (patch differs by ${dc.toFixed(0)})`; run.log.push(l); recs.unshift(l); } }   // twice running, or plainly: one odd frame is not a swap
     if (last && restCard && !gone && !arm){ busy = false; return setTimeout(tick, 70); }   // the counted card is lying there untouched: nothing to read
     if (idle > 12 && !arm){ busy = false; return setTimeout(tick, 120); }   // nothing moving: just watch (cheap), so the next card is seen the moment it arrives
-    const t0 = performance.now(), r = await R.read(v, seenArea(), {}), g = $("#guide"), still = mv < 12;
+    const t0 = performance.now(), r = await R.read(v, seenArea(), {quickOnly: !!P && !stillC, still: stillC || mv < 4}), g = $("#guide"), still = mv < 12;
     g.hidden = !r.card; if (r.card){ const s = onScreen(r.card); Object.assign(g.style, {left: s.left + "px", top: s.top + "px", width: s.width + "px", height: s.height + "px"}); }
     const diff = !!r.name && r.name !== last;
     if (diff) gone = true;
@@ -94,19 +98,17 @@ async function tick(){
     if (r.name && held && r.name !== held.name) held = null;
     const carry = !r.name && still && stillC && held && (r.boxes || 0) >= 3 && performance.now() - held.at < 2500 ? held : null;
     const ok = sureName || !!carry;
-    stuck = ok || !still ? 0 : stuck + 1;
+    stuck = ok || !still || r.name ? 0 : stuck + 1;   // (only a card whose name gives nothing at all goes by its number)
     let foot = null, how = "";
     if (arm && arm.ready){   // the patch has come to rest after the count: what is lying there?
       if (diff) arm = null;   // already the next card: it counts below
-      else if (arm.late){ gone = true; arm = null; }   // a hand was on it far longer than letting go takes: taken as a swap for another copy
-      else { restCard = {c: P, th: arm.th}; arm = null; how = "FT ";   // the counted card at rest (or its spot, already empty): the picture to compare with from now on
-        if (r.name === last && (r.card || P)){ foot = await R.readFoot(v, r.card && !r.fast ? r.card : P); addFoot(foot); } } }
+      else { restCard = {c: P, th: arm.th}; arm = null; over = 0; how = "RST"; } }   // the counted card at rest (or its spot, already empty): the picture to compare with from now on. (Nothing is read here: reading is blind time, and a quick swap fits inside it.)
     // An exact name on a real card that isn't the card just counted is right whether or not a hand is still there: it
     // counts there and then. A less sure reading waits until the card lies still. The same name again waits for both:
     // the first copy seen going, and this one lying still (the card being lifted out still reads).
     const instant = sureName && diff && r.real && r.sure >= 0.95;
     const settled = sureName && diff && (still || stillC);
-    const again = againReady && gone && !arm && stillC && !diff && how !== "FT ";
+    const again = againReady && gone && !arm && stillC && !diff && how !== "RST";
     if (instant || settled || again || carry){ const nm = carry ? carry.name : again ? last : r.name, cd = (carry ? carry.card : r.card) || P;
       counted(nm, carry || again ? "" : r.real ? "" : "check · ", performance.now() - t0); how = carry ? "HLD" : again ? "DUP" : instant && !still ? "FST" : "NEW"; held = null;   // the beep first: the small print is read after
       lastRect = cd; arm = {at: performance.now(), calm: 0}; }   // then: wait for its patch to lie still, and take the picture of "this card at rest"
@@ -125,7 +127,7 @@ async function tick(){
   busy = false; setTimeout(tick, wait);
 }
 // Stop: the camera goes off and nothing is read or sent. Start picks up where it left off (the list stays).
-let paused = false, idle = 0, arm = null, againReady = false, lastRect = null;
+let paused = false, idle = 0, arm = null, againReady = false, lastRect = null, lastP = null, over = 0;
 async function setPaused(p){
   paused = p; $("#stop").textContent = p ? "Start" : "Stop";
   if (p){ (v.srcObject ? v.srcObject.getTracks() : []).forEach(t => t.stop()); v.srcObject = null; $("#guide").hidden = true; $("#name").className = "no"; $("#name").textContent = "Stopped."; $("#info").textContent = `${seen} card${seen === 1 ? "" : "s"} read. Tap Start to carry on.`; }
@@ -191,7 +193,7 @@ async function liveSend(){
 function showLive(){ let el = $("#live"); if (!el){ el = document.createElement("div"); el.id = "live"; el.className = "mut"; $("#out").appendChild(el); } el.textContent = liveMsg; }
 setInterval(liveSend, 6000);
 // ---- updates itself: when a newer version of this page is published, it reloads and starts the camera again by itself
-const VERSION = "27"; $("#ver").textContent = "v" + VERSION; if ($("#ver0")) $("#ver0").textContent = "Version " + VERSION;
+const VERSION = "28"; $("#ver").textContent = "v" + VERSION; if ($("#ver0")) $("#ver0").textContent = "Version " + VERSION;
 setInterval(async () => { try{ const j = await (await fetch("scan/version.json?t=" + Date.now(), {cache: "no-store"})).json();
   if (j.v && j.v !== VERSION){ try{ sessionStorage.setItem("scanAuto", "1"); }catch(e){} location.replace("scan.html?v=" + encodeURIComponent(j.v)); } }catch(e){} }, 12000);
 try{ if (sessionStorage.getItem("scanAuto")){ sessionStorage.removeItem("scanAuto"); setTimeout(() => $("#go") && $("#go").click(), 300); } }catch(e){}
