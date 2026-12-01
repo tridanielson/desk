@@ -621,6 +621,11 @@ a.tcgl{color:inherit;text-decoration:underline dotted;text-underline-offset:3px}
 .qk-cmp{display:flex;gap:10px;align-items:flex-start;margin:8px 0}.qk-cmp img{width:120px;height:167px;object-fit:contain;border-radius:6px;flex:none;background:var(--soft)}.qk-cmp #qkCmpCap{min-height:167px}.qk-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 #qkSide .qk-prints{max-height:520px;overflow:auto}
 @media (max-width:800px){.qk-a{grid-template-columns:1fr;gap:12px}}
+/* Quick Review > Condition on a phone: the photo fills the screen (swipe for the next one), the five grades stay in a bar at the bottom */
+.qg-phone{padding:8px!important}.qg-phone .qk-head{margin-bottom:4px}.qg-phone .ph-car{--phh:calc(100vh - 230px);--phh:calc(100dvh - 230px)}.qg-phone .ph-car .aud-ph{min-height:260px}
+.qg-phone .ph-arr{display:none}.qg-phone .ph-thumbs button{width:44px;height:44px}
+.qg-bar{position:sticky;bottom:0;z-index:4;background:var(--panel);margin:0 -8px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);box-shadow:0 -6px 14px rgba(0,0,0,.28)}
+.qg-bar .qg-ans{grid-template-columns:repeat(5,1fr)!important;gap:5px}.qg-bar .qg-ans .btn{min-height:50px;padding:2px}.qg-bar .qg-ans .btn span{display:none}
 .qk-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-width:1160px}
 .qk-fig{margin:0}.qk-fig img{width:100%;aspect-ratio:488/680;object-fit:contain;background:var(--soft);border-radius:8px;display:block}.qk-fig figcaption{font-size:11px;color:var(--muted);text-align:center;margin-top:2px}
 .qk-ref a{outline:2px solid var(--accent);outline-offset:-2px}
@@ -3686,7 +3691,9 @@ function saveReview(d, sel, note, done, agreeAI){
     const dc = dealCard(d), pp = dc && d._artHow ? (printing(dc.k) || dc) : null;
     if (pp && pp.num){ note = `It's ${pp.sn || pp.s} #${pp.num}${pp.yr ? " (" + pp.yr + ")" : ""}`; autoNote = true; }
   }
-  if (condChanged && !note && MK.marks.length) note = "Marked on the photos: " + markSummary(MK.marks);   // the boxes are the why
+  const myMarks = MK.d === d ? MK.marks : [];   // only this listing's marks (never ones left over from the listing before)
+  const keepMarks = !!sel.quickGrade && myMarks.length > 0 && COND_LIST.includes(sel.condition) && !d._graded;   // Quick Review: highlighted, and your grade is the listing's grade - the marks are still worth keeping
+  if ((condChanged || keepMarks) && !note && myMarks.length) note = "Marked on the photos: " + markSummary(myMarks);   // the boxes are the why
   if (condChanged && !note && sel.quickGrade) note = "Quick Grade from the photos";   // Condition mode: the grade itself is the lesson
   if (condChanged && sel.condition !== (DC.map[d.url] || {}).c && !note && !agreeAI){ const n = $("#rvNote"); if (n){ n.focus(); n.placeholder = `Why is it ${sel.condition}? (required when you change the condition)`; } return toast("Say why you changed the condition - that's what teaches SlaveAI.", 4500); }
   if (sel.good === "down" && !sel.reason) sel.reason = condChanged ? "condition" : "other";
@@ -3705,9 +3712,10 @@ function saveReview(d, sel, note, done, agreeAI){
   }
   // 2. condition (re-prices the deal, teaches grading, flags sellers who overstate)
   const v0 = (DC.map[d.url] || {}).v || "", v1 = sel.edition === "variant" || sel.edition === "edition" ? (sel.variant || "") : "";
-  if (condChanged || v1) DC.map[d.url] = {c: condChanged ? sel.condition : "", v: v1, vp: v1 && !S.byKey.get(v1) && EXTRA[v1] ? String(EXTRA[v1].p || "") : "", card: d.card, at, listed: String(d._c0 || "").replace("?", ""), ai: d.ai_condition || "", seller, title: (d.title || "").slice(0, 150), note: note || (DC.map[d.url] || {}).note || "", fault: condChanged ? (sel.cfault || "seller") : sel.edition === "edition" ? (sel.fault || "seller") : "app", m: condChanged && MK.marks.length ? JSON.stringify(MK.marks) : ""};
+  if (condChanged || v1 || keepMarks) DC.map[d.url] = {c: condChanged || keepMarks ? sel.condition : "", v: v1, vp: v1 && !S.byKey.get(v1) && EXTRA[v1] ? String(EXTRA[v1].p || "") : "", card: d.card, at, listed: String(d._c0 || "").replace("?", ""), ai: d.ai_condition || "", seller, title: (d.title || "").slice(0, 150), note: note || (DC.map[d.url] || {}).note || "", fault: condChanged ? (sel.cfault || "seller") : sel.edition === "edition" ? (sel.fault || "seller") : "app", m: (condChanged || keepMarks) && myMarks.length ? JSON.stringify(myMarks) : ""};
   else if (DC.map[d.url]) delete DC.map[d.url];
-  if (DC.loaded && (condChanged || v1 !== v0 || cur !== ((DC.map[d.url] || {}).c || listed))) markDirty("dealcond");
+  if (DC.loaded && (condChanged || keepMarks || v1 !== v0 || cur !== ((DC.map[d.url] || {}).c || listed))) markDirty("dealcond");
+  if (MK.d === d){ MK.d = null; MK.marks = []; }   // saved: the next listing starts clean
   // 3. audit row (SlaveAI accuracy, SlaveAI examples, training labels) - also for deals SlaveAI didn't check
   if (sel.edition || sel.good || condChanged || COND_LIST.includes(sel.condition) || (sel.back && sel.back !== "shown")){
     const prevA = audOf(d), iidA = itemId(d);   // the same listing under another link: one review per listing, the newest
@@ -3767,6 +3775,9 @@ function wireCarousels(root){
         const b = thumbs.children[i]; if (b){ const l = b.offsetLeft - thumbs.offsetLeft; if (l < thumbs.scrollLeft || l + b.offsetWidth > thumbs.scrollLeft + thumbs.clientWidth) thumbs.scrollLeft = l - thumbs.clientWidth / 2 + b.offsetWidth / 2; } } };
     car.querySelectorAll("[data-phgo]").forEach(b => b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); go(at() + +b.dataset.phgo); }));
     if (thumbs) thumbs.addEventListener("click", e => { const b = e.target.closest("[data-phto]"); if (b) go(+b.dataset.phto); });
+    let tx = null, ti = 0;   // a swipe on from the last photo: back to the first
+    strip.addEventListener("touchstart", e => { tx = e.touches[0].clientX; ti = at(); }, {passive: true});
+    strip.addEventListener("touchend", e => { if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; tx = null; if (ti === n - 1 && dx < -45) strip.scrollTo({left: 0}); }, {passive: true});
     strip.addEventListener("scroll", () => requestAnimationFrame(show), {passive: true}); show(); });
 }
 function photoCheckLine(d){
@@ -4115,19 +4126,22 @@ function gradePool(){
     return g(a) - g(b) || (!!a._pool - !!b._pool) || (b.found_at || "").localeCompare(a.found_at || "");
   });
 }
+const qgPhone = () => { try{ return matchMedia("(max-width:700px)").matches; }catch(e){ return false; } };   // a phone: big photo, grades in a bar at the bottom of the screen
 function gradeHTML(d){
   const c = dealCard(d) || {}, name0 = String(d.card || "").replace(/ \[[A-Z0-9]+\].*$/, "");
   const all = String(d.images || "").split(/\s+/).filter(u => /^https:\/\/i\.ebayimg\.com\//.test(u)), ro = d.photo_roles || "";
-  return `<div class="panel aud qk" id="qkItem" data-qg="1">
+  const qgBtns = COND_LIST.map(g => `<button class="btn ghost" type="button" data-cg="${g}" title="${g}: ${QG_DESC[g]}"><b>${g}</b><span>${QG_DESC[g]}</span></button>`).join("");
+  return `<div class="panel aud qk${qgPhone() ? " qg-phone" : ""}" id="qkItem" data-qg="1">
     <div class="qk-head"><span></span><a class="mut" style="font-size:12.5px" href="${esc(ebayLink(d))}" target="_blank" rel="noopener">Open on eBay ↗</a></div>
     <div class="qk-a"><div class="qk-a-ph"><div class="ph-car"><div class="aud-photos">${all.map((u, i) => `<a class="aud-ph" href="${esc(ebayLink(d))}" target="_blank" rel="noopener" data-phbig="${i}" data-phurl="${esc(d.url)}" title="Tap to see it bigger"><div class="phz"><img src="${esc(u.replace(/\/s-l\d+\./, "/s-l500."))}" alt="" loading="lazy"></div>${ro[i] === "B" ? '<span class="ph-role">Back</span>' : ""}</a>`).join("")}</div>
         ${all.length > 1 ? `<button type="button" class="ph-arr l" data-phgo="-1" aria-label="Previous photo">‹</button><button type="button" class="ph-arr r" data-phgo="1" aria-label="Next photo">›</button><span class="ph-cnt">1 / ${all.length}</span></div>
         <div class="ph-thumbs">${all.map((u, k) => `<button type="button" data-phto="${k}"${k ? "" : ' class="on"'}><img src="${esc(u.replace(/\/s-l\d+\./, "/s-l140."))}" alt="" loading="lazy"></button>`).join("")}</div>` : "</div>"}</div>
       <div class="qk-a-info"><div id="qkSide" hidden></div><div id="qkInfo">
         <div class="qk-name">${esc(name0)}</div><div class="mut" style="font-size:13px">${esc(c.sn || setOf(d) || "")}</div>
-        <div class="qk-q2">What Condition Is It?</div>
-        <div class="qg-ans">${COND_LIST.map(g => `<button class="btn ghost" type="button" data-cg="${g}" title="${g}: ${QG_DESC[g]}"><b>${g}</b><span>${QG_DESC[g]}</span></button>`).join("")}</div>
+        ${qgPhone() ? "" : `<div class="qk-q2">What Condition Is It?</div>
+        <div class="qg-ans">${qgBtns}</div>`}
         <div class="qg-more"><button class="btn ghost" type="button" data-cgw="stock" title="Not the actual card being sold">🖼️ Stock Photo</button><button class="btn ghost" type="button" data-cgw="lot" title="More than one card sold together">🃏 Several Cards</button><button class="btn ghost" type="button" data-cgw="tell" title="Too blurry, or you just can't decide">Can't Tell</button><button class="btn ghost" id="qkCard" type="button" title="A different card altogether - a different edition of the same card is fine">Wrong Card</button></div>
+        <div class="qg-more"><button class="btn ghost" id="qkMark" type="button" title="Optional: paint over the worn spots, then pick the grade - it teaches Loupe where the wear is">🖍️ Highlight Wear</button><span class="mut" id="qkMarkSum" style="font-size:12px;align-self:center"></span></div>
         <details class="qg-defs"><summary>Quick Rules</summary>
           <ul>
             <li><b>Worst thing wins</b> - one crease = DMG, however clean the rest is.</li>
@@ -4148,7 +4162,7 @@ function gradeHTML(d){
             <dt>HP · Heavily Played</dt><dd>A lot of wear: heavy whitening, rounded or frayed corners, deep scratches, scuffing across the card, or a clear bend. Still whole and readable.</dd>
             <dt>DMG · Damaged</dt><dd>Beyond wear: creases, tears, holes, water damage, peeling, writing, missing pieces, or a bend that won't lie flat.</dd>
           </dl>
-</details></div></div></div>
+</details></div></div>${qgPhone() ? `<div class="qg-bar"><div class="qg-ans">${qgBtns}</div></div>` : ""}</div>
     <div class="row" style="justify-content:space-between;margin-top:8px"><button class="btn ghost small" id="audPrev" type="button">← Back</button>${AUD.qkPos != null ? ` <button class="btn small" id="qkFwd" type="button">${AUD.qkPos + 1 < (AUD.qkHist || []).length ? "Forward →" : "Back to New Ones →"}</button>` : ""}
       <span class="mut" style="font-size:12px">Only the condition - the printing doesn't matter here.</span></div></div>`;
 }
@@ -4160,7 +4174,17 @@ function wireGrade(d){
   const onward = () => { if (back) go(pos + 1 < hist.length ? pos + 1 : null); else { hist.push(d.url); go(null); } };
   const done = {how: "grade", after: onward};
   d._phLoaded = true;   // keep the photos with the answer (practice-pool listings aren't in the deals log)
+  if (qgPhone()){ const car0 = $("#qkItem .ph-car"), head = document.querySelector("header");
+    if (car0) requestAnimationFrame(() => window.scrollTo({top: car0.getBoundingClientRect().top + scrollY - (head ? head.offsetHeight : 0) - 4})); }
   const keepEd = (audOf(d) || {}).edition || "";
+  // Optional: highlight the wear first, then pick the grade - the marks save with it (Loupe learns WHERE the wear is)
+  if (MK.d !== d){ MK.d = d; MK.marks = (() => { try{ return JSON.parse((DC.map[d.url] || {}).m || "[]"); }catch(e){ return []; } })(); }
+  MK.imgs = String(d.images || "").split(/\s+/).filter(u => /^https:\/\/i\.ebayimg\.com\//.test(u));
+  const markBtn = $("#qkMark"), markSum = () => { const n = MK.marks.length; markBtn.classList.toggle("ghost", !n); markBtn.textContent = n ? `🖍️ Highlight Wear (${n})` : "🖍️ Highlight Wear";
+    $("#qkMarkSum").textContent = n ? "Now pick the grade - the marks save with it." : ""; };
+  if (markBtn){ markSum(); markBtn.hidden = !MK.imgs.length;
+    markBtn.addEventListener("click", () => { const th = [...document.querySelectorAll("#qkItem .ph-thumbs button")], cur = Math.max(0, th.findIndex(b => b.classList.contains("on")));
+      openMarker(Math.min(cur, MK.imgs.length - 1), markSum); }); }
   $("#qkItem").querySelectorAll("[data-cg]").forEach(b => b.addEventListener("click", () => saveReview(d, {edition: keepEd, condition: b.dataset.cg, back: "skip", fault: "", quickGrade: true}, "", done)));
   $("#qkCard").addEventListener("click", () => saveReview(d, {edition: "wrongcard", condition: "unclear", back: "skip", fault: "seller"}, "", done));
   // Stock Photo / Several Cards: photo problems (facts - they teach Loupe's photo checks); Can't Tell: saved, so it won't come back
