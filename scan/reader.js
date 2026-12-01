@@ -124,7 +124,7 @@
     const TYPE = ["legendary", "basic", "snow", "kindred", "tribal", "world", "token", "artifact", "enchantment", "creature", "land", "instant", "sorcery", "planeswalker", "battle", "summon", "enchant ", "interrupt"];
     const isType = t => { t = t.trim(); if (!(t.length >= 3 && t.length < 50 && /^[A-Z]/.test(t) && !/[.,]/.test(t))) return false;
       const l = t.toLowerCase(); return TYPE.some(w => l.startsWith(w)) || TYPE.some(w => w.length >= 6 && l.length >= w.length - 1 && lev(l.slice(0, w.length), w, 1) <= 1); };   // ("Soreery": one letter misread)
-    let spot = null, misses = 0, lost = 0, blank = 0, Hmem = 0, home = null, fastDone = false;   // home: where a card whose type line was read sat - on a stand, where every card sits
+    let spot = null, misses = 0, lost = 0, blank = 0, Hmem = 0, home = null, fastDone = false, bare = 0;   // home: where a card whose type line was read sat - on a stand, where every card sits
     try{ const m = JSON.parse(localStorage.getItem("scanHome") || "null"); if (m && m.H > 50){ Hmem = m.H; home = m.home; } }catch(e){}   // Hmem: how tall a card is in this camera's picture, learned when a type line was read (a stand never changes it)
     async function look(src, x, y, w, h, outW, most){   // most: how many pieces of text to try as the name   // one region -> {card box, name...} or {raw}
       const k = outW / w, cw = Math.max(64, Math.round(outW / 32) * 32), ch = Math.max(64, Math.round(h * k / 32) * 32), c = crop(src, x, y, w, h, cw, ch), sx = w / cw, sy = h / ch;
@@ -138,7 +138,7 @@
       const wide = async (x0, yc, hh) => { const W0 = 0.716 * Hh, th = Math.max(hh, 0.058 * Hh);
         for (const st of [false, true]){ const rect = {x: Math.max(0, x0 - 0.012 * W0), y: Math.max(0, yc - th / 2), w: 0.74 * W0, h: th};
           const r = await readLine(src, rect, st); tried++; if (!r.text || r.sure < 0.35) continue;
-          raw.push("{" + r.text + "}"); let m = matchName(idx, r.text, {strip: true}); if (m && m.half) m = null;
+          raw.push("{" + r.text + "}"); let m = matchName(idx, r.text, {strip: true}); if (m && (m.half || (m.sure < 1 && isType(r.text)))) m = null;
           if (m){ title = rect; title.t = r.text; hit = m.sure === 1 ? {name: m.name, sure: 0.95} : m; return true; } }
         return false; };
       const top = order[0] ? order.filter(b => Math.abs(b.y + b.h / 2 - (order[0].y + order[0].h / 2)) < 0.6 * order[0].h) : [];
@@ -181,7 +181,7 @@
           outer: for (const dy of [0, -0.02, 0.02]) for (const st of [false, true]){
             const rect = {x: Math.max(0, x0 - 0.012 * W0), y: Math.max(0, tyc - 0.514 * Hh + dy * Hh - th / 2), w: 0.74 * W0, h: th};
             const r = await readLine(src, rect, st); tried++; if (!r.text || r.sure < 0.35) continue;
-            raw.push("[" + r.text + "]"); let m = matchName(idx, r.text, {strip: true}); if (m && m.half) m = null;
+            raw.push("[" + r.text + "]"); let m = matchName(idx, r.text, {strip: true}); if (m && (m.half || (m.sure < 1 && isType(r.text)))) m = null;
             if (m){ title = rect; title.t = r.text; hit = m.sure === 1 ? {name: m.name, sure: 0.95} : m; break outer; } }
         }
         // An old frame with no type line read ("Enchant World"), and the name band not picked out: the artist line at the
@@ -194,7 +194,7 @@
             outer2: for (const dy of [0, -0.022, 0.022]) for (const st of [false, true]){
               const rect = {x: Math.max(0, cx - W0 / 2 + 0.07 * W0), y: Math.max(0, iyc - 0.853 * Hh + dy * Hh - th / 2), w: 0.76 * W0, h: th};
               const r = await readLine(src, rect, st); tried++; if (!r.text || r.sure < 0.35) continue;
-              raw.push("(" + r.text + ")"); let m = matchName(idx, r.text, {strip: true}); if (m && m.half) m = null;
+              raw.push("(" + r.text + ")"); let m = matchName(idx, r.text, {strip: true}); if (m && (m.half || (m.sure < 1 && isType(r.text)))) m = null;
               if (m){ title = {x: cx - W0 / 2 + 0.085 * W0, y: rect.y, w: rect.w, h: th}; title.t = r.text; hit = m.sure === 1 ? {name: m.name, sure: 0.95} : m; break outer2; } } } }
         // no type line to go by: the whole width of the title bar from the leftmost piece of the top line
         if (!title && left && !isType(left.t || "")) await wide(left.x, left.y + left.h / 2, left.h);
@@ -205,7 +205,7 @@
         for (const st of [false, true]){
           const rect = {x: Math.max(0, home.x + 0.07 * W0), y: Math.max(0, home.y + 0.072 * home.h - th / 2), w: 0.76 * W0, h: th};
           const r = await readLine(src, rect, st); tried++; if (!r.text || r.sure < 0.35) continue;
-          raw.push("<" + r.text + ">"); let m = matchName(idx, r.text, {strip: true}); if (m && m.half) m = null;
+          raw.push("<" + r.text + ">"); let m = matchName(idx, r.text, {strip: true}); if (m && (m.half || (m.sure < 1 && isType(r.text)))) m = null;
           if (m){ title = {x: home.x + 0.085 * W0, y: home.y + 0.072 * home.h - 0.029 * home.h, w: rect.w, h: 0.058 * home.h}; title.t = r.text; hit = m.sure === 1 ? {name: m.name, sure: 0.95} : m; break; } }
       }
       if (!title) return {raw, boxes: bs.length, tried};
@@ -233,10 +233,12 @@
       if (home && Hmem && !(opt && opt.precise)){ const th = 0.075 * home.h; let best = null, txt = "";
         for (const dx of [0.02, 0.065]){   // from the card's edge, then from just inside it (the dark border can turn an S into a B)
           const rect = {x: Math.max(0, home.x + dx * home.w), y: Math.max(0, home.y + 0.072 * home.h - th / 2), w: (0.84 - dx) * home.w, h: th};
-          const r = await readLine(src, rect); if (!r.text || r.sure < 0.5) break;   // nothing lettered there: no card
-          let m = matchName(idx, r.text, {strip: true}); if (m && m.half) m = null;
+          const r = await readLine(src, rect); if (!r.text || r.sure < 0.5){ if (dx === 0.02) bare++; break; }   // nothing lettered there: no card
+          bare = 0;
+          let m = matchName(idx, r.text, {strip: true}); if (m && (m.half || (m.sure < 1 && isType(r.text)))) m = null;
           if (m && (!best || m.sure > best.sure)){ best = m; txt = r.text; } if (best && best.sure === 1) break; }
         fastDone = true;
+        if (bare && bare % 4){ misses++; return {name: "", sure: 0, read: "", ms: Math.round(performance.now() - t0), card: null, boxes: 0, tried: 1, quick: true}; }   // (every fourth time the whole search runs anyway: a card lying somewhere else, a name band too faint for this)
         if (best){ misses = 0; lost = 0; spot = home; return {name: best.name, sure: best.sure === 1 ? 0.95 : best.sure, read: "=" + txt, ms: Math.round(performance.now() - t0), card: home, boxes: 9, tried: 1, quick: true, typed: false, real: true, fast: true}; } }
       const at = home || (misses < 2 ? spot : null);
       if (at){   // where cards sit on this stand (or where the last one was): its top (name down to type line), with room either side - a quick look
