@@ -144,9 +144,14 @@
         tried++;
         const r = await readLine(src, b); if (!r.text || r.sure < 0.4) continue;
         raw.push(r.text); b.t = r.text; let m = matchName(idx, r.text);
-        if (!m){   // a title the detector cut in two (glare, odd lettering): the piece to its right on the same line, joined on
+        {   // a title the detector cut in two (glare, odd lettering): the piece to its right on the same line, joined on.
+            // And the other way round: a piece that is a card name by itself ("Serra") but has more lettering right after it
+            // is only the start of a longer name ("Serra Aviary") - never taken as the card.
           const yc = b.y + b.h / 2, nx = bs.filter(n => n !== b && n.x > b.x && Math.abs(n.y + n.h / 2 - yc) < 0.5 * b.h && n.x - (b.x + b.w) < 3 * b.h).sort((p, q) => p.x - q.x)[0];
-          if (nx){ const r2 = nx.t != null ? {text: nx.t} : await readLine(src, nx); nx.t = r2.text || ""; if (nx.t){ m = matchName(idx, r.text + " " + nx.t); if (m && m.sure === 1) m.sure = 0.9; } }
+          if (nx && (!m || m.sure === 1)){ const r2 = nx.t != null ? {text: nx.t} : await readLine(src, nx); nx.t = r2.text || "";
+            if (nx.t){ const j = matchName(idx, r.text + " " + nx.t);
+              if (j && j.sure === 1 && j.name !== (m && m.name)) m = {name: j.name, sure: m ? 1 : 0.9};
+              else if (m && norm(nx.t).replace(/ /g, "").length >= 3 && !(j && j.name === m.name)) m = null; } }
         }
         if (m){ title = b; hit = m; break; }
       }
