@@ -30,8 +30,14 @@
       if (cut && toks[toks.length - cut].length > 2) break;
       const k = toks.slice(0, toks.length - cut).join(""); if (k.length >= 3 && idx.by.has(k)) return {name: idx.by.get(k), sure: 1};
     }
-    const t = toks.join(""); if (t.length < 7) return null;   // a short scrap ("Dream") is never guessed at
-    const max = Math.max(1, Math.floor(t.length * 0.15)); let best = null, d1 = max + 1, d2 = max + 1;
+    const t0 = toks.join("");
+    // the mana cost glued on the end of a title-bar read: a digit and whatever follows it ("serraaviary3", "spiritmirror2x")
+    const td = t0.replace(/\d.{0,2}$/, ""); if (td !== t0 && td.length >= 4 && idx.by.has(td)) return {name: idx.by.get(td), sure: 1};
+    const t = td.length >= 4 ? td : t0;
+    // a stray letter or two at the end (a mana symbol read as a letter: "warmthw"), or one at the start (the frame's edge)
+    for (const c of [t.slice(0, -1), t.slice(0, -2), t.slice(1)]) if (c.length >= 5 && idx.by.has(c)) return {name: idx.by.get(c), sure: 0.9};
+    if (t.length < 6) return null;   // a short scrap ("Dream") is never guessed at
+    const max = t.length < 7 ? 1 : Math.max(1, Math.floor(t.length * 0.15)); let best = null, d1 = max + 1, d2 = max + 1;
     for (let n = t.length - max; n <= t.length + max; n++) for (const k of idx.lens.get(n) || []){
       const d = lev(t, k, max + 1); if (d < d1){ d2 = d1; d1 = d; best = k; } else if (d < d2) d2 = d; }
     if (best && d1 <= max && d2 - d1 >= 1) return {name: idx.by.get(best), sure: +(1 - d1 / t.length).toFixed(2)};
@@ -117,7 +123,7 @@
     const TYPE = ["legendary", "basic", "snow", "kindred", "tribal", "world", "token", "artifact", "enchantment", "creature", "land", "instant", "sorcery", "planeswalker", "battle", "summon", "enchant ", "interrupt"];
     const isType = t => { t = t.trim(); if (!(t.length >= 3 && t.length < 50 && /^[A-Z]/.test(t) && !/[.,]/.test(t))) return false;
       const l = t.toLowerCase(); return TYPE.some(w => l.startsWith(w)) || TYPE.some(w => w.length >= 6 && l.length >= w.length - 1 && lev(l.slice(0, w.length), w, 1) <= 1); };   // ("Soreery": one letter misread)
-    let spot = null, misses = 0, lost = 0, Hmem = 0, home = null;   // home: where a card whose type line was read sat - on a stand, where every card sits
+    let spot = null, misses = 0, lost = 0, blank = 0, Hmem = 0, home = null;   // home: where a card whose type line was read sat - on a stand, where every card sits
     try{ const m = JSON.parse(localStorage.getItem("scanHome") || "null"); if (m && m.H > 50){ Hmem = m.H; home = m.home; } }catch(e){}   // Hmem: how tall a card is in this camera's picture, learned when a type line was read (a stand never changes it)
     async function look(src, x, y, w, h, outW, most){   // most: how many pieces of text to try as the name   // one region -> {card box, name...} or {raw}
       const k = outW / w, cw = Math.max(64, Math.round(outW / 32) * 32), ch = Math.max(64, Math.round(h * k / 32) * 32), c = crop(src, x, y, w, h, cw, ch), sx = w / cw, sy = h / ch;
@@ -144,13 +150,17 @@
         tried++;
         const r = await readLine(src, b); if (!r.text || r.sure < 0.4) continue;
         raw.push(r.text); b.t = r.text; let m = matchName(idx, r.text);
+        if (m && m.sure < 1 && isType(r.text)) m = null;   // "Enchantment" is a type line, not the start of "Enchantmentize"
+        const ycb = b.y + b.h / 2;
+        if (m && bs.some(n => n !== b && n.x + n.w <= b.x + 0.5 * b.h && b.x - (n.x + n.w) < 3 * b.h && n.w > 1.5 * n.h && Math.abs(n.y + n.h / 2 - ycb) < 0.5 * b.h)) m = null;   // "Warden" with "Soul" just before it: the tail of a name, never the card
         {   // a title the detector cut in two (glare, odd lettering): the piece to its right on the same line, joined on.
             // And the other way round: a piece that is a card name by itself ("Serra") but has more lettering right after it
             // is only the start of a longer name ("Serra Aviary") - never taken as the card.
           const yc = b.y + b.h / 2, nx = bs.filter(n => n !== b && n.x > b.x && Math.abs(n.y + n.h / 2 - yc) < 0.5 * b.h && n.x - (b.x + b.w) < 3 * b.h).sort((p, q) => p.x - q.x)[0];
-          if (nx && (!m || m.sure === 1)){ const r2 = nx.t != null ? {text: nx.t} : await readLine(src, nx); nx.t = r2.text || "";
+          if (nx){ const r2 = nx.t != null ? {text: nx.t} : await readLine(src, nx); nx.t = r2.text || "";
             if (nx.t){ const j = matchName(idx, r.text + " " + nx.t);
               if (j && j.sure === 1 && j.name !== (m && m.name)) m = {name: j.name, sure: m ? 1 : 0.9};
+              else if (j && !m) m = j;
               else if (m && norm(nx.t).replace(/ /g, "").length >= 3 && !(j && j.name === m.name)) m = null; } }
         }
         if (m){ title = b; hit = m; break; }
@@ -212,16 +222,23 @@
       if (typed){ home = card; try{ localStorage.setItem("scanHome", JSON.stringify({H: Hmem, home})); }catch(e){} }
       return {card, name: hit.name, sure: hit.sure, raw, boxes: bs.length, tried, typed, real: typed || placed};
     }
-    async function read(src, area){   // area: the part of the picture to search (the whole frame when left out). Name only - readFoot is a second, optional step
+    async function read(src, area, opt){   // area: the part of the picture to search (the whole frame when left out). Name only - readFoot is a second, optional step
       const t0 = performance.now(), sw = src.videoWidth || src.width, sh = src.videoHeight || src.height;
       area = area || {x: 0, y: 0, w: sw, h: sh};
       let f = null, quick = false;
+      // On a stand every card lies in the same place: read the strip where its name is, straight off - no searching for
+      // text first. Taken only when it is exactly a card's name; anything else goes the long way below.
+      if (home && Hmem && blank < 2 && !(opt && opt.precise)){ const th = 0.075 * home.h, rect = {x: Math.max(0, home.x + 0.02 * home.w), y: Math.max(0, home.y + 0.072 * home.h - th / 2), w: 0.82 * home.w, h: th};
+        const r = await readLine(src, rect);
+        if (r.text && r.sure >= 0.5){ const m = matchName(idx, r.text);
+          if (m && m.sure === 1){ misses = 0; lost = 0; spot = home; return {name: m.name, sure: 0.95, read: "=" + r.text, ms: Math.round(performance.now() - t0), card: home, boxes: 9, tried: 1, quick: true, typed: false, real: true, fast: true}; } } }
       const at = home || (misses < 2 ? spot : null);
       if (at){   // where cards sit on this stand (or where the last one was): its top (name down to type line), with room either side - a quick look
         const x = Math.max(0, at.x - at.w * 0.3), y = Math.max(0, at.y - at.h * 0.35), w = Math.min(sw - x, at.w * 1.6), h = Math.min(sh - y, at.h * 1.25);   // (a card is set down by hand: not in quite the same place twice)
         f = await look(src, x, y, w, h, 544, 3); quick = true; }
       if ((!f || !f.card) && (!at || misses % (home ? 9 : 3) === 2)){ f = await look(src, area.x, area.y, area.w, area.h, 736, 6); quick = false; }   // the whole view: when there's no known spot, or the quick look keeps coming up empty
       const ms = Math.round(performance.now() - t0);
+      blank = (f.boxes || 0) === 0 ? blank + 1 : 0;   // an empty tray: no point reading the name strip until something shows up
       if (!f.card){ misses++; if (misses >= 2) spot = null; lost = (f.boxes || 0) >= 4 ? lost + 1 : 0; if (lost > 25) home = null; /* a card is there, look after look, and nothing reads where cards used to lie: the stand has moved (an empty tray says nothing) */ return {name: "", sure: 0, read: (f.raw || []).slice(-4).join(" | "), ms, card: null, boxes: f.boxes, tried: f.tried, quick}; }
       misses = 0; lost = 0; spot = f.typed || Hmem ? f.card : null;   // only a box of known size is worth going back to
       return {name: f.name, sure: f.sure, read: f.raw.slice(-1)[0] || "", ms, card: f.card, typed: f.typed, real: f.real, boxes: f.boxes, tried: f.tried, quick};
