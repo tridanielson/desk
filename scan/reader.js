@@ -171,6 +171,15 @@
         // no type line to go by: the whole width of the title bar from the leftmost piece of the top line
         if (!title && left && !isType(left.t || "")) await wide(left.x, left.y + left.h / 2, left.h);
       }
+      // Still no name, but something is lying where cards lie on this stand: read the strip where its name must be
+      // (an old frame's dark, textured name band is often not picked out as text at all).
+      if (!title && home && Hmem && bs.length >= 3){ const W0 = home.w, th = 0.075 * home.h;
+        for (const st of [false, true]){
+          const rect = {x: Math.max(0, home.x + 0.07 * W0), y: Math.max(0, home.y + 0.072 * home.h - th / 2), w: 0.76 * W0, h: th};
+          const r = await readLine(src, rect, st); tried++; if (!r.text || r.sure < 0.35) continue;
+          raw.push("<" + r.text + ">"); const m = matchName(idx, r.text);
+          if (m){ title = {x: home.x + 0.085 * W0, y: home.y + 0.072 * home.h - 0.029 * home.h, w: rect.w, h: 0.058 * home.h}; title.t = r.text; hit = m.sure === 1 ? {name: m.name, sure: 0.95} : m; break; } }
+      }
       if (!title) return {raw, boxes: bs.length, tried};
       let H = 0, typed = false, looks = 0;
       // the type line: the first text under the art (art has none) - or, once a card's size is known, the text at that distance
