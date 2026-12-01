@@ -117,7 +117,7 @@
     const TYPE = ["legendary", "basic", "snow", "kindred", "tribal", "world", "token", "artifact", "enchantment", "creature", "land", "instant", "sorcery", "planeswalker", "battle", "summon", "enchant ", "interrupt"];
     const isType = t => { t = t.trim(); if (!(t.length >= 3 && t.length < 50 && /^[A-Z]/.test(t) && !/[.,]/.test(t))) return false;
       const l = t.toLowerCase(); return TYPE.some(w => l.startsWith(w)) || TYPE.some(w => w.length >= 6 && l.length >= w.length - 1 && lev(l.slice(0, w.length), w, 1) <= 1); };   // ("Soreery": one letter misread)
-    let spot = null, misses = 0, Hmem = 0, home = null;   // home: where a card whose type line was read sat - on a stand, where every card sits
+    let spot = null, misses = 0, lost = 0, Hmem = 0, home = null;   // home: where a card whose type line was read sat - on a stand, where every card sits
     try{ const m = JSON.parse(localStorage.getItem("scanHome") || "null"); if (m && m.H > 50){ Hmem = m.H; home = m.home; } }catch(e){}   // Hmem: how tall a card is in this camera's picture, learned when a type line was read (a stand never changes it)
     async function look(src, x, y, w, h, outW, most){   // most: how many pieces of text to try as the name   // one region -> {card box, name...} or {raw}
       const k = outW / w, cw = Math.max(64, Math.round(outW / 32) * 32), ch = Math.max(64, Math.round(h * k / 32) * 32), c = crop(src, x, y, w, h, cw, ch), sx = w / cw, sy = h / ch;
@@ -173,6 +173,18 @@
             raw.push("[" + r.text + "]"); const m = matchName(idx, r.text);
             if (m){ title = rect; title.t = r.text; hit = m.sure === 1 ? {name: m.name, sure: 0.95} : m; break outer; } }
         }
+        // An old frame with no type line read ("Enchant World"), and the name band not picked out: the artist line at the
+        // foot is - "Illus. ..." sits centred, a known distance under the name. Read the name's strip from there.
+        if (!title){ const isIl = t => /^[il1|]{2,4}us\b|^[il1|]{2,4}us[.,: ]/i.test(String(t || "").trim());
+          let il = bs.find(b => isIl(b.t));
+          if (!il && order[0]){ let n = 0; for (const b of bs){ if (b.t != null || b.y - order[0].y < 0.55 * Hh || b.w < 4 * b.h || n++ >= 2) continue;
+            b.t = (await readLine(src, b)).text || ""; tried++; if (isIl(b.t)){ il = b; break; } } }
+          if (il){ const cx = il.x + il.w / 2, iyc = il.y + il.h / 2, W0 = 0.716 * Hh, th = 0.062 * Hh;
+            outer2: for (const dy of [0, -0.022, 0.022]) for (const st of [false, true]){
+              const rect = {x: Math.max(0, cx - W0 / 2 + 0.07 * W0), y: Math.max(0, iyc - 0.853 * Hh + dy * Hh - th / 2), w: 0.76 * W0, h: th};
+              const r = await readLine(src, rect, st); tried++; if (!r.text || r.sure < 0.35) continue;
+              raw.push("(" + r.text + ")"); const m = matchName(idx, r.text);
+              if (m){ title = {x: cx - W0 / 2 + 0.085 * W0, y: rect.y, w: rect.w, h: th}; title.t = r.text; hit = m.sure === 1 ? {name: m.name, sure: 0.95} : m; break outer2; } } } }
         // no type line to go by: the whole width of the title bar from the leftmost piece of the top line
         if (!title && left && !isType(left.t || "")) await wide(left.x, left.y + left.h / 2, left.h);
       }
@@ -210,8 +222,8 @@
         f = await look(src, x, y, w, h, 544, 3); quick = true; }
       if ((!f || !f.card) && (!at || misses % (home ? 9 : 3) === 2)){ f = await look(src, area.x, area.y, area.w, area.h, 736, 6); quick = false; }   // the whole view: when there's no known spot, or the quick look keeps coming up empty
       const ms = Math.round(performance.now() - t0);
-      if (!f.card){ misses++; if (misses >= 2) spot = null; if (misses > 40) home = null; return {name: "", sure: 0, read: (f.raw || []).slice(-4).join(" | "), ms, card: null, boxes: f.boxes, tried: f.tried, quick}; }
-      misses = 0; spot = f.typed || Hmem ? f.card : null;   // only a box of known size is worth going back to
+      if (!f.card){ misses++; if (misses >= 2) spot = null; lost = (f.boxes || 0) >= 4 ? lost + 1 : 0; if (lost > 25) home = null; /* a card is there, look after look, and nothing reads where cards used to lie: the stand has moved (an empty tray says nothing) */ return {name: "", sure: 0, read: (f.raw || []).slice(-4).join(" | "), ms, card: null, boxes: f.boxes, tried: f.tried, quick}; }
+      misses = 0; lost = 0; spot = f.typed || Hmem ? f.card : null;   // only a box of known size is worth going back to
       return {name: f.name, sure: f.sure, read: f.raw.slice(-1)[0] || "", ms, card: f.card, typed: f.typed, real: f.real, boxes: f.boxes, tried: f.tried, quick};
     }
     async function readFoot(src, c){   // the small print at the foot of a found card -> its collector number / set code
