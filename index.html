@@ -593,7 +593,7 @@ body.cs-open{overflow:hidden}
 @media (min-width:701px) and (max-width:1279px){   /* narrower windows: drop Found and Best Value so the deals table fits its box */
   #dealsTable th:nth-child(1),#dealsTable td:nth-child(1),#dealsTable th:nth-child(4),#dealsTable td:nth-child(4){display:none}
   #tab-deals .panel.scroll{overflow-x:auto}}
-.qg-menu{position:fixed;z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:5px}
+.qg-menu{position:fixed;z-index:110;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:5px}
 .qg-menu button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;padding:6px 9px;cursor:pointer}
 .qg-menu button:hover{border-color:var(--accent);color:var(--accent)}
 @media (pointer:coarse){.qg-menu button{font-size:16px;padding:12px 14px;min-width:52px}.qg-menu .qm-tell{font-size:14px}}
@@ -649,7 +649,7 @@ a.tcgl{color:inherit;text-decoration:underline dotted;text-underline-offset:3px}
 #phBig .phb-ai{font-size:12px;color:#ffb3ad}#phBig .btn.ghost{color:#fff;border-color:#666;background:transparent}
 #phBig .phb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:6px}
 #phBig .phb-wrap{position:relative;display:inline-block;max-width:calc(100vw - 110px);max-height:100%}
-#phBig .phb-wrap img{display:block;max-width:calc(100vw - 110px);max-height:calc(100vh - 90px);object-fit:contain}
+#phBig .phb-wrap img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;display:block;max-width:calc(100vw - 110px);max-height:calc(100vh - 90px);object-fit:contain}
 #phBig .phb-nav{flex:none;width:44px;height:64px;border-radius:10px;border:1px solid #555;background:rgba(255,255,255,.08);color:#fff;font-size:32px;line-height:1;cursor:pointer}
 @media (max-width:700px){#phBig .phb-wrap,#phBig .phb-wrap img{max-width:calc(100vw - 80px)}#phBig .phb-nav{width:32px}}
 .sd-recent{max-height:260px;overflow-y:auto;padding-right:4px;scrollbar-gutter:stable}
@@ -3809,6 +3809,7 @@ function openPhotoBig(d, i){
   const imgs = String(d.images || "").split(/\s+/).filter(u => /^https:\/\/i\.ebayimg\.com\//.test(u)); if (!imgs.length) return;
   let v = $("#phBig"); if (!v){ v = document.createElement("div"); v.id = "phBig"; document.body.appendChild(v); }
   const spots = aiSpots(d);
+  const go = n => { i = (i + n + imgs.length) % imgs.length; draw(); };
   const draw = () => {
     const sp = spots.filter(p => p.photo === i + 1);
     v.innerHTML = `<div class="phb-top"><b>Photo ${i + 1} of ${imgs.length}</b>${sp.length ? `<span class="phb-ai">📍 SlaveAI: ${sp.map(p => esc(p.what || "this")).join(" · ")}</span>` : ""}<span class="grow"></span>
@@ -3817,17 +3818,27 @@ function openPhotoBig(d, i){
         <div class="phb-wrap"><img src="${esc(imgs[i].replace(/\/s-l\d+\./, "/s-l1600."))}" alt=""></div>
         ${imgs.length > 1 ? '<button class="phb-nav r" type="button" id="phbNext" aria-label="Next photo">›</button>' : ""}</div>`;
     v.querySelector("#phbClose").addEventListener("click", close);
-    const go = n => { i = (i + n + imgs.length) % imgs.length; draw(); };
     const pv = v.querySelector("#phbPrev"), nx = v.querySelector("#phbNext"); if (pv) pv.addEventListener("click", () => go(-1)); if (nx) nx.addEventListener("click", () => go(1));
     v.querySelector(".phb-stage").addEventListener("click", e => { if (e.target.classList.contains("phb-stage")) close(); });
   };
   const keys = e => { if (e.key === "Escape"){ e.stopPropagation(); close(); } else if (e.key === "ArrowLeft" && imgs.length > 1){ i = (i - 1 + imgs.length) % imgs.length; draw(); } else if (e.key === "ArrowRight" && imgs.length > 1){ i = (i + 1) % imgs.length; draw(); } };
-  const close = () => { v.remove(); document.removeEventListener("keydown", keys, true); navSoon(); };
+  const close = () => { qgMenuClose(); v.remove(); document.removeEventListener("keydown", keys, true); navSoon(); };
   document.addEventListener("keydown", keys, true);
+  // Quick Review > Condition: grade from here too - right-click (PC) or press and hold (tablet, phone) for Next Photo + the grades
+  const grading = () => !!$("#qkItem[data-qg]") && QGM.cur === d.url;
+  v._menu = (x, y) => qgMenu(x, y, null, {multi: imgs.length > 1, next: () => go(1), before: () => { QGM.big = Date.now(); close(); }});
+  v.oncontextmenu = e => { if (!grading() || e.target.closest(".phb-top")) return; e.preventDefault(); v._menu(e.clientX, e.clientY); };
+  let tm = null, sx = 0, sy = 0, held = false; const clear = () => { if (tm){ clearTimeout(tm); tm = null; } };
+  v.ontouchstart = e => { clear(); held = false; if (e.touches.length !== 1 || e.target.closest(".phb-top, .phb-nav")) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    if (grading()) tm = setTimeout(() => { tm = null; held = true; QGM.held = Date.now(); v._menu(sx, sy); }, 450); };
+  v.ontouchmove = e => { const t = e.touches[0]; if (t && Math.hypot(t.clientX - sx, t.clientY - sy) > 10) clear(); };
+  v.ontouchend = e => { clear(); if (held || e.target.closest(".phb-top, .phb-nav")) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (imgs.length > 1 && Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) go(dx < 0 ? 1 : -1); };   // swipe: next / previous photo, round and round
+  v.addEventListener("click", e => { if (QGM.held && Date.now() - QGM.held < 1200){ e.preventDefault(); e.stopPropagation(); } }, true);   // letting go after a hold is not a tap
   draw();
 }
 document.addEventListener("click", e => { const a = e.target.closest("[data-phbig]"); if (!a || e.ctrlKey || e.metaKey || e.button > 0) return;   // Ctrl-click still opens eBay
-  const d = S.deals.find(x => x.url === a.dataset.phurl); if (!d) return; e.preventDefault(); openPhotoBig(d, +a.dataset.phbig); });
+  const d = S.deals.find(x => x.url === a.dataset.phurl) || ((typeof QP !== "undefined" && QP.items) || []).find(x => x.url === a.dataset.phurl); if (!d) return; e.preventDefault(); openPhotoBig(d, +a.dataset.phbig); });
 // where SlaveAI saw each problem: [{photo (1 = first), x, y, w, h (0-1 of the photo), what}] - drawn on the review photos
 // SlaveAI's boxes, each on the photo it was drawn on: matched by the photo's address (the AI only sees some photos - the
 // first few and the last - so its "photo 6" can be the listing's photo 13). Boxes saved before that are only trusted when
@@ -4206,12 +4217,14 @@ function wireGrade(d){
     car.addEventListener("touchend", clear, {passive: true}); car.addEventListener("touchcancel", clear, {passive: true});
     car.addEventListener("click", e => { if (QGM.held && Date.now() - QGM.held < 1500){ e.preventDefault(); e.stopPropagation(); } }, true);   // letting go after a hold is not a tap on the photo
   }
-  if (car && QGM.keep){ const k = QGM.keep; QGM.keep = null; setTimeout(() => { if (document.body.contains(car)) qgMenu(k.x, k.y, car); }, 300); }   // graded from the menu: it comes back on the next card
+  QGM.cur = d.url;
+  if (QGM.big && Date.now() - QGM.big < 6000 && String(d.images || "").trim()){ QGM.big = 0; openPhotoBig(d, 0); }   // graded from the big view: the next card opens big too
+  if (car && QGM.keep){ const k = QGM.keep; QGM.keep = null; setTimeout(() => { const pb = $("#phBig"); if (pb && pb._menu) pb._menu(k.x, k.y); else if (document.body.contains(car)) qgMenu(k.x, k.y, car); }, 300); }   // graded from the menu: it comes back on the next card
 }
-const QGM = {keep: null, held: 0};
-function qgMenu(x, y, car){
-  qgMenuClose();
-  const m = document.createElement("div"), multi = car.querySelectorAll(".aud-ph").length > 1;
+const QGM = {keep: null, held: 0, cur: "", big: 0};
+function qgMenu(x, y, car, opt){
+  qgMenuClose(); opt = opt || {};
+  const m = document.createElement("div"), multi = opt.next ? !!opt.multi : car.querySelectorAll(".aud-ph").length > 1;
   m.className = "qg-menu"; m.id = "qgMenu";
   m.innerHTML = (multi ? '<button type="button" data-qm="next" class="qm-next">▶ Next Photo</button>' : "") +
     `<div class="qm-row">${COND_LIST.map(c => `<button type="button" data-qm="${c}">${c}</button>`).join("")}</div><button type="button" data-qm="tell" class="qm-tell">Can't Tell</button>`;
@@ -4220,12 +4233,13 @@ function qgMenu(x, y, car){
   m.style.left = Math.max(6, Math.min(innerWidth - w - 6, x - 20)) + "px"; m.style.top = Math.max(6, Math.min(innerHeight - h - 6, y - 14)) + "px";
   m.addEventListener("contextmenu", e => e.preventDefault());
   m.addEventListener("click", e => { const b = e.target.closest("[data-qm]"); if (!b) return; e.stopPropagation(); const k = b.dataset.qm;
+    if (k === "next" && opt.next){ opt.next(); return; }
     if (k === "next"){ const r = car.querySelector(".ph-arr.r"), strip = car.querySelector(".aud-photos");
       if (r && !r.disabled) r.click(); else if (strip) strip.scrollTo({left: 0, behavior: "smooth"});   // after the last photo: back to the first
       return; }   // the menu stays open: keep flipping, then pick a grade
     QGM.keep = {x: parseFloat(m.style.left) + 20, y: parseFloat(m.style.top) + 14};   // same spot on the next card
     setTimeout(() => { QGM.keep = null; }, 5000);   // no next card came: forget it
-    qgMenuClose();
+    qgMenuClose(); if (opt.before) opt.before();
     const t = k === "tell" ? $('#qkItem [data-cgw="tell"]') : $(`#qkItem [data-cg="${k}"]`); if (t) t.click(); });
   setTimeout(() => { document.addEventListener("mousedown", qgMenuOut, true); window.addEventListener("scroll", qgMenuClose, {once: true, passive: true}); }, 0);
 }
