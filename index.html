@@ -595,7 +595,9 @@ body.cs-open{overflow:hidden}
   #tab-deals .panel.scroll{overflow-x:auto}}
 .qg-menu{position:fixed;z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:5px}
 .qg-menu button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;padding:6px 9px;cursor:pointer}
-.qg-menu button:hover{border-color:var(--accent);color:var(--accent)}.qg-menu .qm-row{display:flex;gap:4px}.qg-menu .qm-next{font-weight:600}.qg-menu .qm-tell{font-size:12px;color:var(--muted)}
+.qg-menu button:hover{border-color:var(--accent);color:var(--accent)}
+@media (pointer:coarse){.qg-menu button{font-size:16px;padding:12px 14px;min-width:52px}.qg-menu .qm-tell{font-size:14px}}
+.qk .ph-car .aud-ph,.qk .ph-car .aud-ph img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}   /* press-and-hold opens the grade menu, not the browser's own link menu */.qg-menu .qm-row{display:flex;gap:4px}.qg-menu .qm-next{font-weight:600}.qg-menu .qm-tell{font-size:12px;color:var(--muted)}
 .rc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}.rc-t{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:3px;align-items:flex-start}.rc-q{font-weight:700;font-size:13px}.rc-v{font-size:28px;font-weight:800;line-height:1.1}.rc-t svg{display:block;width:100%;align-self:stretch}.rc-d{font-size:13px;margin-left:8px;font-weight:700;color:var(--muted)}.rc-d.up{color:#5cc28d}.rc-d.dn{color:#f0776d}
 a.tcgl{color:inherit;text-decoration:underline dotted;text-underline-offset:3px}a.tcgl:hover{color:var(--accent)}
 .guide-tbl{width:100%;border-collapse:collapse;font-size:13px}.guide-tbl th,.guide-tbl td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}.guide-tbl th{color:var(--muted);font-weight:600}
@@ -4196,9 +4198,17 @@ function wireGrade(d){
   if ($("#qkFwd")) $("#qkFwd").addEventListener("click", () => go(pos + 1 < hist.length ? pos + 1 : null));
   const car = $("#qkItem .ph-car");   // right-click the photo: next photo + the grades, right under the pointer
   if (car) car.addEventListener("contextmenu", e => { e.preventDefault(); qgMenu(e.clientX, e.clientY, car); });
+  if (car && "ontouchstart" in window){   // no right-click on a tablet or phone: press and hold the photo for the same menu
+    let tm = null, sx = 0, sy = 0; const clear = () => { if (tm){ clearTimeout(tm); tm = null; } };
+    car.addEventListener("touchstart", e => { clear(); if (e.touches.length !== 1) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+      tm = setTimeout(() => { tm = null; QGM.held = Date.now(); qgMenu(sx, sy, car); }, 450); }, {passive: true});
+    car.addEventListener("touchmove", e => { const t = e.touches[0]; if (t && Math.hypot(t.clientX - sx, t.clientY - sy) > 10) clear(); }, {passive: true});   // a swipe is not a hold
+    car.addEventListener("touchend", clear, {passive: true}); car.addEventListener("touchcancel", clear, {passive: true});
+    car.addEventListener("click", e => { if (QGM.held && Date.now() - QGM.held < 1500){ e.preventDefault(); e.stopPropagation(); } }, true);   // letting go after a hold is not a tap on the photo
+  }
   if (car && QGM.keep){ const k = QGM.keep; QGM.keep = null; setTimeout(() => { if (document.body.contains(car)) qgMenu(k.x, k.y, car); }, 300); }   // graded from the menu: it comes back on the next card
 }
-const QGM = {keep: null};
+const QGM = {keep: null, held: 0};
 function qgMenu(x, y, car){
   qgMenuClose();
   const m = document.createElement("div"), multi = car.querySelectorAll(".aud-ph").length > 1;
@@ -4219,7 +4229,8 @@ function qgMenu(x, y, car){
     const t = k === "tell" ? $('#qkItem [data-cgw="tell"]') : $(`#qkItem [data-cg="${k}"]`); if (t) t.click(); });
   setTimeout(() => { document.addEventListener("mousedown", qgMenuOut, true); window.addEventListener("scroll", qgMenuClose, {once: true, passive: true}); }, 0);
 }
-function qgMenuOut(e){ if (!e.target.closest("#qgMenu")) qgMenuClose(); }
+function qgMenuOut(e){ if (QGM.held && Date.now() - QGM.held < 700) return;   // the finger that opened it, lifting
+  if (!e.target.closest("#qgMenu")) qgMenuClose(); }
 function qgMenuClose(){ const m = $("#qgMenu"); if (m) m.remove(); document.removeEventListener("mousedown", qgMenuOut, true); }
 // Quick Review: one card's listings arrive together (its turn in the scan rotation), so the same card could come up 10 times
 // in a row. Keep the order (best next first) but never more than 2 of one card in a row - the rest mix in later.
