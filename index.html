@@ -593,10 +593,11 @@ body.cs-open{overflow:hidden}
 @media (min-width:701px) and (max-width:1279px){   /* narrower windows: drop Found and Best Value so the deals table fits its box */
   #dealsTable th:nth-child(1),#dealsTable td:nth-child(1),#dealsTable th:nth-child(4),#dealsTable td:nth-child(4){display:none}
   #tab-deals .panel.scroll{overflow-x:auto}}
-.qg-menu{position:fixed;z-index:110;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:5px}
-.qg-menu button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;padding:6px 9px;cursor:pointer}
-.qg-menu button:hover{border-color:var(--accent);color:var(--accent)}
+.qg-menu{position:fixed;z-index:110;background:color-mix(in srgb,var(--panel) 30%,transparent);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:5px}
+.qg-menu button{font:inherit;font-size:13px;font-weight:700;text-shadow:0 1px 2px var(--bg);border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 45%,transparent);color:var(--ink);border-radius:7px;padding:6px 9px;cursor:pointer}
+.qg-menu button:hover,.qg-menu button.on{border-color:var(--accent);color:var(--accent)}.qg-menu button.on{outline:2px solid var(--accent);background:color-mix(in srgb,var(--bg) 75%,transparent)}.qg-menu button:focus{outline:none}
 @media (pointer:coarse){.qg-menu button{font-size:16px;padding:12px 14px;min-width:52px}.qg-menu .qm-tell{font-size:14px}}
+@media (pointer:coarse) and (min-width:701px){.qg-menu{gap:8px;padding:8px}.qg-menu .qm-row{gap:7px}.qg-menu button{font-size:22px;padding:20px 18px;min-width:76px}.qg-menu .qm-next{font-size:24px;padding:26px 18px}.qg-menu .qm-tell{font-size:17px;padding:14px}.phb-nav{font-size:54px!important;width:84px!important;height:150px!important}#phBig .phb-wrap,#phBig .phb-wrap img{max-width:calc(100vw - 200px)}.qk .ph-arr{font-size:40px!important;width:64px!important;height:110px!important}.qk .qg-ans .btn{min-height:84px}.qk .qg-ans .btn b{font-size:23px}.qk .qg-ans .btn span{font-size:13px}}
 .qk .ph-car .aud-ph,.qk .ph-car .aud-ph img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}   /* press-and-hold opens the grade menu, not the browser's own link menu */.qg-menu .qm-row{display:flex;gap:4px}.qg-menu .qm-next{font-weight:600}.qg-menu .qm-tell{font-size:12px;color:var(--muted)}
 .rc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}.rc-t{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:3px;align-items:flex-start}.rc-q{font-weight:700;font-size:13px}.rc-v{font-size:28px;font-weight:800;line-height:1.1}.rc-t svg{display:block;width:100%;align-self:stretch}.rc-d{font-size:13px;margin-left:8px;font-weight:700;color:var(--muted)}.rc-d.up{color:#5cc28d}.rc-d.dn{color:#f0776d}
 a.tcgl{color:inherit;text-decoration:underline dotted;text-underline-offset:3px}a.tcgl:hover{color:var(--accent)}
@@ -3821,7 +3822,8 @@ function openPhotoBig(d, i){
     const pv = v.querySelector("#phbPrev"), nx = v.querySelector("#phbNext"); if (pv) pv.addEventListener("click", () => go(-1)); if (nx) nx.addEventListener("click", () => go(1));
     v.querySelector(".phb-stage").addEventListener("click", e => { if (e.target.classList.contains("phb-stage")) close(); });
   };
-  const keys = e => { if (e.key === "Escape"){ e.stopPropagation(); close(); } else if (e.key === "ArrowLeft" && imgs.length > 1){ i = (i - 1 + imgs.length) % imgs.length; draw(); } else if (e.key === "ArrowRight" && imgs.length > 1){ i = (i + 1) % imgs.length; draw(); } };
+  const keys = e => { if ($("#qgMenu")) return;   // the grade menu has the keys while it is open
+    if (e.key === "Escape"){ e.stopPropagation(); close(); } else if (e.key === "ArrowLeft" && imgs.length > 1){ i = (i - 1 + imgs.length) % imgs.length; draw(); } else if (e.key === "ArrowRight" && imgs.length > 1){ i = (i + 1) % imgs.length; draw(); } };
   const close = () => { qgMenuClose(); v.remove(); document.removeEventListener("keydown", keys, true); navSoon(); };
   document.addEventListener("keydown", keys, true);
   // Quick Review > Condition: grade from here too - right-click (PC) or press and hold (tablet, phone) for Next Photo + the grades
@@ -4241,11 +4243,24 @@ function qgMenu(x, y, car, opt){
     setTimeout(() => { QGM.keep = null; }, 5000);   // no next card came: forget it
     qgMenuClose(); if (opt.before) opt.before();
     const t = k === "tell" ? $('#qkItem [data-cgw="tell"]') : $(`#qkItem [data-cg="${k}"]`); if (t) t.click(); });
+  // keys: Up / Down between Next Photo, the grades and Can't Tell; Left / Right along the grades; Enter picks; Esc closes
+  const rows = [...m.children].map(el => el.matches("button") ? [el] : [...el.querySelectorAll("button")]); let r = 0, c = 0;
+  const mark = () => { m.querySelectorAll("button.on").forEach(b => b.classList.remove("on")); rows[r][c].classList.add("on"); };
+  mark();
+  QGM.keys = e => { if (!document.body.contains(m)) return; const k = e.key;
+    if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Escape"].includes(k)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (k === "Escape") return qgMenuClose();
+    if (k === "Enter") return rows[r][c].click();
+    if (k === "ArrowUp" || k === "ArrowDown"){ r = (r + (k === "ArrowDown" ? 1 : -1) + rows.length) % rows.length; c = Math.min(c, rows[r].length - 1); }
+    else c = (c + (k === "ArrowRight" ? 1 : -1) + rows[r].length) % rows[r].length;
+    mark(); };
+  document.addEventListener("keydown", QGM.keys, true);
   setTimeout(() => { document.addEventListener("mousedown", qgMenuOut, true); window.addEventListener("scroll", qgMenuClose, {once: true, passive: true}); }, 0);
 }
 function qgMenuOut(e){ if (QGM.held && Date.now() - QGM.held < 700) return;   // the finger that opened it, lifting
   if (!e.target.closest("#qgMenu")) qgMenuClose(); }
-function qgMenuClose(){ const m = $("#qgMenu"); if (m) m.remove(); document.removeEventListener("mousedown", qgMenuOut, true); }
+function qgMenuClose(){ const m = $("#qgMenu"); if (m) m.remove(); if (QGM.keys){ document.removeEventListener("keydown", QGM.keys, true); QGM.keys = null; } document.removeEventListener("mousedown", qgMenuOut, true); }
 // Quick Review: one card's listings arrive together (its turn in the scan rotation), so the same card could come up 10 times
 // in a row. Keep the order (best next first) but never more than 2 of one card in a row - the rest mix in later.
 function spreadCards(list, max = 2, look = 300){
