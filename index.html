@@ -848,6 +848,7 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
     <input id="wlQ" placeholder="Find on your list…" style="flex:1;min-width:160px;max-width:280px;margin-left:auto">
   </div>
   <div class="panel wl-box"><div class="wl-row wl-headrow"><span></span><span>What</span><span>Watching for</span><span>Right now</span><span></span></div><div id="wlList"></div></div>
+  <div class="panel owner-only" id="wlSellers"></div>
   <p class="mut" style="font-size:12px"><b>Card</b> = one printing. <b>Set</b> = every card in it you don't have yet. <b>Search</b> = every card a Scryfall search finds. All of them are priced every morning (see All Prices) and checked on every eBay scan. "Has a deal" counts deals from the last 7 days that are still up.</p>
 </section>
 
@@ -2503,7 +2504,7 @@ const FB = {rows: [], sha: null, loaded: false, loading: false};
 async function loadFB(){
   if (GUESTVIEW() || FB.loaded || FB.loading) return; FB.loading = true;
   try{ const f = await GH.readFiles(["collection/deal_feedback.csv", "collection/reasons.csv", "collection/deal_condition.csv", "collection/ai_audit.csv", "collection/elsewhere.csv", "collection/snipes.csv", "collection/gone.csv", "collection/ignored.csv", "collection/offers.csv"]); loadIGN(f["collection/ignored.csv"]); loadOFR(f["collection/offers.csv"]); loadDC(f["collection/deal_condition.csv"]); loadAUD(f["collection/ai_audit.csv"]); loadEW(f["collection/elsewhere.csv"]); loadSN(f["collection/snipes.csv"]); loadGONE(f["collection/gone.csv"]); const x = f["collection/deal_feedback.csv"]; FB.rows = x.text ? parseCSV(x.text) : []; FB.sha = x.sha; FB.loaded = true; outboxRestore();
-    const rr = f["collection/reasons.csv"]; if (rr && rr.text){ const l = parseCSV(rr.text).filter(r => r.key); if (l.length) RS.list = l; } RS.sha = rr ? rr.sha : null; buildWhyFilter(); renderReasonEditor(); renderDeals(); renderEW(); if (document.querySelector("#tab-audit.on, #tab-quick.on")) renderAudit(); if (document.querySelector("#tab-train.on")) renderTrain(); }
+    const rr = f["collection/reasons.csv"]; if (rr && rr.text){ const l = parseCSV(rr.text).filter(r => r.key); if (l.length) RS.list = l; } RS.sha = rr ? rr.sha : null; buildWhyFilter(); if (typeof renderSellers === "function") renderSellers(); renderReasonEditor(); renderDeals(); renderEW(); if (document.querySelector("#tab-audit.on, #tab-quick.on")) renderAudit(); if (document.querySelector("#tab-train.on")) renderTrain(); }
   catch(e){} FB.loading = false;
 }
 // One eBay listing can come back under different links (the sniper's link vs the 3-hour scan's, each with its own search
@@ -5230,7 +5231,36 @@ function wlItems(){
   S.rules.forEach((r, i) => out.push({kind: "search", i, r, deals: live.filter(d => d.group === r.label), name: r.label, find: r.label + " " + r.query}));
   return out;
 }
+// Starred Sellers (Want List): who you starred, their deals lately, unstar, and star a seller by name
+function starredSellers(){
+  const on = new Map();
+  for (const r of FB.rows){ const n = String(r.seller || "").trim(); if (!n) continue; if (r.verdict === "star") on.set(n.toLowerCase(), n); else if (r.verdict === "unstar") on.delete(n.toLowerCase()); }
+  return [...on.values()].sort((a, b) => a.localeCompare(b));
+}
+function renderSellers(){
+  const box = $("#wlSellers"); if (!box) return;
+  if (!FB.loaded){ box.innerHTML = '<h3 style="margin:0 0 6px">⭐ Starred Sellers</h3><p class="mut" style="margin:0">Loading…</p>'; if (typeof loadFB === "function") loadFB(); return; }
+  const list = starredSellers(), cut = Date.now() - 30 * 86400000;
+  const rows = list.map(n => { const ds = S.deals.filter(d => String(d.seller || "").split(" (")[0].toLowerCase() === n.toLowerCase() && Date.parse(d.found_at) >= cut), live = ds.filter(d => !isEnded(d) && !d.hidden && d.ai_verdict !== "reject");
+    return `<div class="row" style="justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line)"><span><a href="https://www.ebay.com/usr/${encodeURIComponent(n)}" target="_blank" rel="noopener"><b>${esc(n)}</b></a>
+      <span class="mut" style="font-size:12px"> · ${ds.length} deal${ds.length === 1 ? "" : "s"} found in 30 days${live.length ? ` · <b class="up">${live.length} live now</b>` : ""}</span></span>
+      <span style="display:flex;gap:6px">${live.length ? `<button class="btn small" type="button" data-sstar-see="${esc(n)}">See Deals</button>` : ""}<button class="btn ghost small" type="button" data-sstar-off="${esc(n)}">Unstar</button></span></div>`; }).join("");
+  box.innerHTML = `<h3 style="margin:0 0 4px">⭐ Starred Sellers</h3><p class="mut" style="font-size:12px;margin:0 0 8px">Every scan checks a starred seller's newest Magic listings. A deal gets a ⭐ on eBay Deals and its own phone alert.</p>
+    ${rows || '<p class="mut" style="margin:0 0 8px">None yet. Star one here, or with ☆ Star This Seller on any deal.</p>'}
+    <div class="row" style="gap:6px;margin-top:10px"><input id="sstarName" placeholder="eBay seller name (e.g. comicstoonsntoys)" style="flex:1;min-width:200px;max-width:320px" autocomplete="off" autocapitalize="off"><button class="btn" type="button" id="sstarAdd">Star Seller</button></div>`;
+}
+document.addEventListener("click", async e => {
+  const off = e.target.closest && e.target.closest("[data-sstar-off]"), see = e.target.closest && e.target.closest("[data-sstar-see]"), add = e.target.closest && e.target.closest("#sstarAdd");
+  if (see){ $("#dStar").checked = true; $("#dStar").dispatchEvent(new Event("input")); switchTab("deals"); return; }
+  if (!off && !add) return;
+  let name = off ? off.dataset.sstarOff : String($("#sstarName").value || "").trim().replace(/^https?:\/\/(www\.)?ebay\.com\/(usr|str)\//i, "").split(/[/?#\s]/)[0];
+  if (!name){ toast("Type the seller's eBay name first."); return; }
+  if (add && sellerStarred(name)){ toast(`${name} is already starred.`); return; }
+  await saveFB({seller: name, url: "", card: "", title: ""}, off ? "unstar" : "star", "seller", "");
+  toast(off ? `Unstarred ${name}.` : `Starred ${name} - checked from the next scan.`, 4500); renderSellers();
+});
 function renderWant(){
+  renderSellers();
   const box = $("#wlList"); if (!box) return;
   if (MYCOL() && !COL.loaded && !COL.loading && !COL.error && typeof loadCOL === "function") loadCOL();   // sets you're completing live with your collection
   if (MYCOL() && COL.loaded) COL.goals.filter(g => g.set).forEach(g => { const k = goalKey(g); if (!SETS.cards[k] && !SETS.loading[k] && !SETS.err[k]) loadSetCards(g); });
