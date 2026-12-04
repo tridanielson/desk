@@ -8554,13 +8554,18 @@ function renderSETS(){
   box.querySelectorAll("[data-goal]").forEach(b => b.addEventListener("click", () => { SETS.open = b.dataset.goal; SETS.q = ""; renderSETS(); window.scrollTo(0, 0); }));
 }
 document.addEventListener("click", () => { if (NA.pop && $("#naSetPop")){ NA.pop = false; $("#naSetPop").hidden = true; } });
-// ---- TCGplayer Mass Entry copy: "1 Card Name [SET] 216" per line (number = exact art), one finish at a time
+// ---- TCGplayer Mass Entry copy: "1 Card Name [SET]" per line (+ the number only where two arts share a name), one finish at a time
 function loadTcgNames(){ if (!NA.tcg && !NA.tcgLoading && SEES_OWNER()){ NA.tcgLoading = true; rawServer("readFiles", AUTH.token, ["data/tcg_names.json"]).then(f => { try{ NA.tcg = JSON.parse(f["data/tcg_names.json"].text || "{}"); }catch(e){ NA.tcg = {}; } }).catch(() => { NA.tcg = {}; }); } }
 function massCopy(rows, f){
   const list = rows.filter(r => r.fin === f), counts = new Map();
   const T = s => ((NA.tcg || {}).sets || {})[s] || null;
   const tn = r => (T(r.c.set) || {names: {}}).names[String(r.c.collector_number).replace(/^0+/, "").toLowerCase()];   // TCGplayer's own name ("… (Borderless)") - Mass Entry only finds that
-  list.forEach(r => { const k = `${tn(r) || r.c.name.split(" // ")[0]} [${((T(r.c.set) || {}).abbr || r.c.set).toUpperCase()}] ${((T(r.c.set) || {}).nums || {})[String(r.c.collector_number).replace(/^0+/, "").toLowerCase()] || r.c.collector_number}`; counts.set(k, (counts.get(k) || 0) + 1); });   // TCGplayer's set code (it can differ from Scryfall's)
+  // The number goes on a line only when the name alone doesn't pick one card in that set (two arts under one name). Mass Entry
+  // rejects a number it doesn't hold for the card - it has none for Revised and other old sets - and a rejected line fails the whole cart.
+  const dup = {}, once = set => { if (!dup[set]){ const m = new Map(); Object.values((T(set) || {names: {}}).names).forEach(n => { const k = String(n).toLowerCase(); m.set(k, (m.get(k) || 0) + 1); }); dup[set] = m; } return dup[set]; };
+  list.forEach(r => { const name = tn(r), num = ((T(r.c.set) || {}).nums || {})[String(r.c.collector_number).replace(/^0+/, "").toLowerCase()] || r.c.collector_number;
+    const alone = name && once(r.c.set).get(name.toLowerCase()) === 1;
+    const k = `${name || r.c.name.split(" // ")[0]} [${((T(r.c.set) || {}).abbr || r.c.set).toUpperCase()}]${alone ? "" : " " + num}`; counts.set(k, (counts.get(k) || 0) + 1); });   // TCGplayer's set code (it can differ from Scryfall's)
   const lbl = f === "foil" ? "Foil" : f === "etched" ? "Etched" : "Normal", miss = [...new Set(list.filter(r => !T(r.c.set) || !Object.keys(T(r.c.set).names || {}).length).map(r => r.c.set.toUpperCase()))];
   copyText([...counts].map(([k, n]) => `${n} ${k}`).join("\n"), `Copied ${list.length} ${lbl === "Normal" ? "non-foil" : lbl.toLowerCase()} cards. In Mass Entry: paste${rows.some(r => r.fin !== f) ? `, ⚙ gear → Printing: ${lbl} only` : ""}, then Add to Cart.` +
     (miss.length ? ` Heads up: TCGplayer's names for ${miss.join(", ")} come with the next morning price run, so Mass Entry may not find some of these until then.` : ""));
