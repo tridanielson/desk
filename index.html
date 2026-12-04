@@ -3283,11 +3283,14 @@ function sellerBlocked(name){
   return on;
 }
 // starring a seller: his new listings are watched every scan, his deals get a ★ and their own phone alert ("star" / "unstar")
-function sellerStarred(name){
-  const n = String(name || "").toLowerCase(); let on = false; if (!n) return false;
-  for (const r of FB.rows) if (String(r.seller || "").toLowerCase() === n){ if (r.verdict === "star") on = true; else if (r.verdict === "unstar") on = false; }
-  return on;
+const STARSET = {n: -1, set: new Set()};   // who is starred, worked out once per change to your answers (not once per deal on the page)
+function starSet(){
+  if (STARSET.n !== FB.rows.length){ const on = new Set();
+    for (const r of FB.rows){ const n = String(r.seller || "").trim().toLowerCase(); if (!n) continue; if (r.verdict === "star") on.add(n); else if (r.verdict === "unstar") on.delete(n); }
+    STARSET.n = FB.rows.length; STARSET.set = on; }
+  return STARSET.set;
 }
+function sellerStarred(name){ const n = String(name || "").trim().toLowerCase(); return !!n && starSet().has(n); }
 function dealStarred(d){ return sellerStarred(String(d.seller || "").split(" (")[0]); }
 document.addEventListener("click", async e => { const a = e.target.closest && e.target.closest(".rv-star"); if (!a) return; e.preventDefault();
   const name = a.dataset.star, d = S.deals.find(x => String(x.seller || "").split(" (")[0] === name) || {seller: name, url: "", card: "", title: ""};
