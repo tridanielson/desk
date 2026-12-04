@@ -8563,11 +8563,14 @@ function massCopy(rows, f){
   // The number goes on a line only when the name alone doesn't pick one card in that set (two arts under one name). Mass Entry
   // rejects a number it doesn't hold for the card - it has none for Revised and other old sets - and a rejected line fails the whole cart.
   const dup = {}, once = set => { if (!dup[set]){ const m = new Map(); Object.values((T(set) || {names: {}}).names).forEach(n => { const k = String(n).toLowerCase(); m.set(k, (m.get(k) || 0) + 1); }); dup[set] = m; } return dup[set]; };
-  list.forEach(r => { const name = tn(r), num = ((T(r.c.set) || {}).nums || {})[String(r.c.collector_number).replace(/^0+/, "").toLowerCase()] || r.c.collector_number;
+  const gone = [];   // cards TCGplayer has no page for in a set it otherwise lists (e.g. Crusade): a line for one fails the whole cart, so they are left out and named
+  list.forEach(r => { if (!tn(r) && Object.keys((T(r.c.set) || {names: {}}).names).length){ gone.push(r.c.name.split(" // ")[0]); return; }
+    const name = tn(r), num = ((T(r.c.set) || {}).nums || {})[String(r.c.collector_number).replace(/^0+/, "").toLowerCase()] || r.c.collector_number;
     const alone = name && once(r.c.set).get(name.toLowerCase()) === 1;
     const k = `${name || r.c.name.split(" // ")[0]} [${((T(r.c.set) || {}).abbr || r.c.set).toUpperCase()}]${alone ? "" : " " + num}`; counts.set(k, (counts.get(k) || 0) + 1); });   // TCGplayer's set code (it can differ from Scryfall's)
   const lbl = f === "foil" ? "Foil" : f === "etched" ? "Etched" : "Normal", miss = [...new Set(list.filter(r => !T(r.c.set) || !Object.keys(T(r.c.set).names || {}).length).map(r => r.c.set.toUpperCase()))];
-  copyText([...counts].map(([k, n]) => `${n} ${k}`).join("\n"), `Copied ${list.length} ${lbl === "Normal" ? "non-foil" : lbl.toLowerCase()} cards. In Mass Entry: paste${rows.some(r => r.fin !== f) ? `, ⚙ gear → Printing: ${lbl} only` : ""}, then Add to Cart.` +
+  copyText([...counts].map(([k, n]) => `${n} ${k}`).join("\n"), `Copied ${list.length - gone.length} ${lbl === "Normal" ? "non-foil" : lbl.toLowerCase()} cards. In Mass Entry: paste${rows.some(r => r.fin !== f) ? `, ⚙ gear → Printing: ${lbl} only` : ""}, then Add to Cart.` +
+    (gone.length ? ` Left out, TCGplayer doesn't list ${gone.length === 1 ? "it" : "them"}: ${[...new Set(gone)].join(", ")}.` : "") +
     (miss.length ? ` Heads up: TCGplayer's names for ${miss.join(", ")} come with the next morning price run, so Mass Entry may not find some of these until then.` : ""));
 }
 const massBtns = (rows, attr, what) => ["nonfoil", "foil", "etched"].map(f => { const n = rows.filter(r => r.fin === f).length;
