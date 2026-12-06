@@ -733,17 +733,22 @@ body:not(.ui-ready) #nav button:not(.pre){display:none}
 /* ===== Look 2 (Dec 2026): "Dealing Desk" - navy and chalk, ticker yellow, condensed Archivo. This one block (and the font link
    above) is the whole look: delete it to return to the earlier cream-and-brown one. ===== */
 :root{--bg:#F4F6F3;--panel:#FFFFFF;--ink:#10263F;--muted:#4A5866;--line:#C9D2CC;--soft:#E4EAE5;--accent:#10263F;--accent-ink:#F4F6F3;
-  --up:#0B7A4B;--down:#B42318;--gold:#8A6400;--focus:#1E4BD2;--chip:#E4EAE5;--hi:#F5C400;--hi-ink:#10263F;--bar:#10263F}
+  --up:#0B7A4B;--down:#B42318;--gold:#8A6400;--focus:#1E4BD2;--chip:#E4EAE5;--hi:#F5C400;--hi-ink:#10263F;--bar:#10263F;--link:#12409A}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0B1B2D;--panel:#10263F;--ink:#F4F6F3;--muted:#B9C6D2;--line:#36506B;--soft:#1B3552;
-  --accent:#F5C400;--accent-ink:#10263F;--up:#4FD093;--down:#FF8A7A;--gold:#F5C400;--focus:#F5C400;--chip:#1B3552;--bar:#081422}}
+  --accent:#F5C400;--accent-ink:#10263F;--up:#4FD093;--down:#FF8A7A;--gold:#F5C400;--focus:#F5C400;--chip:#1B3552;--bar:#081422;--link:#A9C8F5}}
 :root[data-theme="dark"]{--bg:#0B1B2D;--panel:#10263F;--ink:#F4F6F3;--muted:#B9C6D2;--line:#36506B;--soft:#1B3552;
-  --accent:#F5C400;--accent-ink:#10263F;--up:#4FD093;--down:#FF8A7A;--gold:#F5C400;--focus:#F5C400;--chip:#1B3552;--bar:#081422}
+  --accent:#F5C400;--accent-ink:#10263F;--up:#4FD093;--down:#FF8A7A;--gold:#F5C400;--focus:#F5C400;--chip:#1B3552;--bar:#081422;--link:#A9C8F5}
 body{font-family:Archivo,"Segoe UI",system-ui,-apple-system,sans-serif}
-h1,h2,h3,.brand{font-family:Archivo,"Segoe UI",system-ui,sans-serif;font-stretch:75%;font-weight:800;letter-spacing:0}
+/* Archivo at its normal width is wider than the Segoe UI the tables were fitted to (the deals table ran off its panel), and every
+   "font:" shorthand in this file resets the width - so the width is set once, for everything, here. */
+body,body *{font-stretch:86%!important}
+h1,h2,h3,.brand{font-family:Archivo,"Segoe UI",system-ui,sans-serif;font-stretch:75%!important;font-weight:800;letter-spacing:0}
+.hero-t{font-stretch:70%!important}
+a{color:var(--link)}
 h2{font-size:24px;line-height:1.1}.brand{font-size:22px}.brand small{font-stretch:100%;font-weight:400}
 /* the top bar is navy in both themes: everything inside it takes the dark set of colours, so its buttons, chips and menus follow */
 header{background:var(--bar);border-bottom:0;color:#F4F6F3;--panel:#10263F;--ink:#F4F6F3;--muted:#B9C6D2;--line:#36506B;--soft:#1B3552;--chip:#1B3552;
-  --accent:#F5C400;--accent-ink:#10263F;--gold:#F5C400;--up:#4FD093;--down:#FF8A7A}
+  --accent:#F5C400;--accent-ink:#10263F;--gold:#F5C400;--up:#4FD093;--down:#FF8A7A;--link:#A9C8F5}
 #navGroups button{border-radius:0;opacity:.85}#navGroups button.on{background:var(--hi);color:var(--hi-ink)}
 .ng-ico{display:inline-block;line-height:1;padding:3px 4px;border-radius:50%;margin-right:2px}
 #navGroups button.on .ng-ico{background:#10263F}   /* a yellow icon (the Deals tag) would vanish on the yellow block: it sits on a navy disc there */
