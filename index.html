@@ -778,7 +778,8 @@ header{background:var(--bar);border-bottom:0;color:#F4F6F3;--panel:#10263F;--ink
 .sld-it{display:flex;justify-content:space-between;gap:12px}
 .sld-it .cname{font-weight:600;cursor:pointer}
 .sld-n{text-align:right;white-space:nowrap}.sld-n span{display:block;font-size:13px}
-.sld-acts{margin-top:6px}.sld-acts:empty{display:none}
+.sld-acts{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.sld-acts:empty{display:none}
+.sld-acts .btn{background:none;color:var(--ink);border:1px solid var(--line);font-weight:600}.sld-acts .bdl{display:inline-block;margin:0}.sld-acts .bdl-list{margin-top:6px}
 .sld-foot{justify-content:flex-end;margin-top:12px;gap:8px}
 @media (max-width:760px){.sld-items{grid-template-columns:1fr}.sld-money{text-align:left}.sld-h{font-size:26px}.sld-big b{font-size:28px}}
 </style>
@@ -5670,13 +5671,16 @@ function renderSLDays(){
   let L = `<h2 class="sld-h">${items ? `${items} item${items === 1 ? "" : "s"} still coming` : "Nothing on the way"}</h2><p class="sub" style="margin:0 0 14px">${items ? `Longest wait is ${longest} days. Oldest orders are at the top.` : "Every order has been marked received."}</p>
     <div class="sld-bigs">${big(money(t.spent), "Spent", `${t.items} items on ${SL.orders.accounts.length} account${SL.orders.accounts.length === 1 ? "" : "s"}`)}${big(money(t.value), "Worth Now", t.unpriced_lines ? `${t.unpriced_lines} lines have no price yet, so this is low` : "everything priced")}${big(money(sum(notCh, "cost")), "Not Charged Yet", notCh.length ? `${notCh.length} open order line${notCh.length === 1 ? "" : "s"} with no proof of a charge` : "every open order is charged")}</div>`;
   const step = (label, n, all) => `<div class="sld-step${n >= all && all ? " on" : n ? " part" : ""}"><i></i><span>${label}${n && n < all ? ` <small>${n} of ${all}</small>` : ""}</span></div>`;
-  const dayName = d => d.name || `Ordered ${azFmt(d.date + "T12:00:00-07:00", {weekday: "short", month: "short", day: "numeric", year: "numeric"})}`;
+  const dayDate = d => azFmt(d.date + "T12:00:00-07:00", {weekday: "short", month: "short", day: "numeric", year: "numeric"});
+  const bundleName = d => { const b = d.lines.filter(l => l.components && l.components.length || /bundle/i.test(l.product)).sort((x, y) => (+y.cost || 0) - (+x.cost || 0))[0];
+    return b ? b.product.replace(/\s*(Secret Lair\s+)?(Everything\s+)?Bundle(\s+Bundle)?(\s+Everything Edition)?\s*$/i, "").replace(/^The\s+/i, "").trim() : ""; };
+  const dayName = d => d.name || bundleName(d) || `Ordered ${dayDate(d)}`;
   L += days.map((d, i) => {
     const ls = d.lines, n = ls.length, ch = ls.filter(isCharged).length, sh = ls.filter(lineShipped).length, rc = ls.filter(l => recQty(l) > 0).length;
     const vals = ls.filter(l => l.value != null), wait = ls.reduce((a, l) => Math.max(a, +l.days_waiting || 0), 0), ship = ls.map(l => l.est_ship || "").filter(Boolean).sort()[0];
     const groups = slGroups(ls).map(g => { const k = "day" + i + ":" + g.key; SL._groups[k] = Object.assign({}, g, {key: k}); return SL._groups[k]; });
     const marked = ls.filter(markedCharged), canMark = ls.filter(l => !isCharged(l));
-    return `<section class="panel sld-day"><div class="sld-top"><div><div class="mut" style="font-size:13px">${esc(azFmt(d.date + "T12:00:00-07:00", {weekday: "short", month: "short", day: "numeric", year: "numeric"}))}</div><h3>${esc(dayName(d))}</h3></div>
+    return `<section class="panel sld-day"><div class="sld-top"><div>${dayName(d).startsWith("Ordered ") ? "" : `<div class="mut" style="font-size:13px">Ordered ${esc(dayDate(d))}</div>`}<h3>${esc(dayName(d))}</h3></div>
       <div class="sld-money"><b>${money(sum(ls, "cost"))} paid${vals.length ? ` · ${vals.length < n || ls.some(l => l.approx) ? "≈ " : ""}${money(sum(vals, "value"))} worth` : ""}</b><span class="mut">${vals.length < n ? `${n - vals.length} of ${n} not priced yet · ` : ""}${wait} days waiting${ship ? ` · ships about ${esc(azFmt(ship + "T12:00:00-07:00", {month: "short", day: "numeric"}))}` : ""}</span></div></div>
       <div class="sld-steps">${step("Ordered", n, n)}${step("Charged", ch, n)}${step("Shipped", sh, n)}${step("Received", rc ? rc : 0, n)}</div>
       <div class="sld-items">${groups.map(g => { const l = g.lines[0], v = g.lines.every(x => x.value == null) ? null : sum(g.lines, "value"), b = l.components && l.components.length;
