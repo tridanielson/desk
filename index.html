@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#8a3b12">
+<meta name="theme-color" content="#10263F">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Price Desk">
@@ -15,6 +15,8 @@
 <script>window.PRICE_DESK_API = "https://script.google.com/macros/s/AKfycbyDmJOFgkKFi5Kw7KXUWNqInT3T_uZBw6FReK8xp1UzuV_-FLhDRn_AuAtm6uMkOqgk/exec";</script>
 <title>Havoth Price Desk</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
 <style>
 :root{
   --bg:#f6f4ef;--panel:#fffdf8;--ink:#1d1b17;--muted:#6f6a5f;--line:#e2ddd1;--soft:#efeadf;
@@ -728,6 +730,25 @@ body:not(.ui-ready) #nav button:not(.pre){display:none}
 @media (max-width:700px){.logo{width:28px;height:28px}.navs{order:3;width:100%}#navGroups,#nav{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}#navGroups button{white-space:nowrap;padding:6px 11px}
   .hero{height:78px}.hero-t{font-size:20px}.hero-s{display:none}.hero-txt{padding:0 12px 10px}}
 .hero-cr{display:none!important}
+/* ===== Look 2 (Dec 2026): "Dealing Desk" - navy and chalk, ticker yellow, condensed Archivo. This one block (and the font link
+   above) is the whole look: delete it to return to the earlier cream-and-brown one. ===== */
+:root{--bg:#F4F6F3;--panel:#FFFFFF;--ink:#10263F;--muted:#4A5866;--line:#C9D2CC;--soft:#E4EAE5;--accent:#10263F;--accent-ink:#F4F6F3;
+  --up:#0B7A4B;--down:#B42318;--gold:#8A6400;--focus:#1E4BD2;--chip:#E4EAE5;--hi:#F5C400;--hi-ink:#10263F;--bar:#10263F}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0B1B2D;--panel:#10263F;--ink:#F4F6F3;--muted:#B9C6D2;--line:#36506B;--soft:#1B3552;
+  --accent:#F5C400;--accent-ink:#10263F;--up:#4FD093;--down:#FF8A7A;--gold:#F5C400;--focus:#F5C400;--chip:#1B3552;--bar:#081422}}
+:root[data-theme="dark"]{--bg:#0B1B2D;--panel:#10263F;--ink:#F4F6F3;--muted:#B9C6D2;--line:#36506B;--soft:#1B3552;
+  --accent:#F5C400;--accent-ink:#10263F;--up:#4FD093;--down:#FF8A7A;--gold:#F5C400;--focus:#F5C400;--chip:#1B3552;--bar:#081422}
+body{font-family:Archivo,"Segoe UI",system-ui,-apple-system,sans-serif}
+h1,h2,h3,.brand{font-family:Archivo,"Segoe UI",system-ui,sans-serif;font-stretch:75%;font-weight:800;letter-spacing:0}
+h2{font-size:24px;line-height:1.1}.brand{font-size:22px}.brand small{font-stretch:100%;font-weight:400}
+/* the top bar is navy in both themes: everything inside it takes the dark set of colours, so its buttons, chips and menus follow */
+header{background:var(--bar);border-bottom:0;color:#F4F6F3;--panel:#10263F;--ink:#F4F6F3;--muted:#B9C6D2;--line:#36506B;--soft:#1B3552;--chip:#1B3552;
+  --accent:#F5C400;--accent-ink:#10263F;--gold:#F5C400;--up:#4FD093;--down:#FF8A7A}
+#navGroups button{border-radius:0;opacity:.85}#navGroups button.on{background:var(--hi);color:var(--hi-ink)}
+.btn{border-radius:2px}.panel{border-radius:2px}
+.pending{background:var(--hi);color:var(--hi-ink);border-radius:2px}
+.hero{background:#081422;border-top:4px solid var(--hi)}.hero::after{background:linear-gradient(90deg,rgba(8,20,34,.94) 0%,rgba(8,20,34,.7) 45%,rgba(8,20,34,.2) 100%)}
+.hero-t{font:800 34px/1 Archivo,"Segoe UI",system-ui,sans-serif;font-stretch:70%;letter-spacing:0}
 </style>
 </head>
 <body class="starting">
