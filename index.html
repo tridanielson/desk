@@ -745,6 +745,8 @@ h2{font-size:24px;line-height:1.1}.brand{font-size:22px}.brand small{font-stretc
 header{background:var(--bar);border-bottom:0;color:#F4F6F3;--panel:#10263F;--ink:#F4F6F3;--muted:#B9C6D2;--line:#36506B;--soft:#1B3552;--chip:#1B3552;
   --accent:#F5C400;--accent-ink:#10263F;--gold:#F5C400;--up:#4FD093;--down:#FF8A7A}
 #navGroups button{border-radius:0;opacity:.85}#navGroups button.on{background:var(--hi);color:var(--hi-ink)}
+.ng-ico{display:inline-block;line-height:1;padding:3px 4px;border-radius:50%;margin-right:2px}
+#navGroups button.on .ng-ico{background:#10263F}   /* a yellow icon (the Deals tag) would vanish on the yellow block: it sits on a navy disc there */
 .btn{border-radius:2px}.panel{border-radius:2px}
 .pending{background:var(--hi);color:var(--hi-ink);border-radius:2px}
 .hero{background:#081422;border-top:4px solid var(--hi)}.hero::after{background:linear-gradient(90deg,rgba(8,20,34,.94) 0%,rgba(8,20,34,.7) 45%,rgba(8,20,34,.2) 100%)}
@@ -756,11 +758,11 @@ header{background:var(--bar);border-bottom:0;color:#F4F6F3;--panel:#10263F;--ink
   <div class="brandwrap"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--gold)"/><stop offset="1" stop-color="var(--accent)"/></linearGradient></defs><path d="M20 2 35 10.5v19L20 38 5 29.5v-19z" fill="none" stroke="url(#lg)" stroke-width="2.4"/><path d="M20 7.5 30.5 13.5v13L20 32.5 9.5 26.5v-13z" fill="url(#lg)" opacity=".16"/><path d="M14 12v16M26 12v16M14 20h12" stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round"/><circle cx="20" cy="20" r="2.3" fill="var(--gold)"/></svg><div class="brand">Havoth Price Desk<small id="updated">Not connected</small></div></div>
   <div class="navs">
   <nav id="navGroups" aria-label="Sections">
-    <button data-group="deals">🏷️ Deals</button>
-    <button data-group="mine">🗃️ My Cards</button>
-    <button data-group="train" class="owner-only">🎯 Training</button>
-    <button data-group="guide">🔍 Guide</button>
-    <button data-group="setup">⚙️ Settings</button>
+    <button data-group="deals"><span class="ng-ico" aria-hidden="true">🏷️</span> Deals</button>
+    <button data-group="mine"><span class="ng-ico" aria-hidden="true">🗃️</span> My Cards</button>
+    <button data-group="train" class="owner-only"><span class="ng-ico" aria-hidden="true">🎯</span> Training</button>
+    <button data-group="guide"><span class="ng-ico" aria-hidden="true">🔍</span> Guide</button>
+    <button data-group="setup"><span class="ng-ico" aria-hidden="true">⚙️</span> Settings</button>
   </nav>
   <nav id="nav">
     <button data-tab="deals" data-group="deals" class="on" title="eBay listings priced below fair value">eBay Deals</button>
