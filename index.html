@@ -781,6 +781,7 @@ header{background:var(--bar);border-bottom:0;color:#F4F6F3;--panel:#10263F;--ink
 .sld-acts{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.sld-acts:empty{display:none}
 .sld-acts .btn{background:none;color:var(--ink);border:1px solid var(--line);font-weight:600}.sld-acts .bdl{display:inline-block;margin:0}.sld-acts .bdl-list{margin-top:6px}
 .sld-foot{justify-content:flex-end;margin-top:12px;gap:8px}
+.sld-arc{padding:12px 16px;margin-bottom:8px}.sld-arc .sld-top{cursor:pointer}.sld-arc h3{font-size:18px}.sld-arc .sld-items{margin-top:12px}
 @media (max-width:760px){.sld-items{grid-template-columns:1fr}.sld-money{text-align:left}.sld-h{font-size:26px}.sld-big b{font-size:28px}}
 </style>
 </head>
@@ -5410,7 +5411,7 @@ $("#wlRuleAdd").addEventListener("click", () => { const label = $("#wlRuleName")
   $("#wlRuleName").value = ""; $("#wlRuleQ").value = ""; renderWant(); toast(`Added ${label}. Its cards start being priced on the next morning run.`, 6000); });
 
 // ---------------------------------------------------------------- Secret Lair
-const SL = {orders: null, ordersOpen: false, oAcct: "", oStatus: "", oQ: "", data: null, upcoming: [], upSha: null, loading: false, error: "", detail: null, status: "", q: "", sort: "new", limit: 120, editing: false, openB: new Set(), openG: new Set(), view: store.get("pd_sl_view") || "orders"};
+const SL = {orders: null, ordersOpen: false, oAcct: "", oStatus: "", oQ: "", data: null, upcoming: [], upSha: null, loading: false, error: "", detail: null, status: "", q: "", sort: "new", limit: 120, editing: false, openB: new Set(), openG: new Set(), openA: new Set(), view: store.get("pd_sl_view") || "orders"};
 const UP_COLS = ["name", "on_sale_date", "on_sale_time", "notes", "link", "image"];
 function openSL(key){   // open a drop; remember where the list was so ← All Secret Lairs comes back to the same spot
   if (!SL.detail) SL.listY = window.scrollY;
@@ -5433,7 +5434,7 @@ function slStatusBadge(d){
   if (d.status === "upcoming") return '<span class="badge b-up">UPCOMING</span>';
   if (d.status === "on sale") return '<span class="badge b-on">ON SALE</span>';
   if (d.status === "sold out") return `<span class="badge b-out">SOLD OUT${d.fastest_sellout_min != null ? " · " + slMins(d.fastest_sellout_min) : ""}</span>`;
-  return '<span class="badge b-out">PAST</span>';
+  return "";   // past is the normal state of a drop: no tag
 }
 function slMins(m){ return m < 90 ? `${m} min` : m < 2880 ? `${Math.round(m / 60)} hr` : `${Math.round(m / 1440)} days`; }
 function slCardFig(c){ const wz = c.wimg ? (c.rev && SL.flip && c.wback ? c.wback : c.wimg) : "";   // Wizards' picture until Scryfall has the card
@@ -5468,9 +5469,9 @@ function renderSL(){
     <p class="sub" style="margin:0">${SL.data ? `Updated ${esc(azFmt(SL.data.updated, {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}))} AZ · ${D.length} drops · times in Arizona time` : "No Secret Lair data yet - it appears after the next update run."}</p></div>
     <div class="row">${SL.orders && !READONLY ? '<button class="btn ghost small xls-btn" type="button" title="Download as an Excel file">⬇ Export to Excel</button>' : ""}<button class="btn ghost small owner-only" id="slEditBtn">${SL.editing ? "Close editor" : "Edit upcoming dates"}</button></div></div>`;
   // two separate things: My Orders (yours - what you bought, what is still coming) and Secret Lair History (the same list for everyone)
-  const mine = !!(SL.orders && !GUESTVIEW()), view = mine && SL.view !== "history" ? "orders" : "history";
-  if (mine) L += `<div class="sl-views"><button type="button" data-slview="orders" class="${view === "orders" ? "on" : ""}">My Orders <span>${SL.orders.totals.outstanding_items} coming</span></button><button type="button" data-slview="history" class="${view === "history" ? "on" : ""}">Secret Lair History <span>${D.length} drops${up.length ? ` · ${up.length} upcoming` : ""}</span></button></div>`;
-  if (mine) L += `<div${view === "orders" ? "" : " hidden"}><div id="slDays"></div>${slOrdersHTML()}</div>`;
+  const mine = !!(SL.orders && !GUESTVIEW()), view = !mine || SL.view === "history" ? "history" : SL.view === "archive" ? "archive" : "orders";
+  if (mine) L += `<div class="sl-views"><button type="button" data-slview="orders" class="${view === "orders" ? "on" : ""}">My Orders <span>${SL.orders.totals.outstanding_items} coming</span></button><button type="button" data-slview="archive" class="${view === "archive" ? "on" : ""}">Archive <span>${SL.orders.totals.received_lines} received</span></button><button type="button" data-slview="history" class="${view === "history" ? "on" : ""}">Secret Lair History <span>${D.length} drops${up.length ? ` · ${up.length} upcoming` : ""}</span></button></div>`;
+  if (mine) L += `<div${view === "orders" ? "" : " hidden"}><div id="slDays"></div>${slOrdersHTML()}</div><div${view === "archive" ? "" : " hidden"} id="slArchive"></div>`;
   L += `<div${view === "history" ? "" : " hidden"}>`;
   if (SL.editing) L += slEditorHTML();
   L += `<h3 style="margin:18px 0 10px;font-size:16px">Upcoming</h3>`;
@@ -5480,7 +5481,7 @@ function renderSL(){
   L += upT.length ? `<div class="sl-grid">${upT.map(slCardHTML).join("")}</div>` : '<p class="mut">No upcoming drops known yet.</p>';
   L += `<h3 style="margin:26px 0 10px;font-size:16px">All Drops</h3>
     <div class="panel row"><input id="slQ" placeholder="Search drops or cards…" value="${esc(SL.q)}" style="flex:1;min-width:180px">
-      <select id="slStatus"><option value="">All</option><option value="on sale">On Sale Now</option><option value="sold out">Sold Out</option><option value="past">Past</option><option value="upcoming">Upcoming</option></select>
+      <select id="slStatus"><option value="">All</option><option value="on sale">On Sale Now</option><option value="sold out">Sold Out</option><option value="past">Past</option><option value="upcoming">Upcoming</option><option value="loose">Cards Without a Drop Name</option></select>
       <select id="slSort"><option value="new">Newest First</option><option value="old">Oldest First</option><option value="roi">Best Value vs Retail</option><option value="value">Highest Card Value</option><option value="fast">Sold Out Fastest</option></select>
       <span class="status" id="slCount"></span></div>
     <div class="panel scroll"><div class="tiles" id="slTiles"></div><table id="slTable" class="desk-table"></table>
@@ -5507,7 +5508,9 @@ function slCardHTML(d){
 }
 function slFiltered(){
   const q = SL.q.trim().toLowerCase();
-  let rows = ((SL.data && SL.data.drops) || []).filter(d => (!SL.status || d.status === SL.status) &&
+  // left out unless you search or ask for them: card groups with no drop name yet, and superdrop headers with nothing of their own
+  const loose = d => /^Secret Lair cards released \d{4}-/.test(d.name), hollow = d => d.status !== "upcoming" && !d.n_cards && d.value_nonfoil == null && d.value_foil == null && (d.parts || []).length > 0;
+  let rows = ((SL.data && SL.data.drops) || []).filter(d => (SL.status === "loose" ? loose(d) : (!SL.status || d.status === SL.status) && (q || (!loose(d) && !hollow(d)))) &&
     (!q || d.name.toLowerCase().includes(q) || (d.superdrop || "").toLowerCase().includes(q) || d.cards.some(c => c.n.toLowerCase().includes(q))));
   const k = {new: d => d.on_sale_at || "", old: d => d.on_sale_at || "9999", roi: d => roi(d.value_nonfoil, d.retail_nonfoil) ?? -1e9,
              value: d => Math.max(d.value_nonfoil || 0, d.value_foil || 0), fast: d => d.fastest_sellout_min ?? 1e12}[SL.sort];
@@ -5522,7 +5525,7 @@ function renderSLList(){
     show.map(d => { const cv = slCover(d); return `<tr class="click" data-sl="${esc(d.key)}"><td>${cv.src ? `<img class="thumb" src="${esc(cv.src)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<div class="thumb"></div>'}</td>
       <td><div class="cname">${esc(d.name)}</div>${d.superdrop ? `<div class="cset">${esc(d.superdrop)}</div>` : ""}</td>
       <td style="white-space:nowrap">${esc(slDate(d, true))}</td><td class="r">${d.n_cards || "–"}</td>
-      <td class="r">${money(d.retail_nonfoil)} / ${money(d.retail_foil)}</td>
+      <td class="r">${d.retail_nonfoil == null && d.retail_foil == null ? "–" : money(d.retail_nonfoil) + " / " + money(d.retail_foil)}</td>
       <td class="r">${money(d.value_nonfoil)}${vr(d.value_nonfoil, d.retail_nonfoil)}</td><td class="r">${money(d.value_foil)}${vr(d.value_foil, d.retail_foil)}</td>
       <td>${slStatusBadge(d)}</td></tr>`; }).join("") + "</tbody>";
   $("#slTiles").innerHTML = show.map(d => { const cv = slCover(d); return `<button class="tile" type="button" data-sl="${esc(d.key)}">${cv.src ? `<img class="thumb" src="${esc(cv.src)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<div class="thumb"></div>'}
@@ -5638,17 +5641,30 @@ function slGroups(rows){   // the same item (and finish) on several orders -> on
 const chargedKey = l => "charged::" + l.line_id;
 const markedCharged = l => COL.rec.some(r => r.line_id === chargedKey(l));
 const lineShipped = l => /shipped|delivered/i.test(l.status || "") || !!l.tracking;
-const isCharged = l => markedCharged(l) || lineShipped(l) || recQty(l) > 0;
+const dueCharged = l => !!l.charge_due && l.charge_due <= todayAZ();   // Wizards' own notice named the debit day, and it has passed
+const isCharged = l => markedCharged(l) || !!l.charged || dueCharged(l) || lineShipped(l) || recQty(l) > 0;
+const shortDay = d => d ? azFmt(d + "T12:00:00-07:00", {month: "short", day: "numeric"}) : "";
+// why a day counts as charged (or when it will be) - one short line of proof
+function chargeProof(ls){
+  const out = [], add = t => { if (!out.includes(t)) out.push(t); };
+  for (const l of ls){
+    if (l.charged) add(`PayPal receipt ${shortDay(l.charged)}`);
+    else if (dueCharged(l)) add(`Wizards' notice: charge day ${shortDay(l.charge_due)}`);
+    else if (l.charge_due) add(`Wizards will charge ${shortDay(l.charge_due)}`);
+    else if (markedCharged(l)) add("you marked it");
+  }
+  return out.join(" · ");
+}
 function setCharged(lines, on){
   if (on) lines.filter(l => !markedCharged(l)).forEach(l => COL.rec.push({line_id: chargedKey(l), qty: "0", date: todayAZ()}));
   else { const ks = new Set(lines.map(chargedKey)); COL.rec = COL.rec.filter(r => !ks.has(r.line_id)); }
   markDirty("collection"); renderSLOrders();
 }
-function slDays(){
+function slDays(done){   // done: the archive - orders that have fully arrived
   const sup = new Map(((SL.data && SL.data.drops) || []).map(d => [d.key, d.superdrop || ""]));
   const by = new Map();
   for (const l of SL.orders.lines){
-    if (l.dead || isReceived(l)) continue;
+    if (l.dead || isReceived(l) !== !!done) continue;
     const s_ = (l.drop && sup.get(l.drop)) || "", k = s_ ? "S:" + s_ : "D:" + (l.date || "");
     if (!by.has(k)) by.set(k, {key: k, name: s_, lines: []});
     by.get(k).lines.push(l);
@@ -5659,7 +5675,28 @@ function slDays(){
     if (host){ host.lines.push(...g.lines); by.delete(k); }
   }
   const days = [...by.values()].map(g => Object.assign(g, {date: g.lines.map(l => l.date || "").filter(Boolean).sort()[0] || ""}));
-  return days.sort((a, b) => a.date.localeCompare(b.date));
+  return days.sort((a, b) => done ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date));
+}
+const slDayDate = d => d.date ? azFmt(d.date + "T12:00:00-07:00", {weekday: "short", month: "short", day: "numeric", year: "numeric"}) : "No date";
+function slDayName(d){
+  const b = d.lines.filter(l => l.components && l.components.length || /bundle/i.test(l.product)).sort((x, y) => (+y.cost || 0) - (+x.cost || 0))[0];
+  return d.name || (b ? b.product.replace(/\s*(Secret Lair\s+)?(Everything\s+)?Bundle(\s+Bundle)?(\s+Everything Edition)?\s*$/i, "").replace(/^The\s+/i, "").trim() : "") || `Ordered ${slDayDate(d)}`;
+}
+function renderSLArchive(){
+  const box = $("#slArchive"); if (!box || !SL.orders) return;
+  const days = SL._arch = slDays(true), sum = (ls, f) => ls.reduce((a, l) => a + (+l[f] || 0), 0);
+  const all = days.flatMap(d => d.lines), vals = all.filter(l => l.value != null);
+  const recDate = l => { const r = COL.rec.filter(x => x.line_id === l.line_id).map(x => x.date || "").sort().pop(); return r || l.received || ""; };
+  box.innerHTML = `<h2 class="sld-h">${sum(all, "qty")} items received</h2><p class="sub" style="margin:0 0 14px">Orders that have fully arrived, newest first. ${money(sum(all, "cost"))} paid${vals.length ? ` · ${money(sum(vals, "value"))} worth now` : ""}. Tap a day to see what was in it.</p>` +
+    (days.map((d, i) => { const ls = d.lines, v = ls.filter(l => l.value != null), got = ls.map(recDate).filter(Boolean).sort().pop();
+      const groups = SL.openA.has(d.key) ? slGroups(ls).map(g => { const k = "arc" + i + ":" + g.key; SL._groups[k] = Object.assign({}, g, {key: k}); return SL._groups[k]; }) : [];
+      return `<section class="panel sld-day sld-arc"><div class="sld-top click" data-arc="${esc(d.key)}" role="button"><div><h3>${SL.openA.has(d.key) ? "▾" : "▸"} ${esc(slDayName(d))}</h3><div class="mut" style="font-size:13px">Ordered ${esc(slDayDate(d))}${got ? ` · received ${esc(shortDay(got))}` : ""} · ${sum(ls, "qty")} items</div></div>
+        <div class="sld-money"><b>${money(sum(ls, "cost"))} paid</b><span class="mut">${v.length ? `${v.length < ls.length ? "≈ " : ""}${money(sum(v, "value"))} worth` : "not priced"}</span></div></div>
+        ${groups.length ? `<div class="sld-items">${groups.map(g => { const l = g.lines[0], gv = g.lines.every(x => x.value == null) ? null : sum(g.lines, "value");
+          return `<div class="sld-item"><div class="sld-it"><div><div class="cname" data-sl="${esc(l.components && l.components.length ? "" : l.drop || "")}" role="button">${esc(l.product.replace(/^Secret Lair x /i, ""))}</div><div class="cset">${esc(l.finish)} · ${[...new Set(g.lines.map(x => acctLabel(x.account)))].map(esc).join(", ")} · ×${sum(g.lines, "qty")}</div></div>
+            <div class="sld-n"><b>${money(sum(g.lines, "cost"))}</b><span class="mut">${gv == null ? "no price yet" : money(gv)}</span></div></div><div class="mk sld-acts">${g.lines.length > 1 ? groupMarkHTML(g) : markHTML(l)}</div></div>`; }).join("")}</div>` : ""}</section>`; }).join("") || '<p class="empty">Nothing received yet.</p>');
+  box.querySelectorAll("[data-arc]").forEach(el => el.addEventListener("click", () => { const k = el.dataset.arc; SL.openA.has(k) ? SL.openA.delete(k) : SL.openA.add(k); renderSLArchive(); }));
+  box.querySelectorAll("[data-sl]").forEach(el => el.addEventListener("click", () => { if (el.dataset.sl) openSL(el.dataset.sl); }));
 }
 function renderSLDays(){
   const box = $("#slDays"); if (!box || !SL.orders) return;
@@ -5671,10 +5708,7 @@ function renderSLDays(){
   let L = `<h2 class="sld-h">${items ? `${items} item${items === 1 ? "" : "s"} still coming` : "Nothing on the way"}</h2><p class="sub" style="margin:0 0 14px">${items ? `Longest wait is ${longest} days. Oldest orders are at the top.` : "Every order has been marked received."}</p>
     <div class="sld-bigs">${big(money(t.spent), "Spent", `${t.items} items on ${SL.orders.accounts.length} account${SL.orders.accounts.length === 1 ? "" : "s"}`)}${big(money(t.value), "Worth Now", t.unpriced_lines ? `${t.unpriced_lines} lines have no price yet, so this is low` : "everything priced")}${big(money(sum(notCh, "cost")), "Not Charged Yet", notCh.length ? `${notCh.length} open order line${notCh.length === 1 ? "" : "s"} with no proof of a charge` : "every open order is charged")}</div>`;
   const step = (label, n, all) => `<div class="sld-step${n >= all && all ? " on" : n ? " part" : ""}"><i></i><span>${label}${n && n < all ? ` <small>${n} of ${all}</small>` : ""}</span></div>`;
-  const dayDate = d => azFmt(d.date + "T12:00:00-07:00", {weekday: "short", month: "short", day: "numeric", year: "numeric"});
-  const bundleName = d => { const b = d.lines.filter(l => l.components && l.components.length || /bundle/i.test(l.product)).sort((x, y) => (+y.cost || 0) - (+x.cost || 0))[0];
-    return b ? b.product.replace(/\s*(Secret Lair\s+)?(Everything\s+)?Bundle(\s+Bundle)?(\s+Everything Edition)?\s*$/i, "").replace(/^The\s+/i, "").trim() : ""; };
-  const dayName = d => d.name || bundleName(d) || `Ordered ${dayDate(d)}`;
+  const dayDate = slDayDate, dayName = slDayName;
   L += days.map((d, i) => {
     const ls = d.lines, n = ls.length, ch = ls.filter(isCharged).length, sh = ls.filter(lineShipped).length, rc = ls.filter(l => recQty(l) > 0).length;
     const vals = ls.filter(l => l.value != null), wait = ls.reduce((a, l) => Math.max(a, +l.days_waiting || 0), 0), ship = ls.map(l => l.est_ship || "").filter(Boolean).sort()[0];
@@ -5683,6 +5717,7 @@ function renderSLDays(){
     return `<section class="panel sld-day"><div class="sld-top"><div>${dayName(d).startsWith("Ordered ") ? "" : `<div class="mut" style="font-size:13px">Ordered ${esc(dayDate(d))}</div>`}<h3>${esc(dayName(d))}</h3></div>
       <div class="sld-money"><b>${money(sum(ls, "cost"))} paid${vals.length ? ` · ${vals.length < n || ls.some(l => l.approx) ? "≈ " : ""}${money(sum(vals, "value"))} worth` : ""}</b><span class="mut">${vals.length < n ? `${n - vals.length} of ${n} not priced yet · ` : ""}${wait} days waiting${ship ? ` · ships about ${esc(azFmt(ship + "T12:00:00-07:00", {month: "short", day: "numeric"}))}` : ""}</span></div></div>
       <div class="sld-steps">${step("Ordered", n, n)}${step("Charged", ch, n)}${step("Shipped", sh, n)}${step("Received", rc ? rc : 0, n)}</div>
+      ${chargeProof(ls) ? `<div class="mut" style="font-size:13px">Charged: ${esc(chargeProof(ls))}</div>` : ""}
       <div class="sld-items">${groups.map(g => { const l = g.lines[0], v = g.lines.every(x => x.value == null) ? null : sum(g.lines, "value"), b = l.components && l.components.length;
         return `<div class="sld-item"><div class="sld-it"><div><div class="cname${b ? "" : " click"}" ${b ? `data-bopen="${esc(l.line_id)}"` : `data-sl="${esc(l.drop || "")}"`} role="button">${esc(l.product.replace(/^Secret Lair x /i, ""))}</div><div class="cset">${b ? `Bundle · ${l.components.length} drops inside` : esc(l.finish)} · ${[...new Set(g.lines.map(x => acctLabel(x.account)))].map(esc).join(", ")} · ×${sum(g.lines, "qty")}</div></div>
           <div class="sld-n"><b>${money(sum(g.lines, "cost"))}</b><span class="mut">${v == null ? "no price yet" : (g.lines.some(x => x.approx) ? "≈ " : "") + money(v)}</span></div></div>
@@ -5696,7 +5731,7 @@ function renderSLDays(){
   box.querySelectorAll("[data-daymark]").forEach(el => el.addEventListener("click", () => markLines(SL._days[+el.dataset.daymark].lines)));
 }
 function renderSLOrders(){
-  SL._groups = {}; renderSLDays();
+  SL._groups = {}; renderSLDays(); renderSLArchive();
   if (!SL.ordersOpen || !$("#oTable")) return;
   const rows = slOrderRows(), groups = slGroups(rows);
   $("#oCount").textContent = `${groups.length} items · ${rows.length} order lines`;
