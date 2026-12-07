@@ -3321,7 +3321,7 @@ function sellerSaysHTML(d, url){
   if (!o) return `<div class="rv-says"><div class="rv-says-h">Seller says</div><div class="mut" style="font-size:12.5px">Only the title above was saved for this deal (found before Nov 10). <a href="${esc(url)}" target="_blank" rel="noopener">Open the listing</a> to see the seller's condition and details.</div></div>`;
   return `<div class="rv-says"><div class="rv-says-h">Seller says</div>
     ${row("Set", o.set)}${row("Edition", o.edition)}${row("Condition", o.cond || "not stated")}${row("Graded", o.grade)}${row("Language", o.lang)}
-    ${o.desc ? `<div class="rv-says-d">“${esc(o.desc)}${o.desc.length >= 155 ? "…" : ""}”</div>` : ""}
+    ${(o.desc = String(o.desc || "").replace(/&(?:amp;)+/g, "&").replace(/^&\s*|&a?m?p?$/g, "").trim()) ? `<div class="rv-says-d">“${esc(o.desc)}${o.desc.length >= 155 ? "…" : ""}”</div>` : ""}
     ${listed && !o.cond ? `<div class="mut" style="font-size:12px">The desk valued it as ${esc(listed)}${/\?/.test(d.condition || "") ? " (a guess - the seller didn't say)" : ""}.</div>` : ""}</div>`;
 }
 // Back of the card shown? Loupe answers first (53 of 53 right against your reviews; it sorts up to 10 photos, the pool's first 4),
