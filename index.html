@@ -5411,7 +5411,7 @@ $("#wlRuleAdd").addEventListener("click", () => { const label = $("#wlRuleName")
   $("#wlRuleName").value = ""; $("#wlRuleQ").value = ""; renderWant(); toast(`Added ${label}. Its cards start being priced on the next morning run.`, 6000); });
 
 // ---------------------------------------------------------------- Secret Lair
-const SL = {orders: null, ordersOpen: false, oAcct: "", oStatus: "", oQ: "", data: null, upcoming: [], upSha: null, loading: false, error: "", detail: null, status: "", q: "", sort: "new", limit: 120, editing: false, openB: new Set(), openG: new Set(), openA: new Set(), view: store.get("pd_sl_view") || "orders"};
+const SL = {orders: null, ordersOpen: false, oAcct: "", oStatus: "", oQ: "", data: null, upcoming: [], upSha: null, loading: false, error: "", detail: null, status: "", q: "", sort: "new", limit: 120, editing: false, openB: new Set(), openG: new Set(), openA: new Set(), view: store.get("pd_sl_view") || "history"};
 const UP_COLS = ["name", "on_sale_date", "on_sale_time", "notes", "link", "image"];
 function openSL(key){   // open a drop; remember where the list was so ← All Secret Lairs comes back to the same spot
   if (!SL.detail) SL.listY = window.scrollY;
@@ -5469,8 +5469,8 @@ function renderSL(){
     <p class="sub" style="margin:0">${SL.data ? `Updated ${esc(azFmt(SL.data.updated, {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}))} AZ · ${D.length} drops · times in Arizona time` : "No Secret Lair data yet - it appears after the next update run."}</p></div>
     <div class="row">${SL.orders && !READONLY ? '<button class="btn ghost small xls-btn" type="button" title="Download as an Excel file">⬇ Export to Excel</button>' : ""}<button class="btn ghost small owner-only" id="slEditBtn">${SL.editing ? "Close editor" : "Edit upcoming dates"}</button></div></div>`;
   // two separate things: My Orders (yours - what you bought, what is still coming) and Secret Lair History (the same list for everyone)
-  const mine = !!(SL.orders && !GUESTVIEW()), view = !mine || SL.view === "history" ? "history" : SL.view === "archive" ? "archive" : "orders";
-  if (mine) L += `<div class="sl-views"><button type="button" data-slview="orders" class="${view === "orders" ? "on" : ""}">My Orders <span>${SL.orders.totals.outstanding_items} coming</span></button><button type="button" data-slview="archive" class="${view === "archive" ? "on" : ""}">Archive <span>${SL.orders.totals.received_lines} received</span></button><button type="button" data-slview="history" class="${view === "history" ? "on" : ""}">Secret Lair History <span>${D.length} drops${up.length ? ` · ${up.length} upcoming` : ""}</span></button></div>`;
+  const mine = !!(SL.orders && !GUESTVIEW()), view = mine && SL.view === "orders" ? "orders" : mine && SL.view === "archive" ? "archive" : "history";   // Drops (upcoming + history) is first: it is the one everyone sees
+  if (mine) L += `<div class="sl-views"><button type="button" data-slview="history" class="${view === "history" ? "on" : ""}">Secret Lair Drops <span>${up.length ? `${up.length} upcoming · ` : ""}${D.length} drops</span></button><button type="button" data-slview="orders" class="${view === "orders" ? "on" : ""}">My Orders <span>${SL.orders.totals.outstanding_items} coming</span></button><button type="button" data-slview="archive" class="${view === "archive" ? "on" : ""}">Archive <span>${SL.orders.totals.received_lines} received</span></button></div>`;
   if (mine) L += `<div${view === "orders" ? "" : " hidden"}><div id="slDays"></div>${slOrdersHTML()}</div><div${view === "archive" ? "" : " hidden"} id="slArchive"></div>`;
   L += `<div${view === "history" ? "" : " hidden"}>`;
   if (SL.editing) L += slEditorHTML();
