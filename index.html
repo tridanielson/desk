@@ -785,6 +785,7 @@ header{background:var(--bar);border-bottom:0;color:#F4F6F3;--panel:#10263F;--ink
 @media (max-width:760px){.sld-items{grid-template-columns:1fr}.sld-money{text-align:left}.sld-h{font-size:26px}.sld-big b{font-size:28px}}
 .rv-edfind{width:100%;max-width:420px;margin:0 0 8px;padding:9px 12px;font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:40px}
 #rvEdPick button[hidden]{display:none!important}
+#rvEdPick.rv-edmany{max-height:300px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);padding:8px}
 </style>
 </head>
 <body class="starting">
@@ -4825,6 +4826,7 @@ async function fillEditions(root, d){
     if (guess){ RV.sel.variant = guess.k; const h = root.querySelector("#rvEdHint"); if (h) h.insertAdjacentHTML("afterbegin", `<b>Picked from SlaveAI's answer: ${esc(guess.sn || guess.s)} #${esc(guess.num)}</b> - tap another if it's wrong. `); }
     const foilDeal = /\((foil|etched)\)/i.test(d.card || "") || /\bfoil\b/i.test(d.title || "");   // show the foil version and its price, not the non-foil one
     box.innerHTML = all.map(v => `<button type="button" class="btn small${RV.sel.variant === v.k ? "" : " ghost"}" data-v="${esc(v.k)}" data-f="${esc(`${v.s} ${v.sn || ""} ${v.yr || ""} #${v.num}`.toLowerCase())}" title="${esc(v.sn || v.s)} ${esc(v.yr || "")} #${esc(v.num)}">${v.img ? `<img src="${esc(v.img)}" alt="" loading="lazy">` : ""}<span>${esc(v.s)} #${esc(v.num)}${v.yr ? " · " + esc(v.yr) : ""}</span><span>${foilDeal ? `${v.surge ? "Surge Foil" : "Foil"} · ${v.hf ? money(+v.pf) : "no price yet"}` : (v.p ? money(+v.p) : "no price yet")}</span></button>`).join("");
+    box.classList.toggle("rv-edmany", all.length > 12);   // many printings (a basic land): they sit in their own short scrolling box, not down the whole page
     if (all.length > 6 && !root.querySelector("#rvEdFind")){   // many printings: type a set name, code, year or number to narrow them
       box.insertAdjacentHTML("beforebegin", `<input type="search" id="rvEdFind" class="rv-edfind" placeholder="Search ${all.length} printings: set name, code, year or number" autocomplete="off" autocapitalize="off" spellcheck="false">`);
       root.querySelector("#rvEdFind").addEventListener("input", e => { const ws = e.target.value.toLowerCase().split(/\s+/).filter(Boolean);
