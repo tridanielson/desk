@@ -7953,6 +7953,7 @@ const DK_GROUPS = [["need", "Need", x => x.need > 0, true],   // proxies are sti
   ["free", "You Own", x => x.open && x.need === 0 && !x.covered, false], ["covered", "Covered", x => x.covered, false],
   ["indeck", "In Deck", x => (!x.open && !x.covered) || x.basic, false]];   // your tagged copies, and plain basic lands (everyone has them)
 function dkExport(){
+  loadTcgNames();   // TCGplayer's own names and set codes, for "Copy for TCGplayer"
   const rows = dkRows(DK.cur), deckName = (dkDecks().find(d => d[0] === DK.cur) || [, "Deck"])[1];
   const st = DK.exp || (DK.exp = {g: Object.fromEntries(DK_GROUPS.map(g => [g[0], g[3]])), side: true, print: "list", none: "cheapest", qty: "need", skipWanted: true});
   const pick = () => rows.filter(x => (st.side || x.r.zone === "cmdr" || x.r.zone === "main") && DK_GROUPS.some(g => st.g[g[0]] && g[2](x)));
@@ -7973,7 +7974,8 @@ function dkExport(){
       <p class="status" id="dkeMsg" style="min-height:18px;margin:10px 0 0">${rs.length} card${rs.length === 1 ? "" : "s"}, ${rs.reduce((t, x) => t + qtyOf(x), 0)} copies.</p>
       <div class="acts dk-exp-acts"><button class="btn ghost" type="button" id="dkeNo">Close</button>
         <button class="btn ghost" type="button" data-eto="csv"${rs.length ? "" : " disabled"} title="A spreadsheet file: quantity, name, set, number, finish, price, status">Download CSV</button>
-        <button class="btn ghost" type="button" data-eto="copy"${rs.length ? "" : " disabled"} title="One card per line - pastes into Moxfield, Archidekt, TCGplayer Mass Entry and most deck sites">Copy List</button>
+        <button class="btn ghost" type="button" data-eto="copy"${rs.length ? "" : " disabled"} title="One card per line with set and number - pastes into Moxfield, Archidekt and most deck sites">Copy List</button>
+        <button class="btn ghost" type="button" data-eto="tcg"${rs.length ? "" : " disabled"} title="For TCGplayer Mass Entry, which rejects set codes and numbers it doesn't use: card names, with TCGplayer's own set code only where the desk knows it">Copy for TCGplayer</button>
         ${ROLE === "owner" ? `<button class="btn" type="button" data-eto="want"${rs.length ? "" : " disabled"} title="The deal finder hunts eBay for them${wanted ? ` - ${wanted} already on your Want List are skipped` : ""}">Add to Want List</button>` : ""}</div>`);
     document.querySelectorAll("[data-eg]").forEach(c => c.addEventListener("change", () => { st.g[c.dataset.eg] = c.checked; draw(); }));
     $("#dkeSide").addEventListener("change", e => { st.side = e.target.checked; draw(); });
@@ -8007,9 +8009,22 @@ async function dkExportGo(to, rs, st, qtyOf, deckName){
   try{
     const ps = await dkExportPrints(rs, st);
     const status = x => x.covered ? "Covered" + (x.r.mark_note ? " (" + x.r.mark_note + ")" : "") : x.basic ? "In Deck (basic land)" : x.proxy ? "Proxy" : x.need > 0 ? "Need" : x.open ? "You Own" : "In Deck";
-    if (to === "copy"){
+    if (to === "tcg"){
+      // TCGplayer Mass Entry fails the whole list over one line it can't match, and it does not use Scryfall's set codes or
+      // collector numbers ("(PLST) WAR-115", "(SPG) 24"). So: the card's name, plus TCGplayer's own set code only for a printing
+      // the desk holds TCGplayer's name for; anything else goes by name alone and the printing is picked in the cart.
+      const T = c => ((NA.tcg || {}).sets || {})[String(c || "").toLowerCase()] || null, counts = new Map();
+      let byName = 0;
+      ps.forEach(p => { const t = T(p.set), nm = t && (t.names || {})[String(p.num || "").replace(/^0+/, "").toLowerCase()];
+        const k = nm ? `${nm} [${(t.abbr || p.set).toUpperCase()}]` : p.name; if (!nm) byName++;
+        counts.set(k, (counts.get(k) || 0) + qtyOf(p.x)); });
+      const txt = [...counts].map(([k, n]) => `${n} ${k}`).join("\n"), foils = ps.filter(p => p.finish === "foil" || p.finish === "etched").length;
+      const msg = `Copied ${counts.size} lines for <a href="https://www.tcgplayer.com/massentry" target="_blank" rel="noopener">TCGplayer Mass Entry</a>.${byName ? ` ${byName} go by name only, so TCGplayer picks the printing: change it in the cart if you want a certain one.` : ""}${foils ? ` Mass Entry can't mark foils: ${foils} foil card${foils === 1 ? "" : "s"} will come up as normal until you switch them.` : ""}`;
+      try{ await navigator.clipboard.writeText(txt); $("#dkeMsg").innerHTML = msg; }
+      catch{ $("#dkeMsg").innerHTML = `<textarea style="width:100%;height:140px;font:12px ui-monospace,monospace" readonly>${esc(txt)}</textarea>Select all and copy.`; }
+    } else if (to === "copy"){
       const txt = ps.map(p => `${qtyOf(p.x)} ${p.name}${p.set ? ` (${p.set.toUpperCase()})${p.num ? " " + p.num : ""}` : ""}${p.finish === "foil" ? " *F*" : p.finish === "etched" ? " *E*" : ""}`).join("\n");
-      try{ await navigator.clipboard.writeText(txt); $("#dkeMsg").innerHTML = `Copied ${ps.length} lines. Paste into Moxfield, Archidekt or <a href="https://www.tcgplayer.com/massentry" target="_blank" rel="noopener">TCGplayer Mass Entry</a>.`; }
+      try{ await navigator.clipboard.writeText(txt); $("#dkeMsg").innerHTML = `Copied ${ps.length} lines. Paste into Moxfield or Archidekt. For TCGplayer use <b>Copy for TCGplayer</b>.`; }
       catch{ $("#dkeMsg").innerHTML = `<textarea style="width:100%;height:140px;font:12px ui-monospace,monospace" readonly>${esc(txt)}</textarea>Select all and copy.`; }
     } else if (to === "csv"){
       const head = ["qty", "name", "set", "number", "finish", "price_each", "printing", "status", "section"];
