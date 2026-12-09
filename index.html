@@ -8019,7 +8019,7 @@ async function dkExportGo(to, rs, st, qtyOf, deckName){
       const T = c => ((NA.tcg || {}).sets || {})[String(c || "").toLowerCase()] || null, counts = new Map();
       let byName = 0;
       ps.forEach(p => { const t = T(p.set), nm = t && (t.names || {})[String(p.num || "").replace(/^0+/, "").toLowerCase()];
-        const k = nm ? `${nm} [${(t.abbr || p.set).toUpperCase()}]` : p.name; if (!nm) byName++;
+        const k = nm ? `${nm} [${(t.abbr || p.set).toUpperCase()}]` : String(p.name).split(" // ")[0]; if (!nm) byName++;   // a two-sided card goes by its front name: Mass Entry does not find "Front // Back"
         counts.set(k, (counts.get(k) || 0) + qtyOf(p.x)); });
       const txt = [...counts].map(([k, n]) => `${n} ${k}`).join("\n"), foils = ps.filter(p => p.finish === "foil" || p.finish === "etched").length;
       const msg = `Copied ${counts.size} lines for <a href="https://www.tcgplayer.com/massentry" target="_blank" rel="noopener">TCGplayer Mass Entry</a>.${byName ? ` ${byName} go by name only, so TCGplayer picks the printing: change it in the cart if you want a certain one.` : ""}${foils ? ` Mass Entry can't mark foils: ${foils} foil card${foils === 1 ? "" : "s"} will come up as normal until you switch them.` : ""}`;
