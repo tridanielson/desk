@@ -7968,7 +7968,9 @@ function dkExport(){
       <p class="mut" style="font-size:12.5px;margin:12px 0 4px">Printing</p>
       <div class="dk-opts dk-exp-p">${[["list", "Deck's Printing", "The art you picked"], ["cheapest", "Cheapest", ""], ["any", "Any", "Name only"]]
         .map(([v, t, d]) => `<button type="button" class="dk-opt${st.print === v ? " on" : ""}" data-ep="${v}"><b>${t}</b>${d ? `<span>${d}</span>` : ""}</button>`).join("")}</div>
-      ${st.print === "list" && rs.length - ex ? `<p style="font-size:12.5px;margin:6px 0 0">No printing picked (${rs.length - ex}) - use <select id="dkeNone"><option value="cheapest"${st.none === "cheapest" ? " selected" : ""}>Cheapest</option><option value="any"${st.none === "any" ? " selected" : ""}>Any</option></select>: <span class="mut">${esc(rs.filter(x => !(x.r.set && x.r.collector_number)).map(x => x.r.name).join(", "))}</span></p>` : ""}
+      ${st.print === "list" && rs.length - ex ? `<div class="dk-none"><p class="mut" style="font-size:12.5px;margin:12px 0 4px">${rs.length - ex} card${rs.length - ex === 1 ? " has" : "s have"} no printing picked. For ${rs.length - ex === 1 ? "it" : "those"}, use</p>
+        <select id="dkeNone"><option value="cheapest"${st.none === "cheapest" ? " selected" : ""}>The Cheapest Printing</option><option value="any"${st.none === "any" ? " selected" : ""}>Any Printing (Name Only)</option></select>
+        <p class="mut" style="font-size:12px;margin:6px 0 0">${esc(rs.filter(x => !(x.r.set && x.r.collector_number)).map(x => x.r.name).join(", "))}</p></div>` : ""}
       <p class="mut" style="font-size:12.5px;margin:12px 0 4px">Quantity</p>
       <select id="dkeQty"><option value="need"${st.qty === "need" ? " selected" : ""}>Still Needed</option><option value="deck"${st.qty === "deck" ? " selected" : ""}>Full Count</option></select>
       <p class="status" id="dkeMsg" style="min-height:18px;margin:10px 0 0">${rs.length} card${rs.length === 1 ? "" : "s"}, ${rs.reduce((t, x) => t + qtyOf(x), 0)} copies.</p>
