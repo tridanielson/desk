@@ -4838,11 +4838,15 @@ function fairAt(d, cond, vc){
   const nm = cp ? cp : ((d._f0 * (d._artX || 1)) || +d.fair) / (condMult(condCode(d._c0 || d.condition), d) || 1);
   return {v: nm * condMult(cond, d), src: isVintageDeal(d) ? "vintage" : "standard"};
 }
-function tcgLink(d, txt){   // Fair Value opens this card's live Near Mint listings on TCGplayer
+function tcgLink(d, txt){   // Fair Value opens this card's live listings on TCGplayer AT THE DEAL'S OWN CONDITION, and says which price it is
   const c = floorCard(d), foil = /\((foil|etched)\)/i.test(d.card || "");
-  const u = c && c.tp ? `https://www.tcgplayer.com/product/${encodeURIComponent(c.tp)}?Language=English&Condition=Near+Mint${foil ? "&Printing=Foil" : ""}`
-    : `https://www.tcgplayer.com/search/magic/product?q=${encodeURIComponent(String(d.card || "").replace(/\s*\[.*$/, ""))}&Condition=Near+Mint`;
-  return `<a class="tcgl" href="${esc(u)}" target="_blank" rel="noopener" title="See the Near Mint copies for sale on TCGplayer right now">${txt}</a>`;
+  const code = condCode(d.condition) || "NM", name = {NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Damaged"}[code] || "Near Mint";
+  const q = "Condition=" + name.replace(/ /g, "+");
+  const u = c && c.tp ? `https://www.tcgplayer.com/product/${encodeURIComponent(c.tp)}?Language=English&${q}${foil ? "&Printing=Foil" : ""}`
+    : `https://www.tcgplayer.com/search/magic/product?q=${encodeURIComponent(String(d.card || "").replace(/\s*\[.*$/, ""))}&${q}`;
+  let nm = 0; try{ nm = fairAt(d, "NM").v; }catch(e){}
+  const tip = `${money(d.fair)} is the fair value for a ${name} copy${code !== "NM" && nm ? ` (a Near Mint one is ${money(nm)})` : ""}. Opens the ${name} copies for sale on TCGplayer right now.`;
+  return `<a class="tcgl" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(tip)}">${txt}</a>`;
 }
 function vinTag(d){   // which condition table priced this deal - tap for the math
   if (d._graded){ const gc = gradeCondOf(d._c0 || d.condition), m = condMult(gc, d), vin = isVintageDeal(d);
