@@ -7971,8 +7971,9 @@ function dkExport(){
       ${st.print === "list" && rs.length - ex ? `<div class="dk-none"><p class="mut" style="font-size:12.5px;margin:12px 0 4px">${rs.length - ex} card${rs.length - ex === 1 ? " has" : "s have"} no printing picked. For ${rs.length - ex === 1 ? "it" : "those"}, use</p>
         <select id="dkeNone"><option value="cheapest"${st.none === "cheapest" ? " selected" : ""}>The Cheapest Printing</option><option value="any"${st.none === "any" ? " selected" : ""}>Any Printing (Name Only)</option></select>
         <p class="mut" style="font-size:12px;margin:6px 0 0">${esc(rs.filter(x => !(x.r.set && x.r.collector_number)).map(x => x.r.name).join(", "))}</p></div>` : ""}
-      <p class="mut" style="font-size:12.5px;margin:12px 0 4px">Quantity</p>
-      <select id="dkeQty"><option value="need"${st.qty === "need" ? " selected" : ""}>Still Needed</option><option value="deck"${st.qty === "deck" ? " selected" : ""}>Full Count</option></select>
+      <p class="mut" style="font-size:12.5px;margin:12px 0 4px">How many of each card</p>
+      <select id="dkeQty"><option value="need"${st.qty === "need" ? " selected" : ""}>Only the Copies I Still Need</option><option value="deck"${st.qty === "deck" ? " selected" : ""}>Every Copy the Deck Uses</option></select>
+      <p class="mut" style="font-size:12px;margin:6px 0 0">${st.qty === "need" ? "A card the deck uses 4 of, where you have 1, exports as 3. Cards you don't need any of export at the deck's count." : "Each card exports at the number the deck calls for, whether or not you own it."}</p>
       <p class="status" id="dkeMsg" style="min-height:18px;margin:10px 0 0">${rs.length} card${rs.length === 1 ? "" : "s"}, ${rs.reduce((t, x) => t + qtyOf(x), 0)} copies.</p>
       <div class="acts dk-exp-acts"><button class="btn ghost" type="button" id="dkeNo">Close</button>
         <button class="btn ghost" type="button" data-eto="csv"${rs.length ? "" : " disabled"} title="A spreadsheet file: quantity, name, set, number, finish, price, status">Download CSV</button>
