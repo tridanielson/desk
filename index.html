@@ -5049,7 +5049,7 @@ async function checkPageVersion(){
   if (document.hidden || !/^https?:/.test(location.protocol) || /script\.google/.test(location.host)) return;
   try{ const t = await (await fetch(location.pathname + "?v=" + Date.now(), {cache: "no-store"})).text();
     const v = (t.match(/id="pageVer">([^<]*)</) || [])[1], mine = ($("#pageVer") || {}).textContent;
-    if (v && mine && v !== mine){ PV.newer = true; softReload(); } }catch(e){}
+    if (v && mine && v !== mine){ PV.newer = true; PV.ver = v; softReload(); } }catch(e){}
 }
 // a newer page (or new data) is waiting: reload by itself when it won't interrupt you - right away if the tab is in
 // the background, otherwise once you've been idle a minute with nothing open or unsaved
@@ -5064,12 +5064,17 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && doc
   else if (!document.hidden && DFREEZE.order && Date.now() - DFREEZE.at > 3 * 3600e3){ DFREEZE.order = null; renderDeals(); } });   // gone for hours: start fresh
 async function softReload(){
   if (!PV.newer || busyNow()) return;
+  if (document.body.classList.contains("booting") || BUSY.n > 0) return;   // still loading: never restart a load that hasn't finished
+  // one reload per new version, and straight to a fresh copy. A plain reload can be handed the OLD page again for up to ten
+  // minutes after an update (the site's cache), which then reloaded again and again - "Refreshing…" that never ended.
+  let tried = ""; try{ tried = sessionStorage.getItem("pd_reloaded_for") || ""; }catch(e){}
+  if (PV.ver && tried === PV.ver) return;
   if (DFREEZE.order && document.querySelector("#tab-deals.on") && Date.now() - DFREEZE.at < 3 * 3600e3) return;   // don't reshuffle what you're working through
   if (Date.now() - PV.lastInput < (document.hidden ? 10 * 6e4 : 60000)) return;   // just stepped away to look at eBay: don't reload under you
   if (document.querySelector("#tab-audit.on #audItem .aud-grid, #tab-quick.on #qkItem")) return;   // mid-review in the Review Queue
   PV.newer = false; try{ await flushSaves(); }catch(e){}
-  try{ sessionStorage.setItem("pd_scroll", String(scrollY)); }catch(e){}
-  location.reload();
+  try{ sessionStorage.setItem("pd_scroll", String(scrollY)); if (PV.ver) sessionStorage.setItem("pd_reloaded_for", PV.ver); }catch(e){}
+  if (PV.ver) location.replace(location.pathname + "?v=" + encodeURIComponent(PV.ver) + location.hash); else location.reload();
 }
 // coming back to the app after a while (iPhone keeps it frozen in the background): load the latest by itself
 let HIDDEN_AT = 0;
