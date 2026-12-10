@@ -1265,12 +1265,18 @@ const API_URL = window.PRICE_DESK_API || "";
 // "Saving…" would sit there forever. Every call can be given up on - after 3 minutes by itself, and saves straight away when
 // you come back to the desk - and a save that was given up on is simply sent again (saves are safe to repeat).
 const API_LIVE = new Set();
-async function apiCall(fn, args){
+// Calls that only READ can be asked again safely. Google now and then leaves one unanswered: instead of sitting on
+// "Refreshing…" for the full 3 minutes, a read is given up on after 40 seconds and asked again, twice at most.
+const API_READS = new Set(["loadAll", "loadSecretLair", "readFiles", "priceHistory", "codeStatus", "latestCode", "accountsInfo", "scryfall"]);
+async function apiCall(fn, args, tryN){
+  const read = API_READS.has(fn), n = tryN || 0;
   let r, text; const live = {ctl: new AbortController(), fn, at: Date.now()}; API_LIVE.add(live);
-  const tm = setTimeout(() => live.ctl.abort(), 180000);
+  const tm = setTimeout(() => live.ctl.abort(), read && n < 2 ? 40000 : 180000);
   try{ r = await fetch(API_URL, {method: "POST", body: JSON.stringify({fn, args}), headers: {"Content-Type": "text/plain;charset=utf-8"}, credentials: "omit", redirect: "follow", signal: live.ctl.signal});
     text = await r.text(); }
-  catch(e){ throw new Error("Can't reach the Price Desk server. Check your connection and try again."); }
+  catch(e){ clearTimeout(tm); API_LIVE.delete(live);
+    if (read && n < 2){ await new Promise(ok => setTimeout(ok, 1200)); return apiCall(fn, args, n + 1); }
+    throw new Error("Can't reach the Price Desk server. Check your connection and try again."); }
   finally{ clearTimeout(tm); API_LIVE.delete(live); }
   let j; try{ j = JSON.parse(text); }catch(e){
     throw new Error(/doPost|Script function not found/i.test(text) ? "UPDATE: The Apps Script code is out of date. Paste the latest Code.gs, Save, then Deploy → Manage deployments → Edit → New version." : "The server sent an unexpected reply (HTTP " + r.status + ").");
