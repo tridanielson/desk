@@ -786,10 +786,16 @@ header{background:var(--bar);border-bottom:0;color:#F4F6F3;--panel:#10263F;--ink
 .rv-edfind{width:100%;max-width:420px;margin:0 0 8px;padding:9px 12px;font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:40px}
 #rvEdPick button[hidden]{display:none!important}
 #rvEdPick.rv-edmany{max-height:300px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);padding:8px}
+/* game switch, top left: Magic (this desk) or the Pokémon desk */
+header .gamesw{display:inline-flex;border:2px solid var(--line);border-radius:999px;overflow:hidden;flex:none}
+header .gamesw a{font-weight:700;font-size:13px;padding:7px 12px;min-height:36px;display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
+header .gamesw a.on{background:var(--hi);color:var(--hi-ink)}
+header .gamesw a:not(.on):hover{background:rgba(255,255,255,.14)}
 </style>
 </head>
 <body class="starting">
 <header>
+  <div class="gamesw" role="navigation" aria-label="Choose a game"><a class="on" aria-current="page" href="#">Magic</a><a href="https://desk.havothcards.com/pokemon/">Pokémon</a></div>
   <div class="brandwrap"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--gold)"/><stop offset="1" stop-color="var(--accent)"/></linearGradient></defs><path d="M20 2 35 10.5v19L20 38 5 29.5v-19z" fill="none" stroke="url(#lg)" stroke-width="2.4"/><path d="M20 7.5 30.5 13.5v13L20 32.5 9.5 26.5v-13z" fill="url(#lg)" opacity=".16"/><path d="M14 12v16M26 12v16M14 20h12" stroke="url(#lg)" stroke-width="3.2" stroke-linecap="round"/><circle cx="20" cy="20" r="2.3" fill="var(--gold)"/></svg><div class="brand">Havoth Price Desk<small id="updated">Not connected</small></div></div>
   <div class="navs">
   <nav id="navGroups" aria-label="Sections">

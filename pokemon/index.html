@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Havoth Pokémon Desk</title>
+<meta name="theme-color" content="#D6311F">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* The Pokémon side of the Havoth desk. Its own look: red bar, white ground, yellow for "you are here", blue for links.
+   The ten era colours are used only as data (dots, bands, card edges). Rubik throughout. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15161a);--ink:light-dark(#1b1c20,#eef0f3);--mut:light-dark(#575c66,#a0a6b0);--line:light-dark(#e2e4e9,#2c2f36);--card:light-dark(#f5f6f8,#1d1f25);
+  --red:#D6311F;--red-ink:#fff;--yel:#FFCB05;--yel-ink:#1b1c20;--link:light-dark(#1F5FA8,#8DBBF0)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--link)}
+.top{background:var(--red);color:var(--red-ink);display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px max(4vw,14px)}
+.gamesw{display:inline-flex;border:2px solid var(--red-ink);border-radius:999px;overflow:hidden;flex:none}
+.gamesw a{font-weight:700;font-size:14px;padding:8px 14px;min-height:40px;display:inline-flex;align-items:center;text-decoration:none;color:var(--red-ink)}
+.gamesw a.on{background:var(--yel);color:var(--yel-ink)}
+.gamesw a:not(.on):hover,.gamesw a:not(.on):focus-visible{background:rgba(255,255,255,.18);outline:none}
+.top .name{font-weight:800;font-size:20px;line-height:1.1}.top .name small{display:block;font-weight:400;font-size:12.5px;opacity:.9}
+.band{padding:clamp(26px,4vw,56px) max(4vw,14px)}.wrap{max-width:1240px;margin:0 auto}
+h1,h2{line-height:1.08;text-wrap:balance;margin:0 0 .4em;font-weight:800}h1{font-size:clamp(30px,4.6vw,48px)}h2{font-size:clamp(24px,3.2vw,34px)}
+p{max-width:70ch}.mut{color:var(--mut)}.small{font-size:13px}
+.fig{position:relative;min-height:380px;margin-top:8px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto}html{scroll-padding-top:72px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.hero{border-bottom:1px solid var(--line)}.lede{font-size:17px;margin:0 0 18px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;font-size:13px}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 9px;border-radius:6px;font-size:13px;opacity:0;transition:opacity .15s;max-width:240px;z-index:3}
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:8px max(4vw,14px)}
+.nav .scroll{display:flex;gap:8px;max-width:1240px;margin:0 auto}
+.nav a{flex:none;text-decoration:none;color:var(--ink);font-size:14px;font-weight:500;padding:10px 14px;border-radius:999px;border:1px solid var(--line);min-height:44px;display:inline-flex;align-items:center}
+.nav a:hover,.nav a:focus-visible{border-color:var(--red);outline:none}
+.eras{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px;margin-top:20px}
+.era{background:var(--card);border-radius:14px;padding:18px 18px 16px;border-top:6px solid var(--c)}
+.era h3{margin:0;font-size:20px;line-height:1.15}.era .yr{font-size:13px;color:var(--mut);margin:2px 0 10px}
+.era ul{margin:0;padding-left:18px}.era li{margin:3px 0}
+.era .val{margin-top:10px;font-size:14px;border-top:1px solid var(--line);padding-top:8px}
+.era button{margin-top:10px;font:inherit;font-size:14px;font-weight:500;background:none;border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer}
+.era button:hover,.era button:focus-visible{border-color:var(--red);outline:none}
+#sets,#value{background:var(--card)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}
+.tools input,.tools select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+.tools input[type=search]{flex:1 1 240px}.tools label{display:flex;gap:6px;align-items:center;font-size:14px;min-height:44px}
+.tools input:focus-visible,.tools select:focus-visible{outline:2px solid var(--red)}
+table{width:100%;border-collapse:collapse;background:var(--bg);border-radius:10px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:500;position:sticky;top:61px;background:var(--bg)}
+td.d,td.v{white-space:nowrap}td.v{text-align:right;font-variant-numeric:tabular-nums}th.v{text-align:right}
+tr.era-row td{background:var(--card);font-weight:800;font-size:15px;border-bottom:2px solid var(--c)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:10px;padding:1px 7px;margin-left:6px;color:var(--mut);white-space:nowrap}
+.count{font-size:14px;color:var(--mut)}
+.icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px;margin-top:18px}
+.ic{border:1px solid var(--line);border-radius:14px;padding:14px 16px;border-left:6px solid var(--c)}
+.ic b{display:block;font-size:16px;line-height:1.25}.ic .s{font-size:13px;color:var(--mut)}
+.ic .p{margin-top:8px;font-size:14px}.ic .p span{display:block}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:22px 40px;margin-top:16px}
+.cols h3{font-size:18px;margin:0 0 6px}.cols p{margin:0 0 6px}
+.ladder{margin-top:26px;max-width:760px}
+.row{display:grid;grid-template-columns:9em minmax(0,1fr) 5.5em;gap:10px;align-items:center;margin:7px 0;font-size:14px}
+.bar{height:16px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--red)}
+.row .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#sources ul{padding-left:18px;font-size:14px}#sources li{margin:4px 0}
+footer{padding:20px max(4vw,14px) 40px;font-size:13px;color:var(--mut)}
+@media(max-width:900px){.nav{position:static}th{position:static}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}tr.era-row{display:block}tr.era-row td{padding-inline-start:10px}tr.era-row td::before{content:none}td.v{text-align:start}}
+</style></head><body>
+
+<div class="top">
+  <div class="gamesw" role="navigation" aria-label="Choose a game"><a href="../">Magic</a><a class="on" aria-current="page" href="./">Pokémon</a></div>
+  <div class="name">Havoth Pokémon Desk<small>Learn the sets first. Prices and deals come next.</small></div>
+</div>
+
+<header class="band hero"><div class="wrap">
+<h1>Every Pokémon card set, 1999 to 2027</h1>
+<p class="lede">The older a set, the fewer sealed boxes survive, and the price climbs roughly tenfold every era you go back. Each dot below is one English booster box, priced as of December 2026, on a log scale.</p>
+<div class="fig" id="chartBox"><svg id="chart" role="img" aria-label="Sealed booster box value by release date, log scale"></svg><div id="tip"></div></div>
+<div class="legend" id="legend"></div>
+<p class="small mut">Solid dot: recent market price or auction result. Hollow dot: rough estimate for an era where few boxes trade. Special sets with no booster box aren't plotted. Hover or tap a dot for the set.</p>
+</div></header>
+
+<nav class="nav" aria-label="Sections"><div class="scroll"><a href="#eras">Eras</a><a href="#sets">All Sets</a><a href="#icons">Key Cards</a><a href="#value">How Value Works</a><a href="#sources">Sources</a></div></nav>
+
+<section class="band" id="eras"><div class="wrap">
+<h2>Ten eras, and what changed in each</h2>
+<p class="mut">Sets are grouped by "series," which follow the video game generations. Each new series brings a new headline mechanic, a new rarity ladder and often a new card frame. Those are what tell you at a glance where a card came from.</p>
+<div class="eras" id="eraGrid"></div>
+</div></section>
+
+<section class="band" id="sets"><div class="wrap">
+<h2>All English sets in release order</h2>
+<p class="mut">Box value is a sealed 36-pack English booster box unless noted. Vintage boxes show 1st Edition and Unlimited separately. "Special" sets were sold only in Elite Trainer Boxes, bundles and collections, with no booster box.</p>
+<div class="tools">
+<input id="q" type="search" placeholder="Search a set or card, e.g. Charizard" aria-label="Search sets">
+<select id="eraSel" aria-label="Filter by era"><option value="">All eras</option></select>
+<label><input type="checkbox" id="mainOnly"> Main sets only</label>
+<span class="count" id="count"></span>
+</div>
+<table class="stack" id="tbl"><thead><tr><th>Set</th><th>Released</th><th>Notable cards</th><th class="v">Sealed box (approx.)</th></tr></thead><tbody id="tb"></tbody></table>
+<p class="small mut">Dates are US English retail release dates. Values are rounded and move month to month; check PriceCharting or TCGplayer before you buy or sell.</p>
+</div></section>
+
+<section class="band" id="icons"><div class="wrap">
+<h2>Opened cards: the singles that set the market</h2>
+<p class="mut">Most cards in any set are worth cents. A set's value rests on a handful of chase cards, and condition matters as much as the card itself. Raw means ungraded near mint; PSA 10 is a gem-mint graded copy.</p>
+<p class="small mut">Values approximate, 2026. Ranges reflect normal swings between sales.</p>
+<div class="icons" id="iconGrid"></div>
+</div></section>
+
+<section class="band" id="value"><div class="wrap">
+<h2>How Pokémon value works</h2>
+<div class="cols">
+<div><h3>Sealed beats opened, usually</h3><p>A sealed box keeps the lottery ticket intact, and each box opened makes the rest scarcer. Most modern boxes, opened, return less than they cost: the average card value pulled is typically 60–80% of retail. Older boxes are worth far more sealed than their expected contents.</p></div>
+<div><h3>Print markers multiply price</h3><p>Base Set comes in 1st Edition (stamp left of the art), Shadowless (no drop shadow on the art box) and Unlimited. Jungle through Neo Destiny come in 1st Edition and Unlimited. From 2003 on there's no 1st Edition. Instead, look for holo, reverse holo, full art, alternate art and the rarity symbol.</p></div>
+<div><h3>Condition and grading</h3><p>Raw near mint is the baseline. For an Unlimited Base Charizard, a PSA 9 sells for several times a raw copy, and a PSA 10 for 30 to 50 times. Grading only pays when a card is clean enough for a 9 or 10 and valuable enough to cover the fee.</p></div>
+<div><h3>Watch for reseals and fakes</h3><p>Resealed vintage boxes are the big counterfeit problem. Buy expensive sealed product authenticated (BBCE or CGC) or through a major auction house. Unauthenticated vintage boxes trade at roughly 40–60% of authenticated prices.</p></div>
+<div><h3>Special sets have no booster box</h3><p>Sets like Hidden Fates, Celebrations, 151 and Prismatic Evolutions came only in ETBs, bundles and collections. Price these by ETB or booster bundle. Example: a Prismatic Evolutions ETB is about $145–175 against its $54.99 MSRP.</p></div>
+<div><h3>What drives a set</h3><p>Charizard, Eeveelutions (especially Umbreon), Pikachu, Lugia, Rayquaza and Gengar lift any set they're in. So does a short print run, a hard out-of-print date and alternate art. Evolving Skies has all of them, which is why it's the modern blue chip.</p></div>
+</div>
+<div class="ladder"><h3>One card, four markets: Base Set Charizard (approx. 2026)</h3><div id="ladder"></div><p class="small mut">Log-scaled bars. A 1st Edition PSA 10 sold for about $1,000,000 in September 2026.</p></div>
+</div></section>
+
+<section class="band" id="sources"><div class="wrap">
+<h2>Where the numbers come from</h2>
+<p>Box prices for 2016–2026 sets are market prices from late November 2026. Vintage figures come from 2026 auction results and dealer ranges. EX through Black &amp; White boxes rarely trade, so those are marked estimates. Use these as a sense of scale, not a quote.</p>
+<ul>
+<li><a href="https://www.pricecharting.com/category/pokemon-cards">PriceCharting</a>: sold prices for sealed product and graded cards</li>
+<li><a href="https://www.tcgplayer.com/">TCGplayer</a>: live market prices for modern singles and sealed</li>
+<li><a href="https://www.dittobase.com/tcg/products/booster-boxes">Dittobase booster box prices</a> (Nov 2026)</li>
+<li><a href="https://pkmncards.com/sets/">PkmnCards set list</a>: full card lists and search</li>
+<li><a href="https://bulbapedia.bulbagarden.net/wiki/List_of_Pok%C3%A9mon_Trading_Card_Game_expansions">Bulbapedia expansion list</a>: dates, card counts and rarity details</li>
+</ul>
+</div></section>
+<footer>Pokémon and card names are trademarks of their owners. This is an independent learning guide, not affiliated with The Pokémon Company.</footer>
+
+<script>
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
+{
+const ERAS=[
+{k:'wotc',n:'Wizards of the Coast',y:'1999–2003',c:'#8d5524',pts:['Published by Wizards of the Coast; 11-card packs, about one holo rare in three packs','1st Edition stamp on early print runs; Base Set also has a Shadowless print','Gym sets add "owner\'s Pokémon" (Brock\'s, Misty\'s); Neo adds Gen 2, Dark and Light Pokémon, Baby Pokémon and Shining secret rares','e-Card sets (Expedition on) add e-Reader strips, reverse holos in every pack and Crystal cards'],v:'Boxes: $10,000 to $750,000. The most valuable sealed Pokémon there is.'},
+{k:'ex',n:'EX',y:'2003–2007',c:'#c0392b',pts:['Nintendo (The Pokémon Company) takes over publishing; no more 1st Edition','Pokémon-ex (lowercase): powerful cards that give up two prizes','Gold Star ★ cards (from Team Rocket Returns): the era\'s rarest pulls','δ Delta Species Pokémon with unusual types (Holon sets)'],v:'Boxes rarely trade: roughly $15,000 to $60,000. Gold Stars are four-figure singles.'},
+{k:'dp',n:'Diamond & Pearl and Platinum',y:'2007–2009',c:'#3d5a98',pts:['Pokémon LV.X: a card you stack on top of the Pokémon to level it up','Platinum block adds SP Pokémon (G, GL, C, FB, 4 tags) and Arceus','Shiny secret rares numbered past the set total','Card frame redesigned, with Gen 4 Pokémon'],v:'Boxes: roughly $8,000 to $20,000 (estimates; few sales).'},
+{k:'hgss',n:'HeartGold & SoulSilver',y:'2010–2011',c:'#b8860b',pts:['Pokémon Prime: holo cards with a gold-foil look','LEGEND: two half-cards that join into one large Pokémon','Call of Legends adds shiny legendaries','Short era of five sets; the old LV.X cards rotate out'],v:'Boxes: roughly $8,000 to $18,000 (estimates).'},
+{k:'bw',n:'Black & White',y:'2011–2013',c:'#555b63',pts:['Pokémon-EX (uppercase EX) replaces LV.X as the big rule card','Full Art cards debut; gold secret-rare Trainers and items','Team Plasma sets; ACE SPEC (one per deck) Trainers','Legendary Treasures adds the Radiant Collection subset'],v:'Boxes: roughly $4,000 to $19,000.'},
+{k:'xy',n:'XY',y:'2014–2016',c:'#2e86c1',pts:['Mega Evolution EX: the first Mega era','BREAK cards printed sideways in gold foil','Fairy type added','Evolutions (2016) reprints Base Set art in modern frames'],v:'Boxes: about $1,400 to $12,000. Flashfire (Mega Charizard) leads.'},
+{k:'sm',n:'Sun & Moon',y:'2017–2019',c:'#e67e22',pts:['Pokémon-GX with a once-per-game GX attack','Rainbow rares and gold secret rares','Tag Team GX (2019) with alternate-art versions, now big chases','Hidden Fates Shiny Vault subset'],v:'Boxes: about $700 to $12,000. Team Up is the standout.'},
+{k:'swsh',n:'Sword & Shield',y:'2020–2023',c:'#16a085',pts:['Pokémon V, VMAX (giant) and VSTAR','Alternate Art cards: the art-forward chases collectors love','Trainer Gallery and Galarian Gallery subsets; Radiant Pokémon','Regulation marks (D, E, F) printed bottom-left for format rotation'],v:'Boxes: about $275 to $2,600. Evolving Skies is the modern blue chip.'},
+{k:'sv',n:'Scarlet & Violet',y:'2023–2025',c:'#8e44ad',pts:['Lowercase Pokémon ex returns, including Tera ex','Card borders change from yellow to silver','Illustration Rare and Special Illustration Rare (SIR) tiers','ACE SPEC returns; regulation marks G, H, I'],v:'Boxes: about $200 to $500. Special sets (151, Prismatic) sell as ETBs.'},
+{k:'me',n:'Mega Evolution',y:'2025–',c:'#d81b60',pts:['Mega Evolution Pokémon ex: Megas return as ex cards','Mega Hyper Rare gold cards on top of the SIR tier','30th Celebration (2026): all-foil packs, 30 Pikachu by 30 artists, new Futuristic Rare','Z Mega Evolutions start in Flowing Fists; English sets move to Saturday releases in 2027'],v:'Boxes: about $170 to $360, near retail for now.'}];
+const EC=Object.fromEntries(ERAS.map(e=>[e.k,e]));
+// [name, date, era, type M/S, notable, box text, numeric for chart, estimate?]
+const S=[
+['Base Set','1999-01-09','wotc','M','Charizard, Blastoise, Venusaur holos','1st Ed $400K–750K · Unl $35K–55K',45000],
+['Jungle','1999-06-16','wotc','M','Vaporeon, Jolteon, Flareon, Scyther holos','1st Ed $15K–25K · Unl $7K–14K',10000],
+['Fossil','1999-10-10','wotc','M','Gengar, Dragonite, Moltres, Zapdos holos','1st Ed ~$15K+ · Unl ~$11K',11000],
+['Base Set 2','2000-02-24','wotc','M','Charizard reprint holo','$10K–16K',11000],
+['Team Rocket','2000-04-24','wotc','M','Dark Charizard, Dark Blastoise; Dark Raichu secret','1st Ed ~$18K · Unl ~$10K',10000],
+['Gym Heroes','2000-08-14','wotc','M','Sabrina\'s Gengar, Rocket\'s Moltres','Unl ~$10K',10000],
+['Gym Challenge','2000-10-16','wotc','M','Blaine\'s Charizard, Giovanni\'s Gyarados','Unl ~$14K',14000],
+['Neo Genesis','2000-12-16','wotc','M','Lugia, Typhlosion holos','Unl ~$40K · 1st Ed higher',40000],
+['Neo Discovery','2001-06-01','wotc','M','Umbreon, Espeon, Tyranitar holos','est. $25K–40K',30000,1],
+['Southern Islands','2001-07-31','wotc','S','18-card tropical art collection','Sold as binder collections',null],
+['Neo Revelation','2001-09-21','wotc','M','Shining Gyarados, Shining Magikarp; Ho-Oh','1st Ed ~$100K',60000],
+['Neo Destiny','2002-02-28','wotc','M','Shining Charizard, Dark/Light Pokémon','1st Ed $50K–150K',60000],
+['Legendary Collection','2002-05-24','wotc','M','Reverse holo Charizard (fireworks)','est. $40K–80K',50000,1],
+['Expedition Base Set','2002-09-15','wotc','M','Charizard holo; first e-Reader set','est. $40K+',50000,1],
+['Aquapolis','2003-01-15','wotc','M','Crystal Lugia, Crystal Kingdra','est. $50K+',60000,1],
+['Skyridge','2003-05-12','wotc','M','Crystal Charizard, Crystal Ho-Oh','$100K+ (record sale 2026)',110000],
+['Ruby & Sapphire','2003-06-18','ex','M','First Pokémon-ex (Blaziken ex, Sceptile ex)','est. $15K–25K',20000,1],
+['Sandstorm','2003-09-18','ex','M','Fossil Pokémon ex','est. $15K–25K',20000,1],
+['Dragon','2003-11-24','ex','M','Rayquaza ex, Salamence ex','est. $20K–35K',27000,1],
+['Team Magma vs Team Aqua','2004-03-15','ex','M','Team Aqua\'s Kyogre ex, Team Magma\'s Groudon ex','est. $15K–25K',20000,1],
+['Hidden Legends','2004-06-14','ex','M','Regi trio ex, Jirachi','est. $15K–25K',20000,1],
+['FireRed & LeafGreen','2004-08-30','ex','M','Charizard ex, Blastoise ex, Venusaur ex','est. $30K–50K',40000,1],
+['Team Rocket Returns','2004-11-08','ex','M','First Gold Stars; Rocket\'s Mewtwo ex','est. $30K–50K',40000,1],
+['Deoxys','2005-02-14','ex','M','Gold Star Rayquaza, Deoxys ex','est. $30K–50K',40000,1],
+['Emerald','2005-05-09','ex','M','Deoxys ex, Swampert ex','est. $15K–30K',22000,1],
+['Unseen Forces','2005-08-22','ex','M','Lugia ex; Gold Star legendary beasts','est. $25K–45K',35000,1],
+['Delta Species','2005-10-31','ex','M','Gold Star Metagross; first δ Pokémon','est. $20K–35K',27000,1],
+['Legend Maker','2006-02-13','ex','M','Gold Star Mew','est. $20K–35K',27000,1],
+['Holon Phantoms','2006-05-03','ex','M','Gold Star Pikachu, Gold Star Mewtwo','est. $25K–45K',35000,1],
+['Crystal Guardians','2006-08-30','ex','M','Gold Star Alakazam, Gold Star Celebi','est. $20K–35K',27000,1],
+['Dragon Frontiers','2006-11-08','ex','M','Gold Star Charizard, Gold Star Mew','est. $40K–60K+',50000,1],
+['Power Keepers','2007-02-14','ex','M','Last EX set; Gardevoir, Flygon','est. $15K–25K',20000,1],
+['Diamond & Pearl','2007-05-23','dp','M','First LV.X cards; Dialga, Palkia','est. $10K–18K',13000,1],
+['Mysterious Treasures','2007-08-22','dp','M','Garchomp, Magmortar','~$18K (listing)',15000,1],
+['Secret Wonders','2007-11-07','dp','M','Gardevoir LV.X, Ho-Oh','est. $10K–18K',13000,1],
+['Great Encounters','2008-02-13','dp','M','Darkrai LV.X, Cresselia LV.X','est. $8K–15K',11000,1],
+['Majestic Dawn','2008-05-21','dp','M','Leafeon LV.X, Glaceon LV.X','est. $10K–20K',14000,1],
+['Legends Awakened','2008-08-20','dp','M','Uxie, Azelf, Mesprit LV.X','est. $8K–15K',11000,1],
+['Stormfront','2008-11-05','dp','M','Shiny secret rares; Machamp LV.X','est. $10K–20K',14000,1],
+['Platinum','2009-02-11','dp','M','Giratina LV.X, Shaymin LV.X','est. $10K–18K',13000,1],
+['Rising Rivals','2009-05-16','dp','M','Luxray GL LV.X, Gold Rotom','est. $8K–15K',11000,1],
+['Supreme Victors','2009-08-19','dp','M','Charizard G LV.X, Garchomp C LV.X','est. $10K–20K',14000,1],
+['Arceus','2009-11-04','dp','M','Arceus LV.X','est. $10K–18K',13000,1],
+['HeartGold & SoulSilver','2010-02-10','hgss','M','Ho-Oh and Lugia LEGEND','est. $10K–18K',13000,1],
+['Unleashed','2010-05-12','hgss','M','Prime cards, LEGEND halves','est. $8K–15K',11000,1],
+['Undaunted','2010-08-18','hgss','M','Umbreon Prime, Espeon Prime','est. $10K–18K',13000,1],
+['Triumphant','2010-11-03','hgss','M','Mew Prime, Celebi & Darkrai','est. $8K–15K',11000,1],
+['Call of Legends','2011-02-09','hgss','M','Shiny legendaries (Lugia, Groudon)','est. $8K–15K',11000,1],
+['Black & White','2011-04-25','bw','M','Full Art Reshiram, Zekrom','est. $5K–10K',7000,1],
+['Emerging Powers','2011-08-31','bw','M','Full Art Tornadus, Thundurus','est. $4K–8K',5500,1],
+['Noble Victories','2011-11-16','bw','M','Full Art N, Victini','est. $5K–10K',7000,1],
+['Next Destinies','2012-02-08','bw','M','First Pokémon-EX: Mewtwo EX; shiny Reshiram','est. $6K–12K',8500,1],
+['Dark Explorers','2012-05-09','bw','M','Darkrai EX, Full Art Ultra Ball','est. $6K–12K',8500,1],
+['Dragons Exalted','2012-08-15','bw','M','Rayquaza EX, shiny Rayquaza','est. $8K–15K',11000,1],
+['Dragon Vault','2012-10-05','bw','S','Dragon-only mini set, all holo','Sold in blisters and bundles',null],
+['Boundaries Crossed','2012-11-07','bw','M','Black Kyurem EX, Landorus EX','est. $6K–12K',8500,1],
+['Plasma Storm','2013-02-06','bw','M','Full Art Charizard EX, secret Charizard','est. $10K–18K',13000,1],
+['Plasma Freeze','2013-05-08','bw','M','Team Plasma Deoxys EX, gold items','~$15K',15000],
+['Plasma Blast','2013-08-14','bw','M','Genesect EX, Virizion EX','est. $6K–12K',8500,1],
+['Legendary Treasures','2013-11-08','bw','M','Radiant Collection Pikachu, Reshiram','~$19K',18750],
+['XY','2014-02-05','xy','M','Xerneas EX, Yveltal EX','est. $5K–8K',6500,1],
+['Flashfire','2014-05-07','xy','M','Mega Charizard EX (X and Y)','~$12K',12000],
+['Furious Fists','2014-08-13','xy','M','Lucario EX, M Heracross EX','~$4.7K',4700],
+['Phantom Forces','2014-11-05','xy','M','M Gengar EX, M Manectric EX','~$3K',3000],
+['Primal Clash','2015-02-04','xy','M','Primal Groudon EX, Primal Kyogre EX','~$4.1K',4100],
+['Double Crisis','2015-03-25','xy','S','Team Magma and Team Aqua mini set','Sold in packs and collections',null],
+['Roaring Skies','2015-05-06','xy','M','M Rayquaza EX, Shaymin EX','~$4.8K',4800],
+['Ancient Origins','2015-08-12','xy','M','Shiny M Rayquaza EX, Primal Groudon','$6K–10K',6500],
+['BREAKthrough','2015-11-04','xy','M','M Mewtwo EX (both), first BREAK cards','~$3.4K',3400],
+['BREAKpoint','2016-02-03','xy','M','Greninja BREAK, M Scizor EX','~$2K',2000],
+['Generations','2016-02-22','xy','S','Radiant Collection, 20th anniversary','No booster box',null],
+['Fates Collide','2016-05-02','xy','M','Zygarde EX, M Alakazam EX','~$3.4K',3375],
+['Steam Siege','2016-08-03','xy','M','Volcanion EX, M Gardevoir EX','~$1.4K',1440],
+['Evolutions','2016-11-02','xy','M','Base Set Charizard art reprint, M Charizard EX','~$2.9K',2930],
+['Sun & Moon','2017-02-03','sm','M','Lunala GX, Solgaleo GX','est. $2K–3K',2500,1],
+['Guardians Rising','2017-05-05','sm','M','Tapu Lele GX, rainbow Sylveon GX','~$1.9K',1940],
+['Burning Shadows','2017-08-04','sm','M','Rainbow Charizard GX','~$1.3K',1325],
+['Shining Legends','2017-10-06','sm','S','Shining Mew, Shining Rayquaza','No booster box',null],
+['Crimson Invasion','2017-11-03','sm','M','Ultra Beasts, Gyarados GX','~$700',700],
+['Ultra Prism','2018-02-02','sm','M','Dialga GX, Palkia GX, Lusamine','~$1.6K',1610],
+['Forbidden Light','2018-05-04','sm','M','Greninja GX, Ultra Necrozma GX','~$1.7K',1730],
+['Celestial Storm','2018-08-03','sm','M','Rayquaza GX, rainbow Rayquaza','~$2.8K',2800],
+['Dragon Majesty','2018-09-07','sm','S','Charizard GX, Dragonite','No booster box',null],
+['Lost Thunder','2018-11-02','sm','M','Lugia GX, Zeraora GX; huge 214-card set','~$1.6K',1630],
+['Team Up','2019-02-01','sm','M','First Tag Teams: Latias & Latios GX alt art','~$12K',11950],
+['Detective Pikachu','2019-03-29','sm','S','Movie mini set','No booster box',null],
+['Unbroken Bonds','2019-05-03','sm','M','Reshiram & Charizard GX alt art','~$2.8K',2830],
+['Unified Minds','2019-08-02','sm','M','Mewtwo & Mew GX alt art','~$3.4K',3400],
+['Hidden Fates','2019-08-23','sm','S','Shiny Vault Charizard GX','No booster box (ETBs)',null],
+['Cosmic Eclipse','2019-11-01','sm','M','Arceus & Dialga & Palkia GX; character rares','~$4.3K',4330],
+['Sword & Shield','2020-02-07','swsh','M','Zacian V, Zamazenta V','est. $400–600',500,1],
+['Rebel Clash','2020-05-01','swsh','M','Toxtricity VMAX, rainbow Dragapult','~$490',487],
+['Darkness Ablaze','2020-08-14','swsh','M','Rainbow Charizard VMAX','~$350',346],
+['Champion\'s Path','2020-09-25','swsh','S','Rainbow Charizard VMAX','No booster box (ETBs)',null],
+['Vivid Voltage','2020-11-13','swsh','M','Rainbow Pikachu VMAX, Amazing Rares','~$330',332],
+['Shining Fates','2021-02-19','swsh','S','Shiny Charizard VMAX','No booster box',null],
+['Battle Styles','2021-03-19','swsh','M','Tyranitar V alt art','~$275',275],
+['Chilling Reign','2021-06-18','swsh','M','Galarian Moltres V alt art, Blaziken VMAX','~$450',455],
+['Evolving Skies','2021-08-27','swsh','M','Umbreon VMAX alt art, Rayquaza VMAX alt','$2.2K–2.6K',2300],
+['Celebrations','2021-10-08','swsh','S','25th anniversary Classic Collection reprints','No booster box',null],
+['Fusion Strike','2021-11-12','swsh','M','Gengar VMAX alt art, Espeon VMAX alt','~$950',950],
+['Brilliant Stars','2022-02-25','swsh','M','Charizard V alt art; first Trainer Gallery','$550–640',600],
+['Astral Radiance','2022-05-27','swsh','M','Machamp V alt art, Origin Palkia','~$400',399],
+['Pokémon GO','2022-07-01','swsh','S','Mewtwo VSTAR, Radiant Charizard','No booster box',null],
+['Lost Origin','2022-09-09','swsh','M','Giratina V alt art','$720–775',745],
+['Silver Tempest','2022-11-11','swsh','M','Lugia V alt art','~$500',500],
+['Crown Zenith','2023-01-20','swsh','S','Galarian Gallery Giratina, Mewtwo VSTAR','No booster box',null],
+['Scarlet & Violet','2023-03-31','sv','M','Miraidon ex, Gardevoir ex SIR','est. $250–350',300,1],
+['Paldea Evolved','2023-06-09','sv','M','Magikarp IR, Iono SIR','~$480',480],
+['Obsidian Flames','2023-08-11','sv','M','Charizard ex SIR (Tera Dark)','$360–380',366],
+['151','2023-09-22','sv','S','Charizard ex SIR, Erika\'s Invitation','No booster box (ETBs, bundles)',null],
+['Paradox Rift','2023-11-03','sv','M','Roaring Moon ex SIR, Iron Valiant','~$280',278],
+['Paldean Fates','2024-01-26','sv','S','Shiny Mew ex, shiny Charizard ex','No booster box',null],
+['Temporal Forces','2024-03-22','sv','M','Walking Wake ex, Iron Crown ex; ACE SPECs return','~$320',320],
+['Twilight Masquerade','2024-05-24','sv','M','Greninja ex SIR, Eevee IR','~$335',334],
+['Shrouded Fable','2024-08-02','sv','S','Pecharunt ex, Kingdra','No booster box',null],
+['Stellar Crown','2024-09-13','sv','M','Terapagos ex, Lacey SIR','~$300',301],
+['Surging Sparks','2024-11-08','sv','M','Pikachu ex SIR','~$305',305],
+['Prismatic Evolutions','2025-01-17','sv','S','Umbreon ex SIR (~$1,400+)','No box · ETB ~$145–175',null],
+['Journey Together','2025-03-28','sv','M','N\'s Zoroark ex, Lillie\'s Clefairy ex','~$210',206],
+['Destined Rivals','2025-05-30','sv','M','Team Rocket\'s Mewtwo ex SIR','~$390',391],
+['Black Bolt & White Flare','2025-07-18','sv','S','Zekrom ex and Reshiram ex SIRs','No booster box',null],
+['Mega Evolution','2025-09-26','me','M','Mega Gardevoir ex, Mega Lucario ex','~$290',289],
+['Phantasmal Flames','2025-11-14','me','M','Mega Charizard X ex','~$360',361],
+['Ascended Heroes','2026-01-30','me','S','Mega Dragonite ex','No booster box (ETBs)',null],
+['Perfect Order','2026-03-27','me','M','Mega Evolution ex lineup','~$175',173],
+['Chaos Rising','2026-05-22','me','M','Mega Evolution ex lineup','~$175',173],
+['Pitch Black','2026-07-17','me','M','Mega Darkrai ex','~$175',175],
+['30th Celebration','2026-09-16','me','S','Mewtwo & Mew ex Futuristic Rare; 30 Pikachu','No booster box',null],
+['Delta Reign','2026-11-06','me','M','Mega Rayquaza ex','~$190',188],
+['Flowing Fists','2027-02-06','me','M','Mega Lucario Z ex (first Z Megas)','Preorder ~$175',null]];
+const sets=S.map(r=>({n:r[0],d:r[1],e:r[2],t:r[3],c:r[4],b:r[5],v:r[6],est:!!r[7]}));
+const pd=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const fd=s=>pd(s).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const today=new Date();
+
+document.getElementById('legend').innerHTML=ERAS.map(e=>`<span><i style="background:${e.c}"></i>${e.n}</span>`).join('');
+document.getElementById('eraGrid').innerHTML=ERAS.map(e=>{const n=sets.filter(s=>s.e===e.k).length;return `<article class="era" style="--c:${e.c}"><h3>${e.n}</h3><div class="yr">${e.y} · ${n} sets</div><ul>${e.pts.map(p=>`<li>${esc(p)}</li>`).join('')}</ul><div class="val">${esc(e.v)}</div><button type="button" data-era="${e.k}">See These Sets</button></article>`}).join('');
+const sel=document.getElementById('eraSel');sel.innerHTML+=ERAS.map(e=>`<option value="${e.k}">${e.n}</option>`).join('');
+
+const tb=document.getElementById('tb'),q=document.getElementById('q'),mo=document.getElementById('mainOnly'),cnt=document.getElementById('count');
+function render(){const t=q.value.trim().toLowerCase(),ef=sel.value,m=mo.checked;let out='',last='',n=0;
+for(const s of sets){if(ef&&s.e!==ef)continue;if(m&&s.t!=='M')continue;if(t&&!(s.n+' '+s.c).toLowerCase().includes(t))continue;
+const E=EC[s.e];if(s.e!==last){out+=`<tr class="era-row" style="--c:${E.c}"><td colspan="4"><span class="dot" style="background:${E.c}"></span>${E.n} <span class="mut small">${E.y}</span></td></tr>`;last=s.e}
+n++;out+=`<tr><td><span class="dot" style="background:${E.c}"></span><b>${esc(s.n)}</b>${s.t==='S'?'<span class="tag">Special</span>':''}${pd(s.d)>today?'<span class="tag">Upcoming</span>':''}</td><td class="d">${fd(s.d)}</td><td>${esc(s.c)}</td><td class="v">${esc(s.b)}${s.est?' <span class="tag">est.</span>':''}</td></tr>`}
+tb.innerHTML=out||'<tr><td colspan="4">No sets match that search.</td></tr>';cnt.textContent=`${n} set${n===1?'':'s'}`}
+q.addEventListener('input',render);sel.addEventListener('change',render);mo.addEventListener('change',render);
+document.getElementById('eraGrid').addEventListener('click',ev=>{const b=ev.target.closest('button[data-era]');if(!b)return;sel.value=b.dataset.era;q.value='';render();document.getElementById('sets').scrollIntoView({behavior:'smooth'})});
+render();
+
+const IC=[
+['Charizard (1st Edition)','Base Set, 1999','wotc',['Raw NM: $5,000–8,000','PSA 10: ~$1,000,000 (Sept 2026 sale)']],
+['Charizard (Unlimited)','Base Set, 1999','wotc',['Raw NM: $300–600','PSA 10: $8,000–20,000']],
+['Shining Charizard (1st Ed.)','Neo Destiny, 2002','wotc',['Raw NM: $1,500+','PSA 10: $15,000–25,000']],
+['Dark Charizard (1st Ed.)','Team Rocket, 2000','wotc',['Raw NM: $400–600','PSA 10: $8,000–12,000']],
+['Lugia holo','Neo Genesis, 2000','wotc',['Raw NM (Unl): ~$300–700','1st Edition: several times more']],
+['Gold Star Charizard','Dragon Frontiers, 2006','ex',['Raw NM: four figures','PSA 10: approaching $500,000']],
+['Umbreon Prime','Undaunted, 2010','hgss',['Raw NM: ~$150–300','Prime cards are the HGSS chase']],
+['Mega Charizard EX','Flashfire, 2014','xy',['Raw NM: ~$100–300','Drives the $12K Flashfire box']],
+['Latias & Latios GX alt art','Team Up, 2019','sm',['Raw NM: ~$1,000+','Why Team Up boxes cost $12K']],
+['Umbreon VMAX alt art','Evolving Skies, 2021','swsh',['Raw NM: ~$1,500+','The most valuable modern English card']],
+['Gengar VMAX alt art','Fusion Strike, 2021','swsh',['Raw NM: ~$790 (Apr 2026)','Top card of Fusion Strike']],
+['Umbreon ex SIR','Prismatic Evolutions, 2025','sv',['Raw NM: ~$1,470 (Apr 2026)','Swung from $1,600 to $800 and back']]];
+document.getElementById('iconGrid').innerHTML=IC.map(c=>`<div class="ic" style="--c:${EC[c[2]].c}"><b>${esc(c[0])}</b><div class="s">${esc(c[1])}</div><div class="p">${c[3].map(x=>`<span>${esc(x)}</span>`).join('')}</div></div>`).join('');
+
+const L=[['Unlimited, raw NM',450],['Unlimited, PSA 9',2000],['Unlimited, PSA 10',12000],['1st Edition, raw NM',6500],['1st Ed., PSA 10',1000000]];
+const lm=Math.log10(1000000),l0=Math.log10(100);
+document.getElementById('ladder').innerHTML=L.map(r=>`<div class="row"><span>${r[0]}</span><span class="bar"><i style="width:${((Math.log10(r[1])-l0)/(lm-l0)*100).toFixed(1)}%"></i></span><span class="n">${r[1]>=1e6?'$1M':r[1]>=1000?'$'+(r[1]/1000).toFixed(r[1]<10000?1:0).replace('.0','')+'K':'$'+r[1]}</span></div>`).join('');
+
+const svg=document.getElementById('chart'),box=document.getElementById('chartBox'),tip=document.getElementById('tip');
+const pts=sets.filter(s=>s.v);
+const t0=pd('1998-09-01').getTime(),t1=pd('2027-03-01').getTime(),v0=Math.log10(100),v1=Math.log10(200000);
+const money=v=>v>=1000?'$'+(v>=10000?Math.round(v/1000):(v/1000).toFixed(1))+'K':'$'+v;
+function draw(){const W=svg.clientWidth,H=svg.clientHeight,nar=W<520,m={l:nar?44:56,r:12,t:12,b:28};
+const x=t=>m.l+(t-t0)/(t1-t0)*(W-m.l-m.r),y=v=>H-m.b-(Math.log10(v)-v0)/(v1-v0)*(H-m.t-m.b);
+let g='';
+ERAS.forEach((e,i)=>{const es=sets.filter(s=>s.e===e.k);const a=pd(es[0].d).getTime();const nx=ERAS[i+1]?pd(sets.find(s=>s.e===ERAS[i+1].k).d).getTime():t1;
+g+=`<rect x="${x(a)}" y="${m.t}" width="${Math.max(0,x(nx)-x(a))}" height="${H-m.t-m.b}" fill="${e.c}" opacity="${i%2?.05:.1}"/>`});
+for(const v of [100,1000,10000,100000]){g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".15"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".7">${money(v)}</text>`}
+for(let yr=2000;yr<=2026;yr+=nar?5:2){const xx=x(new Date(yr,0,1).getTime());g+=`<text x="${xx}" y="${H-8}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">${nar?"'"+String(yr).slice(2):yr}</text>`}
+pts.forEach((s,i)=>{const c=EC[s.e].c,cx=x(pd(s.d).getTime()),cy=y(s.v),r=nar?4:5.5;g+=`<circle data-i="${i}" cx="${cx}" cy="${cy}" r="${r}" fill="${s.est?'var(--bg)':c}" stroke="${c}" stroke-width="2"/><circle data-i="${i}" cx="${cx}" cy="${cy}" r="12" fill="transparent"/>`});
+if(!nar){[['Base Set',8,-10],['Skyridge',8,4],['Team Up',8,-8],['Evolving Skies',8,-8],['Flashfire',8,-8]].forEach(([n,dx,dy])=>{const s=pts.find(p=>p.n===n);if(s)g+=`<text x="${x(pd(s.d).getTime())+dx}" y="${y(s.v)+dy}" font-size="12" font-weight="500" fill="currentColor">${n}</text>`})}
+svg.innerHTML=g}
+new ResizeObserver(draw).observe(svg);
+function show(ev){const c=ev.target.closest('circle[data-i]');if(!c){tip.style.opacity=0;return}const s=pts[+c.dataset.i],r=box.getBoundingClientRect();
+tip.innerHTML=`<b>${esc(s.n)}</b><br>${fd(s.d)}<br>${esc(s.b)}${s.est?' (estimate)':''}`;tip.style.opacity=1;
+const px=Math.min(r.width-250,Math.max(0,(+c.getAttribute('cx'))+12)),py=Math.max(0,(+c.getAttribute('cy'))-60);tip.style.left=px+'px';tip.style.top=py+'px'}
+svg.addEventListener('pointermove',show);svg.addEventListener('pointerdown',show);svg.addEventListener('pointerleave',()=>tip.style.opacity=0);
+}
+</script>
+</body></html>
