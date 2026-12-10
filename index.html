@@ -1270,16 +1270,22 @@ const API_LIVE = new Set();
 // quickly and asked again, instead of sitting on "Refreshing…" for 3 minutes. Saves keep the long wait and are never cut short.
 const API_FAST = new Set(["codeStatus", "latestCode", "accountsInfo", "scryfall", "liveDeals", "setAlertSchedule", "checkListing"]);   // normally 1-3 s
 const API_BIG = new Set(["loadAll", "loadSecretLair", "readFiles", "priceHistory"]);   // normally 2-8 s
-async function apiCall(fn, args, tryN){
-  const n = tryN || 0, wait = API_FAST.has(fn) ? 10000 : API_BIG.has(fn) ? 22000 : 0, read = wait > 0 && n < 4;
-  let r, text; const live = {ctl: new AbortController(), fn, at: Date.now()}; API_LIVE.add(live);
-  const tm = setTimeout(() => live.ctl.abort(), read ? wait : 180000);
-  try{ r = await fetch(API_URL, {method: "POST", body: JSON.stringify({fn, args}), headers: {"Content-Type": "text/plain;charset=utf-8"}, credentials: "omit", redirect: "follow", signal: live.ctl.signal});
-    text = await r.text(); }
-  catch(e){ clearTimeout(tm); API_LIVE.delete(live);
-    if (read){ await new Promise(ok => setTimeout(ok, 300)); return apiCall(fn, args, n + 1); }
-    throw new Error("Can't reach the Price Desk server. Check your connection and try again."); }
-  finally{ clearTimeout(tm); API_LIVE.delete(live); }
+async function apiCall(fn, args){
+  // A read that has no answer yet is asked a second and a third time ALONGSIDE the first (not instead of it): the first copy to
+  // answer wins and the rest are dropped. Measured Dec 10: one request in three to Google got no answer at all, from any browser.
+  const gap = API_FAST.has(fn) ? 3500 : API_BIG.has(fn) ? 8000 : 0, copies = gap ? 4 : 1, lives = [], tms = [];
+  const send = () => { const live = {ctl: new AbortController(), fn, at: Date.now()}; API_LIVE.add(live); lives.push(live);
+    if (!gap) tms.push(setTimeout(() => live.ctl.abort(), 180000));
+    return fetch(API_URL, {method: "POST", body: JSON.stringify({fn, args}), headers: {"Content-Type": "text/plain;charset=utf-8"}, credentials: "omit", redirect: "follow", signal: live.ctl.signal})
+      .then(async r => ({r, text: await r.text()})); };
+  let r, text;
+  try{
+    ({r, text} = await new Promise((ok, bad) => { let left = copies, sent = 0;
+      const go = () => { sent++; send().then(ok, () => { if (--left <= 0) bad(); });
+        if (sent < copies) tms.push(setTimeout(go, gap)); else if (gap) tms.push(setTimeout(bad, gap * 4)); };
+      go(); }));
+  }catch(e){ throw new Error("Can't reach the Price Desk server. Check your connection and try again."); }
+  finally{ tms.forEach(clearTimeout); lives.forEach(l => { API_LIVE.delete(l); l.ctl.abort(); }); }
   let j; try{ j = JSON.parse(text); }catch(e){
     throw new Error(/doPost|Script function not found/i.test(text) ? "UPDATE: The Apps Script code is out of date. Paste the latest Code.gs, Save, then Deploy → Manage deployments → Edit → New version." : "The server sent an unexpected reply (HTTP " + r.status + ").");
   }
