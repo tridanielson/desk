@@ -333,7 +333,8 @@ const E=EC[s.e];if(s.e!==last){out+=`<tr class="era-row" style="--c:${E.c}"><td 
 n++;out+=`<tr><td><span class="dot" style="background:${E.c}"></span>${pd(s.d)>today?`<b>${esc(s.n)}</b>`:`<button type="button" class="setlink" data-set="${esc(s.n)}">${esc(s.n)}</button>`}${s.t==='S'?'<span class="tag">Special</span>':''}${pd(s.d)>today?'<span class="tag">Upcoming</span>':''}</td><td class="d">${fd(s.d)}</td><td>${esc(s.c)}</td><td class="v">${esc(s.b)}${s.est?' <span class="tag">est.</span>':''}</td></tr>`}
 tb.innerHTML=out||'<tr><td colspan="4">No sets match that search.</td></tr>';cnt.textContent=`${n} set${n===1?'':'s'}`}
 q.addEventListener('input',render);sel.addEventListener('change',render);mo.addEventListener('change',render);
-document.getElementById('eraGrid').addEventListener('click',ev=>{const b=ev.target.closest('button[data-era]');if(!b)return;sel.value=b.dataset.era;q.value='';render();
+document.getElementById('eraGrid').addEventListener('click',ev=>{const b=ev.target.closest('button[data-era]');if(!b)return;sel.value=b.dataset.era;q.value='';render();document.getElementById('sets').scrollIntoView({behavior:'smooth'})});
+render();
 
 // ---- One set: logo, facts, every card picture. Data: TCGdex (api.tcgdex.net), asked only when a set is opened.
 const TCGDEX='https://api.tcgdex.net/v2/en/',SET_IDS={'HeartGold & SoulSilver':['hgss1'],'Black Bolt & White Flare':['sv10.5b','sv10.5w'],'Hidden Fates':['sm115','sma'],'Shining Fates':['swsh4.5','swsh4.5sv'],'Celebrations':['cel25','cel25cc'],'Brilliant Stars':['swsh9','swsh9tg'],'Astral Radiance':['swsh10','swsh10tg'],'Lost Origin':['swsh11','swsh11tg'],'Silver Tempest':['swsh12','swsh12tg'],'Crown Zenith':['swsh12.5','swsh12.5gg']};
@@ -355,7 +356,7 @@ async function openSet(name){const s=sets.find(x=>x.n===name);if(!s)return close
 function drawCards(){const t=cq.value.trim().toLowerCase();const L=curCards.filter(c=>!t||c.name.toLowerCase().includes(t)||String(c.localId).toLowerCase()===t);
   cg.innerHTML=L.map(c=>`<button type="button" class="cardb" data-card="${esc(c.id)}"><span class="pic">${c.image?`<img loading="lazy" src="${esc(c.image)}/low.webp" alt="" onerror="this.replaceWith('No picture yet')">`:'No picture yet'}</span><span class="cn">${esc(c.name)}</span><span class="no">#${esc(c.localId)}${c.sub?' · '+esc(c.sub):''}</span></button>`).join('')||'<p>No cards match that search.</p>';
   cc.textContent=curCards.length?`${L.length} of ${curCards.length} cards`:''}
-function closeSet(){curSet=null;document.body.classList.remove('inset')}
+function closeSet(){curSet=null;document.body.classList.remove('inset');dispatchEvent(new Event('resize'))}
 const dlg=document.getElementById('cardDlg'),cb=document.getElementById('cardBody');
 const usd=n=>n==null?'':'$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const VAR={normal:'Regular',holofoil:'Holo','reverse-holofoil':'Reverse Holo','1st-edition':'1st Edition','1st-edition-holofoil':'1st Edition Holo',unlimited:'Unlimited','unlimited-holofoil':'Unlimited Holo'};
@@ -374,8 +375,7 @@ tb.addEventListener('click',ev=>{const b=ev.target.closest('[data-set]');if(b)lo
 document.getElementById('setBack').addEventListener('click',()=>{location.hash='sets'});
 function route(){const m=location.hash.match(/^#set\/(.+)$/);if(m)openSet(decodeURIComponent(m[1]));else if(document.body.classList.contains('inset')){closeSet();const el=document.getElementById(location.hash.slice(1));if(el)el.scrollIntoView()}}
 addEventListener('hashchange',route);route();
-document.getElementById('sets').scrollIntoView({behavior:'smooth'})});
-render();
+
 
 const IC=[
 ['Charizard (1st Edition)','Base Set, 1999','wotc',['Raw NM: $5,000–8,000','PSA 10: ~$1,000,000 (Sept 2026 sale)']],
@@ -400,7 +400,7 @@ const svg=document.getElementById('chart'),box=document.getElementById('chartBox
 const pts=sets.filter(s=>s.v);
 const t0=pd('1998-09-01').getTime(),t1=pd('2027-03-01').getTime(),v0=Math.log10(100),v1=Math.log10(200000);
 const money=v=>v>=1000?'$'+(v>=10000?Math.round(v/1000):(v/1000).toFixed(1))+'K':'$'+v;
-function draw(){const W=svg.clientWidth,H=svg.clientHeight,nar=W<520,m={l:nar?44:56,r:12,t:12,b:28};
+function draw(){if(svg.clientHeight<60)return;const W=svg.clientWidth,H=svg.clientHeight,nar=W<520,m={l:nar?44:56,r:12,t:12,b:28};
 const x=t=>m.l+(t-t0)/(t1-t0)*(W-m.l-m.r),y=v=>H-m.b-(Math.log10(v)-v0)/(v1-v0)*(H-m.t-m.b);
 let g='';
 ERAS.forEach((e,i)=>{const es=sets.filter(s=>s.e===e.k);const a=pd(es[0].d).getTime();const nx=ERAS[i+1]?pd(sets.find(s=>s.e===ERAS[i+1].k).d).getTime():t1;
