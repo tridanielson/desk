@@ -67,11 +67,34 @@ tr.era-row td{background:var(--card);font-weight:800;font-size:15px;border-botto
 footer{padding:20px max(4vw,14px) 40px;font-size:13px;color:var(--mut)}
 @media(max-width:900px){.nav{position:static}th{position:static}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}tr.era-row{display:block}tr.era-row td{padding-inline-start:10px}tr.era-row td::before{content:none}td.v{text-align:start}}
+
+/* One set: its logo, facts and every card picture. Pictures and card facts come live from TCGdex (free, open data). */
+.setlink{font:inherit;font-weight:700;color:var(--link);background:none;border:0;padding:0;cursor:pointer;text-align:left;text-decoration:underline;text-underline-offset:3px}
+.setlink:hover,.setlink:focus-visible{color:var(--red);outline:none}
+#setView{display:none}body.inset #setView{display:block}body.inset>header,body.inset>nav,body.inset>section:not(#setView){display:none}
+.back{font:inherit;font-weight:500;background:none;border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:8px 16px;min-height:44px;cursor:pointer}
+.back:hover,.back:focus-visible{border-color:var(--red);outline:none}
+.sethead{display:flex;flex-wrap:wrap;gap:18px 32px;align-items:center;margin:18px 0 6px}
+.sethead img.logo{max-width:min(300px,70vw);max-height:120px;object-fit:contain}
+.sethead h2{margin:0}.facts{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14.5px;margin:6px 0 0}.facts b{font-weight:500;color:var(--mut)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:14px}
+.cardb{font:inherit;background:none;border:0;padding:0;cursor:pointer;color:var(--ink);text-align:left}
+.cardb .pic{aspect-ratio:63/88;border-radius:8px;background:var(--card);overflow:hidden;display:grid;place-items:center;font-size:13px;color:var(--mut);text-align:center;padding:0;transition:transform .12s}
+.cardb .pic img{width:100%;height:100%;object-fit:cover;display:block}
+.cardb:hover .pic,.cardb:focus-visible .pic{transform:translateY(-3px);outline:2px solid var(--red);outline-offset:2px}.cardb:focus-visible{outline:none}
+.cardb .cn{display:block;font-size:13.5px;font-weight:500;line-height:1.25;margin-top:6px}.cardb .no{font-size:12.5px;color:var(--mut)}
+dialog#cardDlg{border:0;border-radius:16px;padding:0;max-width:min(860px,94vw);width:100%;background:var(--bg);color:var(--ink)}
+dialog#cardDlg::backdrop{background:rgba(0,0,0,.6)}
+.dlg{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:22px;padding:20px}
+.dlg img{width:100%;border-radius:12px;display:block}.dlg h3{margin:0 0 2px;font-size:24px;line-height:1.15}
+.dlg dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:14px 0;font-size:14.5px}.dlg dt{color:var(--mut)}.dlg dd{margin:0}
+.dlg table{font-size:14px;background:none;margin-bottom:6px}.dlg th{position:static;background:none}
+@media(max-width:640px){.dlg{grid-template-columns:1fr}.cards{grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:10px}}
 </style></head><body>
 
 <div class="top">
   <div class="gamesw" role="navigation" aria-label="Choose a game"><a href="../">Magic</a><a class="on" aria-current="page" href="./">Pokémon</a></div>
-  <div class="name">Havoth Pokémon Desk<small>Learn the sets first. Prices and deals come next.</small></div>
+  <div class="name">Havoth Pokémon Desk<small>Learn the sets and cards first. Deals come next.</small></div>
 </div>
 
 <header class="band hero"><div class="wrap">
@@ -103,6 +126,14 @@ footer{padding:20px max(4vw,14px) 40px;font-size:13px;color:var(--mut)}
 <p class="small mut">Dates are US English retail release dates. Values are rounded and move month to month; check PriceCharting or TCGplayer before you buy or sell.</p>
 </div></section>
 
+<section class="band" id="setView"><div class="wrap">
+<button type="button" class="back" id="setBack">Back to All Sets</button>
+<div id="setHead"></div>
+<div class="tools"><input id="cq" type="search" placeholder="Search this set, e.g. Pikachu or 25" aria-label="Search cards in this set"><span class="count" id="ccount"></span></div>
+<div class="cards" id="cardGrid"></div>
+<p class="small mut">Card pictures, card facts and prices are loaded live from <a href="https://tcgdex.dev/">TCGdex</a>. Tap a card for a larger picture and its current price.</p>
+</div></section>
+<dialog id="cardDlg" aria-label="Card details"><div class="dlg" id="cardBody"></div></dialog>
 <section class="band" id="icons"><div class="wrap">
 <h2>Opened cards: the singles that set the market</h2>
 <p class="mut">Most cards in any set are worth cents. A set's value rests on a handful of chase cards, and condition matters as much as the card itself. Raw means ungraded near mint; PSA 10 is a gem-mint graded copy.</p>
@@ -130,6 +161,7 @@ footer{padding:20px max(4vw,14px) 40px;font-size:13px;color:var(--mut)}
 <li><a href="https://www.pricecharting.com/category/pokemon-cards">PriceCharting</a>: sold prices for sealed product and graded cards</li>
 <li><a href="https://www.tcgplayer.com/">TCGplayer</a>: live market prices for modern singles and sealed</li>
 <li><a href="https://www.dittobase.com/tcg/products/booster-boxes">Dittobase booster box prices</a> (Nov 2026)</li>
+<li><a href="https://tcgdex.dev/">TCGdex</a>: card pictures, card facts and per-card prices on the set pages</li>
 <li><a href="https://pkmncards.com/sets/">PkmnCards set list</a>: full card lists and search</li>
 <li><a href="https://bulbapedia.bulbagarden.net/wiki/List_of_Pok%C3%A9mon_Trading_Card_Game_expansions">Bulbapedia expansion list</a>: dates, card counts and rarity details</li>
 </ul>
@@ -298,10 +330,51 @@ const tb=document.getElementById('tb'),q=document.getElementById('q'),mo=documen
 function render(){const t=q.value.trim().toLowerCase(),ef=sel.value,m=mo.checked;let out='',last='',n=0;
 for(const s of sets){if(ef&&s.e!==ef)continue;if(m&&s.t!=='M')continue;if(t&&!(s.n+' '+s.c).toLowerCase().includes(t))continue;
 const E=EC[s.e];if(s.e!==last){out+=`<tr class="era-row" style="--c:${E.c}"><td colspan="4"><span class="dot" style="background:${E.c}"></span>${E.n} <span class="mut small">${E.y}</span></td></tr>`;last=s.e}
-n++;out+=`<tr><td><span class="dot" style="background:${E.c}"></span><b>${esc(s.n)}</b>${s.t==='S'?'<span class="tag">Special</span>':''}${pd(s.d)>today?'<span class="tag">Upcoming</span>':''}</td><td class="d">${fd(s.d)}</td><td>${esc(s.c)}</td><td class="v">${esc(s.b)}${s.est?' <span class="tag">est.</span>':''}</td></tr>`}
+n++;out+=`<tr><td><span class="dot" style="background:${E.c}"></span>${pd(s.d)>today?`<b>${esc(s.n)}</b>`:`<button type="button" class="setlink" data-set="${esc(s.n)}">${esc(s.n)}</button>`}${s.t==='S'?'<span class="tag">Special</span>':''}${pd(s.d)>today?'<span class="tag">Upcoming</span>':''}</td><td class="d">${fd(s.d)}</td><td>${esc(s.c)}</td><td class="v">${esc(s.b)}${s.est?' <span class="tag">est.</span>':''}</td></tr>`}
 tb.innerHTML=out||'<tr><td colspan="4">No sets match that search.</td></tr>';cnt.textContent=`${n} set${n===1?'':'s'}`}
 q.addEventListener('input',render);sel.addEventListener('change',render);mo.addEventListener('change',render);
-document.getElementById('eraGrid').addEventListener('click',ev=>{const b=ev.target.closest('button[data-era]');if(!b)return;sel.value=b.dataset.era;q.value='';render();document.getElementById('sets').scrollIntoView({behavior:'smooth'})});
+document.getElementById('eraGrid').addEventListener('click',ev=>{const b=ev.target.closest('button[data-era]');if(!b)return;sel.value=b.dataset.era;q.value='';render();
+
+// ---- One set: logo, facts, every card picture. Data: TCGdex (api.tcgdex.net), asked only when a set is opened.
+const TCGDEX='https://api.tcgdex.net/v2/en/',SET_IDS={'HeartGold & SoulSilver':['hgss1'],'Black Bolt & White Flare':['sv10.5b','sv10.5w'],'Hidden Fates':['sm115','sma'],'Shining Fates':['swsh4.5','swsh4.5sv'],'Celebrations':['cel25','cel25cc'],'Brilliant Stars':['swsh9','swsh9tg'],'Astral Radiance':['swsh10','swsh10tg'],'Lost Origin':['swsh11','swsh11tg'],'Silver Tempest':['swsh12','swsh12tg'],'Crown Zenith':['swsh12.5','swsh12.5gg']};
+const nrm=s=>String(s).normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]/g,'');
+const getJ=async u=>{const r=await fetch(u);if(!r.ok)throw new Error('TCGdex answered '+r.status);return r.json()};
+let dexList=null,curSet=null,curCards=[];
+async function setIds(name){if(SET_IDS[name])return SET_IDS[name];dexList=dexList||await getJ(TCGDEX+'sets');const k=nrm(name),m=dexList.find(x=>nrm(x.name)===k);return m?[m.id]:[]}
+const sh=document.getElementById('setHead'),cg=document.getElementById('cardGrid'),cq=document.getElementById('cq'),cc=document.getElementById('ccount');
+async function openSet(name){const s=sets.find(x=>x.n===name);if(!s)return closeSet();
+  curSet=s;curCards=[];cq.value='';document.body.classList.add('inset');scrollTo(0,0);const E=EC[s.e];
+  const head=logo=>`<div class="sethead">${logo?`<img class="logo" src="${esc(logo)}.webp" alt="${esc(s.n)} logo" onerror="this.remove()">`:''}<div><h2>${esc(s.n)}</h2><div class="facts"><span><span class="dot" style="background:${E.c}"></span>${esc(E.n)}</span><span><b>Released</b> ${fd(s.d)}</span><span><b>Sealed box</b> ${esc(s.b)}${s.est?' (estimate)':''}</span></div><p style="margin:8px 0 0"><b style="font-weight:500;color:var(--mut)">Notable cards</b> ${esc(s.c)}</p></div></div>`;
+  sh.innerHTML=head('');cg.innerHTML='<p class="mut">Loading the cards…</p>';cc.textContent='';
+  try{const ids=await setIds(name);if(curSet!==s)return;
+    if(!ids.length){cg.innerHTML='<p>TCGdex has no card list for this set yet.</p>';return}
+    const parts=await Promise.all(ids.map(id=>getJ(TCGDEX+'sets/'+encodeURIComponent(id))));if(curSet!==s)return;
+    sh.innerHTML=head(parts[0].logo||'');
+    curCards=parts.flatMap(p=>(p.cards||[]).map(c=>({...c,sub:parts.length>1?p.name:''})));drawCards();
+  }catch(e){if(curSet===s)cg.innerHTML=`<p>The card list didn't load (${esc(e.message)}). <button type="button" class="back" id="setRetry">Try Again</button></p>`}}
+function drawCards(){const t=cq.value.trim().toLowerCase();const L=curCards.filter(c=>!t||c.name.toLowerCase().includes(t)||String(c.localId).toLowerCase()===t);
+  cg.innerHTML=L.map(c=>`<button type="button" class="cardb" data-card="${esc(c.id)}"><span class="pic">${c.image?`<img loading="lazy" src="${esc(c.image)}/low.webp" alt="" onerror="this.replaceWith('No picture yet')">`:'No picture yet'}</span><span class="cn">${esc(c.name)}</span><span class="no">#${esc(c.localId)}${c.sub?' · '+esc(c.sub):''}</span></button>`).join('')||'<p>No cards match that search.</p>';
+  cc.textContent=curCards.length?`${L.length} of ${curCards.length} cards`:''}
+function closeSet(){curSet=null;document.body.classList.remove('inset')}
+const dlg=document.getElementById('cardDlg'),cb=document.getElementById('cardBody');
+const usd=n=>n==null?'':'$'+Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const VAR={normal:'Regular',holofoil:'Holo','reverse-holofoil':'Reverse Holo','1st-edition':'1st Edition','1st-edition-holofoil':'1st Edition Holo',unlimited:'Unlimited','unlimited-holofoil':'Unlimited Holo'};
+async function openCard(id){const c0=curCards.find(c=>c.id===id)||{name:'',localId:''};
+  const body=(c,extra)=>`<div>${c.image?`<img src="${esc(c.image)}/high.webp" alt="${esc(c.name)}">`:'<p class="mut">No picture yet.</p>'}</div><div><h3>${esc(c.name)}</h3><div class="mut">${esc(curSet?curSet.n:'')} · #${esc(c.localId)}</div>${extra}<form method="dialog"><button class="back">Close</button></form></div>`;
+  cb.innerHTML=body(c0,'<p class="mut">Loading details…</p>');dlg.showModal();
+  try{const c=await getJ(TCGDEX+'cards/'+encodeURIComponent(id));const tp=(c.pricing||{}).tcgplayer||{};
+    const rows=Object.entries(tp).filter(([k,v])=>v&&typeof v==='object'&&v.marketPrice!=null).map(([k,v])=>`<tr><td>${esc(VAR[k]||k)}</td><td class="v">${usd(v.marketPrice)}</td><td class="v">${usd(v.lowPrice)}</td></tr>`).join('');
+    const f=[['Rarity',c.rarity],['Kind',[c.category,c.stage].filter(Boolean).join(', ')],['Type',(c.types||[]).join(', ')],['HP',c.hp],['Artist',c.illustrator],['Regulation mark',c.regulationMark]].filter(x=>x[1]);
+    cb.innerHTML=body({...c0,...c},`<dl>${f.map(x=>`<dt>${x[0]}</dt><dd>${esc(x[1])}</dd>`).join('')}</dl>`+(rows?`<table><thead><tr><th>Version</th><th class="v">Market price</th><th class="v">Lowest listed</th></tr></thead><tbody>${rows}</tbody></table><p class="small mut">Ungraded, from TCGplayer by way of TCGdex${tp.updated?', updated '+new Date(tp.updated).toLocaleDateString('en-US',{month:'short',day:'numeric'}):''}.</p>`:'<p class="mut">No price on file for this card.</p>'));
+  }catch(e){cb.innerHTML=body(c0,`<p>The details didn't load (${esc(e.message)}).</p>`)}}
+dlg.addEventListener('click',ev=>{if(ev.target===dlg)dlg.close()});
+cg.addEventListener('click',ev=>{const b=ev.target.closest('[data-card]');if(b)return openCard(b.dataset.card);if(ev.target.id==='setRetry'&&curSet)openSet(curSet.n)});
+cq.addEventListener('input',drawCards);
+tb.addEventListener('click',ev=>{const b=ev.target.closest('[data-set]');if(b)location.hash='set/'+encodeURIComponent(b.dataset.set)});
+document.getElementById('setBack').addEventListener('click',()=>{location.hash='sets'});
+function route(){const m=location.hash.match(/^#set\/(.+)$/);if(m)openSet(decodeURIComponent(m[1]));else if(document.body.classList.contains('inset')){closeSet();const el=document.getElementById(location.hash.slice(1));if(el)el.scrollIntoView()}}
+addEventListener('hashchange',route);route();
+document.getElementById('sets').scrollIntoView({behavior:'smooth'})});
 render();
 
 const IC=[
