@@ -358,6 +358,18 @@ button,a,.tile{-webkit-tap-highlight-color:transparent}
 .wl-pick button.on{border:2px solid var(--accent);padding:13px}.wl-pick .wl-ic{font-size:22px}.wl-pick span:last-child{font-size:12px;color:var(--muted);line-height:1.4}
 .wl-form{margin-top:14px}
 .wl-box{padding:0;overflow:hidden}
+.wl-tabs{display:flex;flex-wrap:wrap;border-bottom:3px solid var(--accent);margin:0 0 8px}
+.wl-tabs button{border:0;background:none;color:var(--ink);font:800 17px/1.1 inherit;font-family:inherit;padding:12px 22px;min-height:44px;cursor:pointer;border-radius:6px 6px 0 0}
+.wl-tabs button span{font-weight:400;opacity:.75;margin-left:4px}
+.wl-tabs button.on{background:var(--accent);color:var(--accent-ink)}.wl-tabs button:focus-visible{outline:2px solid var(--focus);outline-offset:-3px}
+.wl-say{margin:0 0 12px;font-size:15px}.wl-say span{color:var(--muted)}
+.wl-grp{margin-bottom:16px}.wl-grph{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:11px 16px;background:var(--soft)}
+.wl-grph h3{margin:0;font-size:18px}.wl-grph span{color:var(--muted);font-size:13px}
+.wl-art{display:inline-flex;border:2px solid var(--accent);border-radius:6px;overflow:hidden}
+.wl-art button{border:0;background:none;color:var(--ink);font:700 12.5px/1 inherit;font-family:inherit;padding:0 10px;min-height:36px;cursor:pointer}
+.wl-art button.on{background:var(--accent);color:var(--accent-ink)}.wl-art button:focus-visible{outline:2px solid var(--focus);outline-offset:-3px}
+.wl-art[aria-disabled="true"] button{cursor:default}
+.wl-w small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
 .wl-row{display:grid;grid-template-columns:48px minmax(0,1.6fr) minmax(0,1.1fr) minmax(0,1fr) 84px;gap:14px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
 .wl-row:last-child{border-bottom:0}.wl-row.click{cursor:pointer}.wl-row.click:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
 .wl-headrow{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:8px;padding-bottom:8px}
@@ -807,7 +819,7 @@ header .gamesw a:not(.on):hover{background:rgba(255,255,255,.14)}
   </nav>
   <nav id="nav">
     <button data-tab="deals" data-group="deals" class="on" title="eBay listings priced below fair value">eBay Deals</button>
-    <button data-tab="mine" data-group="deals" title="Everything the deal finder hunts for: cards, sets you're completing, searches">Want List</button>
+    <button data-tab="mine" data-group="deals" title="Everything the deal finder hunts for: cards, sets you're completing, Auto Lists">Want List</button>
     <button data-tab="market" data-group="deals" title="What's moving: your tracked cards' biggest price changes, sets trending, cards near their low">Market</button>
     <button data-tab="all" data-group="deals" hidden title="Every card priced daily">All Prices</button>
     <button data-tab="col" data-group="mine" title="What you own, what it is worth, and profit on sales">Collection</button>
@@ -877,15 +889,17 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
 
 <!-- MY CARDS -->
 <section class="tab" id="tab-mine">
-  <div class="row" style="justify-content:space-between;align-items:flex-end;gap:12px"><div><h2>Want List</h2>
-    <p class="sub" id="mineSub" style="margin:0">Everything the desk prices every day and hunts eBay for: single cards, sets you're completing, and groups of cards from a Scryfall search. <a href="#all" id="wlAllLink">📋 See every tracked card and its price</a></p></div>
-    <button class="btn" id="wlAdd" type="button">+ Add</button></div>
+  <h2>Want List</h2>
+  <p class="sub" id="mineSub" style="margin:0 0 12px">What the desk looks for on eBay. Pick a tab to see or add to it. <a href="#all" id="wlAllLink">See every tracked card and its price</a></p>
+  <div class="wl-tabs" id="wlKind" role="tablist" aria-label="Want List"></div>
+  <p class="wl-say" id="wlSay"></p>
+  <div class="panel row" id="wlBar">
+    <button class="btn" id="wlAdd" type="button">Add a Card</button>
+    <input id="wlQ" placeholder="Find on this tab…" style="flex:1;min-width:160px;max-width:320px">
+    <button type="button" class="wl-only" id="wlDeals" aria-pressed="false" title="Only what has a deal on eBay right now">Only With a Deal Now</button>
+    <span id="wlCopy" style="display:flex;flex-wrap:wrap;gap:6px"></span>
+  </div>
   <div class="panel" id="wlAddBox" hidden>
-    <div class="wl-pick">
-      <button type="button" data-wladd="card"><span class="wl-ic">🃏</span><b>A card</b><span>One printing. Type the name, then pick the set and finish from the pictures.</span></button>
-      <button type="button" data-wladd="set"><span class="wl-ic">📚</span><b>A set</b><span>Every card in the set you don't own yet. Same as ☆ Complete This Set on a set's page.</span></button>
-      <button type="button" data-wladd="search"><span class="wl-ic">🔍</span><b>A group of cards</b><span>A Scryfall search, e.g. every Reserved List card over $25.</span></button>
-    </div>
     <div class="wl-form" data-wlform="card" hidden>
       <div class="ac" id="acBox"><input id="acInput" placeholder="Card name - start typing (e.g. Mox Pearl)" autocomplete="off"><ul id="acList" hidden></ul></div>
       <div id="printPick"></div>
@@ -899,21 +913,15 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
     </div>
     <div class="wl-form" data-wlform="search" hidden>
       <div class="row"><input id="wlRuleName" placeholder="Name it (e.g. Reserved List $25+)" style="flex:1;min-width:180px">
-        <input id="wlRuleQ" placeholder="Scryfall search (e.g. is:reserved usd>=25)" style="flex:2;min-width:220px">
+        <input id="wlRuleQ" placeholder="The rule, as a Scryfall search (e.g. is:reserved usd>=25)" style="flex:2;min-width:220px">
         <select id="wlRuleFin"><option value="nonfoil">Non-Foil</option><option value="foil">Foil</option><option value="etched">Etched</option></select>
-        <button class="btn" id="wlRuleAdd" type="button">Add to Want List</button></div>
+        <button class="btn" id="wlRuleAdd" type="button">Add This Auto List</button></div>
       <p class="mut" id="wlRuleN" style="font-size:12px;margin:8px 0 0">• Examples: <code>is:reserved usd&gt;=50</code> · <code>set:arn usd&gt;=100</code> · <code>(set:lea or set:leb) t:artifact</code> · <code>set:3ed is:dual</code> · <a href="https://scryfall.com/docs/syntax" target="_blank" rel="noopener">How searches work</a></p>
     </div>
   </div>
-  <div class="panel row" id="wlBar">
-    <span class="seg" id="wlKind" role="group" aria-label="Show"></span>
-    <button type="button" class="wl-only" id="wlDeals" aria-pressed="false" title="An extra filter on top of All / Cards / Sets / Searches: only what has a deal on eBay right now">Only With a Deal Now</button>
-    <span id="wlCopy" style="display:flex;flex-wrap:wrap;gap:6px"></span>
-    <input id="wlQ" placeholder="Find on your list…" style="flex:1;min-width:160px;max-width:280px;margin-left:auto">
-  </div>
-  <div class="panel wl-box"><div class="wl-row wl-headrow"><span></span><span>What</span><span>Watching for</span><span>Right now</span><span></span></div><div id="wlList"></div></div>
+  <div id="wlList"></div>
   <div class="panel owner-only" id="wlSellers"></div>
-  <p class="mut" style="font-size:12px"><b>Card</b> = one printing. <b>Set</b> = every card in it you don't have yet. <b>Search</b> = every card a Scryfall search finds. All of them are priced every morning (see All Prices) and checked on every eBay scan. "Has a deal" counts deals from the last 7 days that are still up.</p>
+  <p class="mut" style="font-size:12px">Everything here is priced every morning (see All Prices) and checked on every eBay scan. A card worth less than the scan floor in Settings is priced but not searched on eBay. "Deal" counts deals from the last 7 days that are still up.</p>
 </section>
 
 <!-- ALL -->
@@ -1647,7 +1655,7 @@ async function sf(pathAndQuery){
 // ---------------------------------------------------------------- state
 const S = {runs: {}, 
   cards: [], byKey: new Map(), updated: "",
-  watch: [], watchSha: null, watchCols: ["name","set","collector_number","finish","target_price","drop_pct","deal_pct","alert_low","mtgstocks_id","notes"],
+  watch: [], watchSha: null, watchCols: ["name","set","collector_number","finish","target_price","drop_pct","deal_pct","alert_low","mtgstocks_id","notes","printing"],
   rules: [], rulesSha: null,
   ini: {}, iniSha: null, iniExtra: "",
   deals: [],
@@ -5299,7 +5307,39 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && sheetIdx >
 
 // ---------------------------------------------------------------- Want List: watchlist cards (watchlist.csv), sets you're
 // completing (collection/sets.csv) and Scryfall searches (rules.csv) in one list. Each still saves to its own file.
-const WL = {kind: store.get("pd_wl_kind") || "all", deals: false, q: "", add: "", edit: -1};
+const WL = {kind: ["card", "set", "search"].includes(store.get("pd_wl_kind")) ? store.get("pd_wl_kind") : "card", deals: false, q: "", add: "", edit: -1, openG: new Set()};
+const WL_TABS = [["card", "Cards", "Single cards I want.", "Each one watches its exact printing unless you switch it to Any Printing.", "Add a Card"],
+  ["set", "Sets", "Sets I'm completing.", "The desk watches every card you're still missing.", "Add a Set"],
+  ["search", "Auto Lists", "Lists that fill themselves.", "Set a rule once and every card that matches is watched.", "Add an Auto List"]];
+/* An Auto List's rule in plain words, for the common pieces; anything else shows as written */
+function ruleWords(q){
+  const SETN = c => { const x = (SETS.allSets || []).find(s => s.code === c.toLowerCase()); return x ? x.name : c.toUpperCase(); };
+  let t = " " + String(q || "").replace(/-is:digital/gi, "").trim() + " ", what = [], price = "", left;
+  t = t.replace(/\(([^()]*)\)/g, (m, inner) => { const cs = inner.split(/\s+or\s+/i).map(x => (x.match(/^\s*(?:set|e|s):(\w+)\s*$/i) || [])[1]); if (cs.every(Boolean)){ what.push("from " + cs.map(SETN).join(", ").replace(/, ([^,]*)$/, " or $1")); return " "; } return m; });
+  t = t.replace(/\s(?:set|e|s):(\w+)(?=\s)/gi, (m, c) => { what.push("from " + SETN(c)); return " "; });
+  t = t.replace(/\sis:reserved(?=\s)/gi, () => { what.unshift("Reserved List"); return " "; });
+  t = t.replace(/\sis:dual(?=\s)/gi, () => { what.unshift("dual land"); return " "; });
+  t = t.replace(/\susd\s*>=\s*([\d.]+)(?=\s)/gi, (m, n) => { price = " worth $" + n + " or more"; return " "; });
+  t = t.replace(/\susd\s*>\s*([\d.]+)(?=\s)/gi, (m, n) => { price = " worth more than $" + n; return " "; });
+  left = t.trim(); if (left || !(what.length || price)) return "";
+  const adj = what.filter(w => !/^from /.test(w)), from = what.filter(w => /^from /.test(w));
+  return "Every " + (adj.length ? adj.join(" ") + " " : "") + (adj.includes("dual land") ? "" : "card ") + from.join(" ") + price;
+}
+function wlLoadDecks(){   // which deck a card came from (collection/decks.csv), without opening the Decks tab
+  if (!MYCOL() || DK.loaded || DK.loading) return; DK.loading = true;
+  GH.readFiles(["collection/decks.csv"]).then(o => { const f = o["collection/decks.csv"] || {};
+    DK.rows = f.text ? parseCSV(f.text).filter(r => r.deck_id && r.name) : []; DK.sha = f.sha || null; DK.base = new Set(DK.rows.map(r => r.deck_id)); DK.loaded = true; DK.error = ""; DK._idx = null; })
+    .catch(() => {}).then(() => { DK.loading = false; renderWant(); });
+}
+function wlDeckOf(w){ if (!DK.loaded) return ""; const n = dkFront(w.name), set = String(w.set || "").toLowerCase(), num = String(w.collector_number || "");
+  const hit = DK.rows.find(r => dkFront(r.name) === n && String(r.set || "").toLowerCase() === set && String(r.collector_number || "") === num) || DK.rows.find(r => dkFront(r.name) === n);
+  return hit ? (hit.deck || "Deck") : ""; }
+function wlOpenAdd(open){ const bx = $("#wlAddBox"), k = WL.kind; bx.hidden = !open; WL.add = open ? k : "";
+  document.querySelectorAll("[data-wlform]").forEach(f => f.hidden = f.dataset.wlform !== k);
+  if (!open) return;
+  if (k === "card") setTimeout(() => $("#acInput").focus(), 30);
+  if (k === "set"){ wlSetHits(""); setTimeout(() => $("#wlSetQ").focus(), 30); }
+  if (k === "search") setTimeout(() => $("#wlRuleName").focus(), 30); }
 function wlLive(){   // deals still up: last 7 days, not hidden / rejected / gone / bought / ignored
   const cut = Date.now() - 7 * 864e5, when = d => Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(d.found_at || "") ? d.found_at : (d.found_at || "") + "Z");
   return S.deals.filter(d => !(d.ai_verdict === "reject" || d.hidden) && !GONE.rows[itemId(d)] && !(FB.loaded && boughtFor(d)) && !isIgnored(d) && when(d) >= cut && +d.discount_pct > 0);
@@ -5313,12 +5353,12 @@ function srcHTML(g, name){
 }
 document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("[data-wsrc]"); if (!a) return;
   e.preventDefault(); e.stopPropagation();
-  WL.kind = a.dataset.wsrc; WL.q = a.dataset.wsrcq; WL.deals = false; store.set("pd_wl_kind", WL.kind);
+  WL.kind = a.dataset.wsrc; WL.q = a.dataset.wsrcq; WL.deals = false; WL.openG = new Set(); store.set("pd_wl_kind", WL.kind);
   const i = $("#wlQ"); if (i) i.value = WL.q; switchTab("mine"); renderWant(); window.scrollTo(0, 0); }, true);
 function wlItems(){
   const live = wlLive(), out = [];
   S.watch.forEach((w, i) => { const c = watchMatch(w), nm = (w.name || "").toLowerCase(), set = (w.set || "").toUpperCase();
-    const deals = live.filter(d => { const t = String(d.card || "").toLowerCase(); return t.startsWith(nm + " [") && (!set || t.includes("[" + set.toLowerCase() + "]")); });
+    const any = w.printing === "any", deals = live.filter(d => { const t = String(d.card || "").toLowerCase(); return t.startsWith(nm + " [") && (any || !set || t.includes("[" + set.toLowerCase() + "]")); });
     out.push({kind: "card", i, w, c, deals, name: w.name, find: [w.name, w.set, c && c.sn, w.notes].join(" ")}); });
   if (MYCOL() && COL.loaded) COL.goals.filter(g => g.set).forEach(g => { const sn = wlSetName(g);
     const deals = live.filter(d => d.need === sn || d.group === "Need: " + sn);
@@ -5359,41 +5399,45 @@ function renderWant(){
   const box = $("#wlList"); if (!box) return;
   if (MYCOL() && !COL.loaded && !COL.loading && !COL.error && typeof loadCOL === "function") loadCOL();   // sets you're completing live with your collection
   if (MYCOL() && COL.loaded) COL.goals.filter(g => g.set).forEach(g => { const k = goalKey(g); if (!SETS.cards[k] && !SETS.loading[k] && !SETS.err[k]) loadSetCards(g); });
-  const all = wlItems(), n = k => all.filter(x => k === "all" || x.kind === k).length;
-  $("#wlKind").innerHTML = [["all", "All"], ["card", "Cards"], ["set", "Sets"], ["search", "Searches"]].map(([k, l]) => `<button type="button" class="btn small${WL.kind === k ? "" : " ghost"}" data-wlk="${k}">${l} ${n(k)}</button>`).join("");
-  const nd = all.filter(x => x.deals.length).length;
+  wlLoadDecks();
+  const all = wlItems(), n = k => all.filter(x => x.kind === k).length, T = WL_TABS.find(t => t[0] === WL.kind) || WL_TABS[0];
+  $("#wlKind").innerHTML = WL_TABS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${WL.kind === k}" class="${WL.kind === k ? "on" : ""}" data-wlk="${k}">${l}<span>${n(k)}</span></button>`).join("");
+  $("#wlSay").innerHTML = `<b>${T[2]}</b> <span>${T[3]}</span>`;
+  $("#wlAdd").textContent = $("#wlAddBox").hidden ? T[4] : "Close"; $("#wlQ").placeholder = WL.kind === "card" ? "Find a card…" : WL.kind === "set" ? "Find a set…" : "Find an Auto List…";
+  const nd = all.filter(x => x.kind === WL.kind && x.deals.length).length;
   $("#wlDeals").innerHTML = `<span class="wl-box-chk">${WL.deals ? "✓" : ""}</span>Only With a Deal Now <b>${nd}</b>`; $("#wlDeals").classList.toggle("on", !!WL.deals); $("#wlDeals").setAttribute("aria-pressed", !!WL.deals);
   $("#wlAdd").hidden = READONLY;
   const allNeed = WL.kind === "set" && !READONLY && MYCOL() && COL.loaded ? COL.goals.filter(g => g.set && !/^paused$/i.test(g.status || "")).flatMap(g => { const pr = goalProgress(g); return pr ? pr.need : []; }) : [];
   $("#wlCopy").innerHTML = allNeed.length ? massBtns(allNeed, "data-wlcopy", "All Missing") + " " + MASS_LINK : "";
   if (allNeed.length){ loadTcgNames(); $("#wlCopy").querySelectorAll("[data-wlcopy]").forEach(b => b.addEventListener("click", () => massCopy(allNeed, b.dataset.wlcopy))); }
   const q = WL.q.trim().toLowerCase();
-  const rows = all.filter(x => (WL.kind === "all" || x.kind === WL.kind) && (!WL.deals || x.deals.length) && (!q || x.find.toLowerCase().includes(q)));
+  const rows = all.filter(x => x.kind === WL.kind && (!WL.deals || x.deals.length) && (!q || x.find.toLowerCase().includes(q)));
+  const needMin = +((S.ini.sets || {}).need_min_value || 5);
   const dl = x => x.deals.length ? `<b class="up">${x.deals.length} deal${x.deals.length > 1 ? "s" : ""}</b>` + (x.kind === "card" ? ` · ${money(Math.min(...x.deals.map(d => +d.total || 9e9)))} ${esc(condCode(x.deals[0].condition) || "")}` : "") : "";
   const def = (S.ini.deals || {}).default_deal_pct || 20;
-  box.innerHTML = rows.map((x, j) => {
-    if (x.kind === "card"){ const w = x.w, c = x.c, tgt = numOrNull(w.target_price);
+  const html = rows.map((x, j) => {
+    if (x.kind === "card"){ const w = x.w, c = x.c, tgt = numOrNull(w.target_price), any = w.printing === "any";
       const watch = [tgt != null ? `Alert under <b>${money(tgt)}</b>` : "", w.drop_pct ? `Alert if it drops ${esc(w.drop_pct)}%` : "", w.deal_pct ? `Deal at ${esc(w.deal_pct)}% below fair` : "", /^y/i.test(w.alert_low || "") ? "New 1-year lows" : ""].filter(Boolean);
       return `<div class="wl-row click" data-wl="${j}"><div class="wl-th">${c && c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</div>
-        <div class="wl-m"><div><span class="wl-tag card">CARD</span><b>${esc(w.name)}</b></div><div class="cset">${esc(c ? c.sn + " · #" + c.num : (w.set ? w.set.toUpperCase() : "any set") + " · tracking starts next run")}${w.finish && w.finish !== "nonfoil" ? " · " + esc(w.finish) : ""}${w.notes ? " · " + esc(w.notes) : ""}</div></div>
-        <div class="wl-w">${watch.join("<br>") || "Your default alerts"}</div>
-        <div class="wl-n">${c && c.p != null ? `<b>${money(c.p)}</b> ${c.c30 != null ? `<span class="${c.c30 < 0 ? "down" : "up"}">${c.c30 > 0 ? "+" : ""}${c.c30.toFixed(0)}% 30d</span>` : ""}` : '<span class="mut">no price yet</span>'}${dl(x) ? "<br>" + dl(x) : ""}</div>
+        <div class="wl-m"><div><b>${esc(w.name)}</b></div><div class="cset">${esc(c ? c.sn + " · #" + c.num : (w.set ? w.set.toUpperCase() : "any set") + " · tracking starts next run")}${w.finish && w.finish !== "nonfoil" ? " · " + esc(w.finish) : ""}${w.notes ? " · " + esc(w.notes) : ""}</div></div>
+        <div class="wl-w"><span class="wl-art" role="group" aria-label="Which printings count for ${esc(w.name)}"${READONLY ? ' aria-disabled="true"' : ""}><button type="button" class="${any ? "" : "on"}" aria-pressed="${!any}" data-wlart="${x.i}|" title="Only this exact printing counts as a deal">Specific Art</button><button type="button" class="${any ? "on" : ""}" aria-pressed="${any}" data-wlart="${x.i}|any" title="Every printing of this card counts, each priced as the printing it is">Any Printing</button></span>${watch.length ? `<small>${watch.join(" · ")}</small>` : ""}</div>
+        <div class="wl-n">${c && c.p != null ? `<b>${money(c.p)}</b> ${c.c30 != null ? `<span class="${c.c30 < 0 ? "down" : "up"}">${c.c30 > 0 ? "+" : ""}${c.c30.toFixed(0)}% 30d</span>` : ""}` : '<span class="mut">no price yet</span>'}${dl(x) ? "<br>" + dl(x) : c && c.p != null && c.p < needMin && !any ? `<br><span class="mut">Under ${money(needMin)}: not searched on eBay</span>` : ""}</div>
         <div class="wl-e">${READONLY ? "" : `<button type="button" class="btn ghost small" data-wle="${j}">Edit</button>`}</div></div>`; }
     if (x.kind === "set"){ const g = x.g, pr = goalProgress(g), k = goalKey(g), pct = pr && pr.total ? Math.round(pr.have / pr.total * 100) : 0, paused = /^paused$/i.test(g.status || "");
       return `<div class="wl-row click" data-wl="${j}"><div class="wl-th">${setIcon(g.set.toLowerCase())}</div>
-        <div class="wl-m"><div><span class="wl-tag set">SET</span><b>${esc(x.name)}</b>${paused ? ' <span class="badge">PAUSED</span>' : ""}</div><div class="cset">${esc(g.set.toUpperCase())}${pr ? ` · ${pr.total} cards` : ""}${/^(yes|true|1)$/i.test(g.skip_basics || "") ? " · no basics" : ""}${/^nm$/i.test(g.want_cond || "") ? " · only NM counts" : ""}</div></div>
+        <div class="wl-m"><div><b>${esc(x.name)}</b>${paused ? ' <span class="badge">PAUSED</span>' : ""}</div><div class="cset">${esc(g.set.toUpperCase())}${pr ? ` · ${pr.total} cards` : ""}${/^(yes|true|1)$/i.test(g.skip_basics || "") ? " · no basics" : ""}${/^nm$/i.test(g.want_cond || "") ? " · only NM counts" : ""}</div></div>
         <div class="wl-w">Deals on cards you're missing<br>at ${esc(g.deal_pct || def)}% below fair</div>
         <div class="wl-n">${pr ? `<b>${pr.have} of ${pr.total}</b> (${pct}%)${pr.need.length ? ` · about ${money(pr.cost)} to finish` : " · <b>Complete!</b>"}` : SETS.err[k] ? `<span class="mut">${esc(SETS.err[k])}</span>` : '<span class="mut loadmsg">Loading…</span>'}${dl(x) ? "<br>" + dl(x) : ""}</div>
         <div class="wl-e"><button type="button" class="btn ghost small" data-wle="${j}">Open</button></div></div>`; }
     const r = x.r, cnt = S.cards.filter(c => c.g === r.label).length, open = WL.edit === x.i;
-    return `<div class="wl-row click" data-wl="${j}"><div class="wl-th">🔍</div>
-      <div class="wl-m"><div><span class="wl-tag search">SEARCH</span><b>${esc(r.label)}</b></div><div class="cset">Scryfall: <code>${esc(r.query)}</code>${(r.finish || "nonfoil") !== "nonfoil" ? " · " + esc(r.finish) : ""}</div></div>
+    return `<div class="wl-row click" data-wl="${j}"><div class="wl-th" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+      <div class="wl-m"><div><b>${esc(r.label)}</b></div><div class="cset">${ruleWords(r.query) ? esc(ruleWords(r.query)) : `Rule: <code>${esc(r.query)}</code>`}${(r.finish || "nonfoil") !== "nonfoil" ? " · " + esc(r.finish) : ""}</div></div>
       <div class="wl-w">${[r.drop_pct ? `Alert if a card drops ${esc(r.drop_pct)}%` : "", `Deal at ${esc(r.deal_pct || def)}% below fair`, /^y/i.test(r.alert_low || "") ? "New 1-year lows" : ""].filter(Boolean).join("<br>")}</div>
       <div class="wl-n">${cnt ? `<b>${cnt}</b> card${cnt === 1 ? "" : "s"} priced` : '<span class="mut">cards show after the next morning run</span>'}${dl(x) ? "<br>" + dl(x) : ""}</div>
-      <div class="wl-e">${READONLY ? "" : `<button type="button" class="btn ${open ? "" : "ghost "}small" data-wle="${j}">${open ? "Done" : "Edit"}</button>`}</div>
+      <div class="wl-e">${READONLY ? "" : `<button type="button" class="btn ${open ? "" : "ghost "}small" data-wle="${j}">${open ? "Done" : "Change"}</button>`}</div>
       ${open ? `<div class="wl-ed" data-wled="${x.i}"><div class="row">
         <label class="mut" style="font-size:12px;flex:1;min-width:160px">Name<input data-f="label" value="${esc(r.label)}" style="width:100%"></label>
-        <label class="mut" style="font-size:12px;flex:2;min-width:220px">Scryfall search<input data-f="query" value="${esc(r.query)}" style="width:100%"></label>
+        <label class="mut" style="font-size:12px;flex:2;min-width:220px">The rule (a Scryfall search)<input data-f="query" value="${esc(r.query)}" style="width:100%"></label>
         <label class="mut" style="font-size:12px">Finish<select data-f="finish"><option value="nonfoil">Non-Foil</option><option value="foil">Foil</option><option value="etched">Etched</option></select></label></div>
         <div class="row" style="margin-top:8px">
         <label class="mut" style="font-size:12px">Alert if it drops (%)<input class="num" data-f="drop_pct" value="${esc(r.drop_pct)}"></label>
@@ -5401,28 +5445,36 @@ function renderWant(){
         <label class="mut" style="font-size:12px">New 1-year lows<select data-f="alert_low"><option value="no">No</option><option value="yes">Yes</option></select></label>
         <span style="flex:1"></span><a class="btn ghost small" target="_blank" rel="noopener" href="https://scryfall.com/search?unique=prints&order=usd&q=${encodeURIComponent(r.query)}">Preview on Scryfall</a>
         <button type="button" class="btn ghost small" data-wldel="${x.i}">Delete</button></div></div>` : ""}</div>`;
-  }).join("") || `<p class="empty">${S.loadedOnce ? (all.length ? "Nothing matches." : "Nothing on your Want List yet. Tap + Add.") : "Loading…"}</p>`;
+  });
+  const empty = `<p class="empty">${S.loadedOnce ? (n(WL.kind) ? "Nothing matches." : `Nothing here yet. Tap ${T[4]}.`) : "Loading…"}</p>`;
+  if (WL.kind !== "card") box.innerHTML = rows.length ? `<div class="panel wl-box">${html.join("")}</div>` : empty;
+  else {   // cards: one block per deck they came from, then the ones you added by hand
+    const groups = new Map(); rows.forEach((x, j) => { const g = wlDeckOf(x.w) || ""; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(j); });
+    const order = [...groups.keys()].sort((a, b) => (a === "") - (b === "") || a.localeCompare(b)), CAP = 8, filt = !!(q || WL.deals);
+    box.innerHTML = order.map(g => { const js = groups.get(g), xs = js.map(j => rows[j]), scanned = xs.filter(x => x.w.printing === "any" || (x.c && x.c.p >= needMin)).length, dn = xs.reduce((a, x) => a + x.deals.length, 0);
+      const openG = filt || WL.openG.has(g) || js.length <= CAP, show = openG ? js : js.slice(0, CAP);
+      return `<div class="panel wl-box wl-grp"><div class="wl-grph"><h3>${esc(g || (order.length > 1 ? "Not in a Deck" : "My Cards"))}</h3><span>${xs.length} card${xs.length === 1 ? "" : "s"} · ${scanned} searched on eBay every run${dn ? ` · <b class="up">${dn} deal${dn === 1 ? "" : "s"} now</b>` : ""}</span></div>${show.map(j => html[j]).join("")}${openG ? "" : `<div class="wl-row" style="display:block"><button type="button" class="btn ghost small" data-wlmore="${esc(g)}">Show All ${js.length} Cards</button></div>`}</div>`; }).join("") || empty;
+  }
+  box.querySelectorAll("[data-wlmore]").forEach(b => b.addEventListener("click", () => { WL.openG.add(b.dataset.wlmore); renderWant(); }));
+  box.querySelectorAll("[data-wlart]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); if (READONLY) return;
+    const [i, v] = b.dataset.wlart.split("|"), w = S.watch[+i]; if (!w || (w.printing || "") === v) return;
+    w.printing = v; markDirty("watchlist"); renderWant();
+    toast(v ? `${w.name}: every printing counts from the next morning run.` : `${w.name}: only this exact printing counts from the next morning run.`, 6000); }));
   const act = (j, edit) => { const x = rows[j]; if (!x) return;
     if (x.kind === "card"){ if (edit && !READONLY) return openSheet(x.i); return x.c ? showDetail(x.c.k) : toast("No price data yet - it will appear after the next daily run."); }
     if (x.kind === "set"){ SETS.open = goalKey(x.g); SETS.q = ""; switchTab("sets"); window.scrollTo(0, 0); return; }
     if (READONLY) return; WL.edit = WL.edit === x.i ? -1 : x.i; renderWant(); };
-  box.querySelectorAll("[data-wl]").forEach(el => el.addEventListener("click", e => { if (e.target.closest(".wl-ed")) return; const b = e.target.closest("[data-wle]"); act(+el.dataset.wl, !!b || rows[+el.dataset.wl].kind === "search"); }));
+  box.querySelectorAll("[data-wl]").forEach(el => el.addEventListener("click", e => { if (e.target.closest(".wl-ed") || e.target.closest(".wl-art")) return; const b = e.target.closest("[data-wle]"); act(+el.dataset.wl, !!b || rows[+el.dataset.wl].kind === "search"); }));
   box.querySelectorAll("[data-wled]").forEach(ed => { const r = S.rules[+ed.dataset.wled];
     ed.querySelector('[data-f="finish"]').value = r.finish || "nonfoil"; ed.querySelector('[data-f="alert_low"]').value = /^y/i.test(r.alert_low) ? "yes" : "no";
     ed.querySelectorAll("[data-f]").forEach(el => el.addEventListener("change", () => { let v = el.value.trim(); if (el.classList.contains("num") && v !== ""){ const nn = numOrNull(v); v = nn == null ? "" : String(nn); }
       r[el.dataset.f] = v; markDirty("rules"); })); });
   box.querySelectorAll("[data-wldel]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); if (!confirmDelete(b)) return; S.rules.splice(+b.dataset.wldel, 1); WL.edit = -1; markDirty("rules"); renderWant(); }));
 }
-$("#wlKind").addEventListener("click", e => { const b = e.target.closest("[data-wlk]"); if (!b) return; WL.kind = b.dataset.wlk; store.set("pd_wl_kind", WL.kind); renderWant(); });
+$("#wlKind").addEventListener("click", e => { const b = e.target.closest("[data-wlk]"); if (!b) return; WL.kind = b.dataset.wlk; store.set("pd_wl_kind", WL.kind); WL.q = ""; $("#wlQ").value = ""; wlOpenAdd(false); renderWant(); });
 $("#wlDeals").addEventListener("click", () => { WL.deals = !WL.deals; renderWant(); });
 $("#wlQ").addEventListener("input", e => { WL.q = e.target.value; renderWant(); });
-$("#wlAdd").addEventListener("click", () => { const bx = $("#wlAddBox"); bx.hidden = !bx.hidden; $("#wlAdd").textContent = bx.hidden ? "+ Add" : "Close"; });
-document.querySelectorAll("[data-wladd]").forEach(b => b.addEventListener("click", () => { WL.add = b.dataset.wladd;
-  document.querySelectorAll("[data-wladd]").forEach(x => x.classList.toggle("on", x === b));
-  document.querySelectorAll("[data-wlform]").forEach(f => f.hidden = f.dataset.wlform !== WL.add);
-  if (WL.add === "card") setTimeout(() => $("#acInput").focus(), 30);
-  if (WL.add === "set"){ wlSetHits(""); setTimeout(() => $("#wlSetQ").focus(), 30); }
-  if (WL.add === "search") setTimeout(() => $("#wlRuleName").focus(), 30); }));
+$("#wlAdd").addEventListener("click", () => { wlOpenAdd($("#wlAddBox").hidden); renderWant(); });
 async function wlSetHits(q){
   const hits = $("#wlSetHits");
   if (!SETS.allSets){ hits.innerHTML = '<p class="mut loadmsg">Loading sets…</p>'; try{ await loadAllSets(); }catch(e){ hits.innerHTML = `<p class="mut">Couldn't load the set list: ${esc(e.message)}</p>`; return; } }
