@@ -357,6 +357,9 @@ button,a,.tile{-webkit-tap-highlight-color:transparent}
 .wl-pick button{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
 .wl-pick button.on{border:2px solid var(--accent);padding:13px}.wl-pick .wl-ic{font-size:22px}.wl-pick span:last-child{font-size:12px;color:var(--muted);line-height:1.4}
 .wl-form{margin-top:14px}
+.wl-addbg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:30}
+#wlAddBox:not([hidden]){position:fixed;z-index:31;top:8vh;left:50%;transform:translateX(-50%);width:min(820px,94vw);max-height:84vh;overflow:auto;margin:0;box-shadow:0 18px 50px rgba(0,0,0,.4)}
+@media (max-width:700px){#wlAddBox:not([hidden]){top:0;left:0;transform:none;width:100vw;max-height:100vh;height:100vh;border-radius:0}}
 .wl-box{padding:0;overflow:hidden}
 .wl-tabs{display:flex;flex-wrap:wrap;border-bottom:3px solid var(--accent);margin:0 0 8px}
 .wl-tabs button{border:0;background:none;color:var(--ink);font-family:inherit;font-weight:800;font-size:17px;line-height:1.1;padding:12px 22px;min-height:44px;cursor:pointer;border-radius:6px 6px 0 0}
@@ -388,6 +391,9 @@ button,a,.tile{-webkit-tap-highlight-color:transparent}
 .sheet .sh-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .sheet .field input,.sheet .field select{height:46px;font-size:16px}
 .sheet .sh-actions{display:flex;gap:10px;margin-top:16px}
+.sheet .sh-print{margin-top:14px}.sheet .sh-print>.btn{width:100%;height:44px;font-size:15px}
+.sheet #shPrints:not(:empty){max-height:46vh;overflow:auto;margin-top:4px;padding:0 2px 6px}
+.print.cur{outline:3px solid var(--accent);outline-offset:-3px}
 .sheet .sh-actions .btn{flex:1;height:46px;font-size:15px}
 @media (max-width:700px){.desk-table{display:none!important}.tiles{display:block}
   input,select,textarea{font-size:16px}
@@ -899,7 +905,9 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
     <button type="button" class="wl-only" id="wlDeals" aria-pressed="false" title="Only what has a deal on eBay right now">Only With a Deal Now</button>
     <span id="wlCopy" style="display:flex;flex-wrap:wrap;gap:6px"></span>
   </div>
-  <div class="panel" id="wlAddBox" hidden>
+  <div class="wl-addbg" id="wlAddBg" hidden></div>
+  <div class="panel" id="wlAddBox" role="dialog" aria-modal="true" aria-labelledby="wlAddTitle" hidden>
+    <div class="row" style="justify-content:space-between;align-items:center;gap:12px"><h3 id="wlAddTitle" style="margin:0;font-size:20px">Add a Card</h3><button class="btn ghost" id="wlAddClose" type="button">Close</button></div>
     <div class="wl-form" data-wlform="card" hidden>
       <div class="ac" id="acBox"><input id="acInput" placeholder="Card name - start typing (e.g. Mox Pearl)" autocomplete="off"><ul id="acList" hidden></ul></div>
       <div id="printPick"></div>
@@ -1198,6 +1206,7 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
     <div class="field"><label for="shLow">New-Low Alerts</label><select id="shLow"><option value="">Default</option><option value="yes">Yes</option><option value="no">No</option></select></div>
     <div class="field" style="grid-column:1/-1"><label for="shNotes">Notes</label><input id="shNotes" placeholder="optional"></div>
   </div>
+  <div class="sh-print"><button class="btn ghost" id="shPrint" type="button">Change Printing</button><div id="shPrints"></div></div>
   <div class="sh-actions"><button class="btn ghost" id="shChart" type="button">Price Chart</button><button class="btn ghost" id="shRemove" type="button">Remove</button><button class="btn" id="shDone" type="button">Done</button></div>
 </div>
 <div class="login" id="login" hidden>
@@ -2114,26 +2123,31 @@ $("#acInput").addEventListener("keydown", e => {
   if (e.key === "Escape") $("#acList").hidden = true;
 });
 $("#acInput").addEventListener("blur", () => setTimeout(() => $("#acList").hidden = true, 150));
-async function pickName(name){
-  $("#acList").hidden = true; $("#acInput").value = name; const box = $("#printPick");
+/* Every printing of a card as pictures (oldest first); tapping one calls onPick({name, set, collector_number, finish}). cur = the printing to mark */
+async function printGrid(box, name, head, onPick, cur){
   box.innerHTML = `<p class="mut loadmsg">Loading printings of ${esc(name)}…</p>`;
   try{
-    const j = await sf("/cards/search?unique=prints&order=released&dir=asc&q=" + encodeURIComponent(`!"${name}" -is:digital`)); const prints = j.data || [];
-    box.innerHTML = `<p style="margin:12px 0 0"><b>Which printing?</b> <span class="mut">Oldest first. Click one to add it.</span></p><div class="prints"></div>`;
+    const j = await sf("/cards/search?unique=prints&order=released&dir=asc&q=" + encodeURIComponent(`!"${String(name).split(" // ")[0]}" -is:digital`)); const prints = j.data || [];
+    box.innerHTML = `<p style="margin:12px 0 0">${head}</p><div class="prints"></div>`;
     const grid = box.querySelector(".prints");
     for (const p of prints){
       const img = (p.image_uris || (p.card_faces || [{}])[0].image_uris || {}).small || "";
       const finishes = p.finishes || ["nonfoil"];
       for (const fin of finishes){
         const price = fin === "foil" ? p.prices.usd_foil : fin === "etched" ? p.prices.usd_etched : p.prices.usd;
-        const b = document.createElement("button"); b.className = "print"; b.type = "button";
-        b.innerHTML = `${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ""}<div class="cname" style="font-size:13px">${esc(p.set_name)}</div><div class="cset">${esc(p.set.toUpperCase())} #${esc(p.collector_number)} · ${esc(p.released_at.slice(0,4))}${fin !== "nonfoil" ? " · " + fin : ""}</div><div style="margin-top:4px;font-weight:600">${price ? money(price) : '<span class="mut">no price</span>'}</div>`;
-        b.addEventListener("click", () => { addWatch({name: p.name, set: p.set, collector_number: p.collector_number, finish: fin}); box.innerHTML = ""; $("#acInput").value = ""; });
+        const isCur = !!cur && p.set === String(cur.set || "").toLowerCase() && p.collector_number === String(cur.collector_number || "") && fin === (cur.finish || "nonfoil");
+        const b = document.createElement("button"); b.className = "print" + (isCur ? " cur" : ""); b.type = "button"; if (isCur) b.setAttribute("aria-current", "true");
+        b.innerHTML = `${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ""}<div class="cname" style="font-size:13px">${esc(p.set_name)}</div><div class="cset">${esc(p.set.toUpperCase())} #${esc(p.collector_number)} · ${esc(p.released_at.slice(0,4))}${fin !== "nonfoil" ? " · " + fin : ""}</div><div style="margin-top:4px;font-weight:600">${isCur ? "Watching This One" : price ? money(price) : '<span class="mut">no price</span>'}</div>`;
+        b.addEventListener("click", () => onPick({name: p.name, set: p.set, collector_number: p.collector_number, finish: fin}));
         grid.appendChild(b);
       }
     }
     if (!prints.length) box.innerHTML = `<p class="mut">No printings found.</p>`;
   }catch{ box.innerHTML = `<p class="mut">Couldn't reach Scryfall.</p>`; }
+}
+async function pickName(name){
+  $("#acList").hidden = true; $("#acInput").value = name; const box = $("#printPick");
+  return printGrid(box, name, '<b>Which printing?</b> <span class="mut">Oldest first. Click one to add it.</span>', row => { addWatch(row); box.innerHTML = ""; $("#acInput").value = ""; });
 }
 
 // ---------------------------------------------------------------- All tracked
@@ -5285,9 +5299,18 @@ function openSheet(i){
     <div style="margin-top:4px"><b>${money(c && c.p)}</b> <span class="mut">market</span>${c && c.ck ? ` · ${money(c.ck)} <span class="mut">CK buylist</span>` : ""}</div></div>`;
   $("#shTarget").value = w.target_price || ""; $("#shDrop").value = w.drop_pct || ""; $("#shDeal").value = w.deal_pct || "";
   $("#shLow").value = /^y/i.test(w.alert_low || "") ? "yes" : /^n/i.test(w.alert_low || "") ? "no" : ""; $("#shNotes").value = w.notes || "";
-  $("#shChart").disabled = !c; const rm = $("#shRemove"); delete rm.dataset.armed; rm.textContent = "Remove";
+  $("#shChart").disabled = !c; const rm = $("#shRemove"); delete rm.dataset.armed; rm.textContent = "Remove"; $("#shPrints").innerHTML = ""; $("#shPrint").textContent = "Change Printing";
   $("#sheetBg").classList.add("on"); $("#sheet").classList.add("on");
 }
+$("#shPrint").addEventListener("click", () => { const w = S.watch[sheetIdx], box = $("#shPrints"); if (!w) return;
+  if (box.innerHTML){ box.innerHTML = ""; $("#shPrint").textContent = "Change Printing"; return; }
+  $("#shPrint").textContent = "Keep This Printing";
+  printGrid(box, w.name, '<b>Which printing?</b> <span class="mut">Oldest first. Tap one to watch it instead. Your alerts and notes stay.</span>', row => { const i = sheetIdx, cur = S.watch[i]; if (!cur) return;
+    const same = x => (x.name || "").toLowerCase() === row.name.toLowerCase() && (x.set || "").toLowerCase() === row.set && (x.collector_number || "") === row.collector_number && (x.finish || "nonfoil") === row.finish;
+    if (same(cur)){ box.innerHTML = ""; $("#shPrint").textContent = "Change Printing"; return; }
+    if (S.watch.some((x, k) => k !== i && same(x))) return toast("That printing is already on your Want List.");
+    Object.assign(cur, row); S.watchAdded = true; markDirty("watchlist"); openSheet(i); renderMine(); renderAll();
+    toast(`${row.name}: now watching the ${row.set.toUpperCase()} #${row.collector_number} printing. Its price shows after the next run.`, 6000); }, w); });
 function closeSheet(){ $("#sheet").classList.remove("on"); $("#sheetBg").classList.remove("on"); sheetIdx = -1; navSoon(); }
 [["#shTarget", "target_price", true], ["#shDrop", "drop_pct", true], ["#shDeal", "deal_pct", true], ["#shLow", "alert_low", false], ["#shNotes", "notes", false]].forEach(([sel, f, isNum]) => {
   $(sel).addEventListener("change", () => {
@@ -5334,7 +5357,8 @@ function wlLoadDecks(){   // which deck a card came from (collection/decks.csv),
 function wlDeckOf(w){ if (!DK.loaded) return ""; const n = dkFront(w.name), set = String(w.set || "").toLowerCase(), num = String(w.collector_number || "");
   const hit = DK.rows.find(r => dkFront(r.name) === n && String(r.set || "").toLowerCase() === set && String(r.collector_number || "") === num) || DK.rows.find(r => dkFront(r.name) === n);
   return hit ? (hit.deck || "Deck") : ""; }
-function wlOpenAdd(open){ const bx = $("#wlAddBox"), k = WL.kind; bx.hidden = !open; WL.add = open ? k : "";
+function wlOpenAdd(open){ const bx = $("#wlAddBox"), k = WL.kind; bx.hidden = !open; $("#wlAddBg").hidden = !open; WL.add = open ? k : "";
+  $("#wlAddTitle").textContent = (WL_TABS.find(t => t[0] === k) || WL_TABS[0])[4];
   document.querySelectorAll("[data-wlform]").forEach(f => f.hidden = f.dataset.wlform !== k);
   if (!open) return;
   if (k === "card") setTimeout(() => $("#acInput").focus(), 30);
@@ -5403,7 +5427,7 @@ function renderWant(){
   const all = wlItems(), n = k => all.filter(x => x.kind === k).length, T = WL_TABS.find(t => t[0] === WL.kind) || WL_TABS[0];
   $("#wlKind").innerHTML = WL_TABS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${WL.kind === k}" class="${WL.kind === k ? "on" : ""}" data-wlk="${k}">${l}<span>${n(k)}</span></button>`).join("");
   $("#wlSay").innerHTML = `<b>${T[2]}</b> <span>${T[3]}</span>`;
-  $("#wlAdd").textContent = $("#wlAddBox").hidden ? T[4] : "Close"; $("#wlQ").placeholder = WL.kind === "card" ? "Find a card…" : WL.kind === "set" ? "Find a set…" : "Find an Auto List…";
+  $("#wlAdd").textContent = T[4]; $("#wlQ").placeholder = WL.kind === "card" ? "Find a card…" : WL.kind === "set" ? "Find a set…" : "Find an Auto List…";
   const nd = all.filter(x => x.kind === WL.kind && x.deals.length).length;
   $("#wlDeals").innerHTML = `<span class="wl-box-chk">${WL.deals ? "✓" : ""}</span>Only With a Deal Now <b>${nd}</b>`; $("#wlDeals").classList.toggle("on", !!WL.deals); $("#wlDeals").setAttribute("aria-pressed", !!WL.deals);
   $("#wlAdd").hidden = READONLY;
@@ -5474,7 +5498,10 @@ function renderWant(){
 $("#wlKind").addEventListener("click", e => { const b = e.target.closest("[data-wlk]"); if (!b) return; WL.kind = b.dataset.wlk; store.set("pd_wl_kind", WL.kind); WL.q = ""; $("#wlQ").value = ""; wlOpenAdd(false); renderWant(); });
 $("#wlDeals").addEventListener("click", () => { WL.deals = !WL.deals; renderWant(); });
 $("#wlQ").addEventListener("input", e => { WL.q = e.target.value; renderWant(); });
-$("#wlAdd").addEventListener("click", () => { wlOpenAdd($("#wlAddBox").hidden); renderWant(); });
+$("#wlAdd").addEventListener("click", () => wlOpenAdd(true));
+$("#wlAddClose").addEventListener("click", () => wlOpenAdd(false));
+$("#wlAddBg").addEventListener("click", () => wlOpenAdd(false));
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#wlAddBox").hidden) wlOpenAdd(false); });
 async function wlSetHits(q){
   const hits = $("#wlSetHits");
   if (!SETS.allSets){ hits.innerHTML = '<p class="mut loadmsg">Loading sets…</p>'; try{ await loadAllSets(); }catch(e){ hits.innerHTML = `<p class="mut">Couldn't load the set list: ${esc(e.message)}</p>`; return; } }
