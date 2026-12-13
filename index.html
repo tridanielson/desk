@@ -359,14 +359,14 @@ button,a,.tile{-webkit-tap-highlight-color:transparent}
 .wl-form{margin-top:14px}
 .wl-box{padding:0;overflow:hidden}
 .wl-tabs{display:flex;flex-wrap:wrap;border-bottom:3px solid var(--accent);margin:0 0 8px}
-.wl-tabs button{border:0;background:none;color:var(--ink);font:800 17px/1.1 inherit;font-family:inherit;padding:12px 22px;min-height:44px;cursor:pointer;border-radius:6px 6px 0 0}
+.wl-tabs button{border:0;background:none;color:var(--ink);font-family:inherit;font-weight:800;font-size:17px;line-height:1.1;padding:12px 22px;min-height:44px;cursor:pointer;border-radius:6px 6px 0 0}
 .wl-tabs button span{font-weight:400;opacity:.75;margin-left:4px}
 .wl-tabs button.on{background:var(--accent);color:var(--accent-ink)}.wl-tabs button:focus-visible{outline:2px solid var(--focus);outline-offset:-3px}
 .wl-say{margin:0 0 12px;font-size:15px}.wl-say span{color:var(--muted)}
 .wl-grp{margin-bottom:16px}.wl-grph{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:11px 16px;background:var(--soft)}
 .wl-grph h3{margin:0;font-size:18px}.wl-grph span{color:var(--muted);font-size:13px}
 .wl-art{display:inline-flex;border:2px solid var(--accent);border-radius:6px;overflow:hidden}
-.wl-art button{border:0;background:none;color:var(--ink);font:700 12.5px/1 inherit;font-family:inherit;padding:0 10px;min-height:36px;cursor:pointer}
+.wl-art button{border:0;background:none;color:var(--ink);font-family:inherit;font-weight:700;font-size:12.5px;line-height:1;padding:0 10px;min-height:36px;cursor:pointer}
 .wl-art button.on{background:var(--accent);color:var(--accent-ink)}.wl-art button:focus-visible{outline:2px solid var(--focus);outline-offset:-3px}
 .wl-art[aria-disabled="true"] button{cursor:default}
 .wl-w small{display:block;color:var(--muted);font-size:12px;margin-top:4px}
@@ -9474,8 +9474,8 @@ async function loadAll(){
   if (ROLE === "peek") $("#acctName").textContent = (d0.name || "") + " · look only";
   if (!READONLY) setTimeout(checkServerCode, 1500);
   if (!READONLY && !store.get("pd_relabel1")) setTimeout(relabelSniper, 8000);
-  $("#mineSub").innerHTML = (READONLY ? "Everything the desk hunts for: single cards, sets being completed, and groups of cards from a Scryfall search. Click a card to see its price chart."
-    : "Everything the deal finder prices every day and hunts eBay for: single cards, sets you're completing, and groups of cards from a Scryfall search.") + ' <a href="#all" id="wlAllLink">📋 See every tracked card and its price</a>';
+  $("#mineSub").innerHTML = (READONLY ? "What the desk looks for on eBay. Pick a tab to see it. Click a card to see its price chart."
+    : "What the desk looks for on eBay. Pick a tab to see or add to it.") + ' <a href="#all" id="wlAllLink">See every tracked card and its price</a>';
   ["watchlist", "rules", "settings"].forEach(f => S.dirty.delete(f));   // just reloaded these; anything else still waiting to save (reviews…) keeps saving
   if (!S.dirty.size) $("#pending").hidden = true; else markDirty();
   $("#saveBtn").disabled = true; $("#runBtn").disabled = false;
