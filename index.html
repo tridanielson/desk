@@ -352,7 +352,7 @@ button,a,.tile{-webkit-tap-highlight-color:transparent}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--panel);border-radius:16px 16px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto;transform:translateY(105%);transition:transform .2s ease;box-shadow:0 -6px 30px rgba(0,0,0,.25)}
 .sheet{visibility:hidden}.sheet.on{transform:none;visibility:visible}
 @media (min-width:701px){.sheet{left:50%;right:auto;width:520px;margin-left:-260px;bottom:auto;top:12vh;border-radius:14px;transform:translateY(20px);opacity:0;transition:transform .15s,opacity .15s}.sheet.on{opacity:1}.sheet .grab{display:none}}
-/* Want List: one list of cards, sets and searches */
+/* Watch List: one list of cards, sets and searches */
 .wl-pick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .wl-pick button{display:flex;flex-direction:column;gap:4px;align-items:flex-start;text-align:left;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
 .wl-pick button.on{border:2px solid var(--accent);padding:13px}.wl-pick .wl-ic{font-size:22px}.wl-pick span:last-child{font-size:12px;color:var(--muted);line-height:1.4}
@@ -809,6 +809,12 @@ header .gamesw{display:inline-flex;border:2px solid var(--line);border-radius:99
 header .gamesw a{font-weight:700;font-size:13px;padding:7px 12px;min-height:36px;display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
 header .gamesw a.on{background:var(--hi);color:var(--hi-ink)}
 header .gamesw a:not(.on):hover{background:rgba(255,255,255,.14)}
+.pk-seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.pk-seg button{border:0;background:none;color:var(--ink);padding:8px 13px;font:600 13px/1.1 inherit;font-family:inherit;cursor:pointer;min-height:38px}.pk-seg button.on{background:var(--accent);color:var(--accent-ink)}
+.pk-table{width:100%;border-collapse:collapse}.pk-table td,.pk-table th{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}.pk-table .r{text-align:right}
+.pk-tr{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:var(--chip);margin:1px 3px 1px 0;white-space:nowrap}
+.pk-slots summary{cursor:pointer;padding:2px 0}.pk-sm{display:none}.pk-slots[open] summary{margin-bottom:8px}
+@media (max-width:700px){.pk-sm{display:block}.pk-table td,.pk-table th{padding:5px 4px;font-size:13px}.pk-table .cset{font-size:11px}}
 </style>
 </head>
 <body class="starting">
@@ -825,13 +831,14 @@ header .gamesw a:not(.on):hover{background:rgba(255,255,255,.14)}
   </nav>
   <nav id="nav">
     <button data-tab="deals" data-group="deals" class="on" title="eBay listings priced below fair value">eBay Deals</button>
-    <button data-tab="mine" data-group="deals" title="Everything the deal finder hunts for: cards, sets you're completing, Auto Lists">Want List</button>
+    <button data-tab="mine" data-group="deals" title="Everything the deal finder hunts for: cards, sets you're completing, Auto Lists">Watch List</button>
     <button data-tab="market" data-group="deals" title="What's moving: your tracked cards' biggest price changes, sets trending, cards near their low">Market</button>
     <button data-tab="all" data-group="deals" hidden title="Every card priced daily">All Prices</button>
     <button data-tab="col" data-group="mine" title="What you own, what it is worth, and profit on sales">Collection</button>
     <button data-tab="sets" data-group="mine" title="Every set you own cards from, and the ones you are completing">Sets</button>
     <button data-tab="decks" data-group="mine" title="Paste a deck list: every printing, prices, and what you still need">Decks</button>
     <button data-tab="sl" data-group="mine" title="Every Secret Lair drop, upcoming dates, and your orders">Secret Lair</button>
+    <button data-tab="packs" data-group="mine" title="Everything each booster of a set can hold - odds and value, sortable">Packs</button>
     <button data-tab="sealed" data-group="mine" title="Unopened product you hold: Secret Lairs, booster boxes, packs, decks">Sealed</button>
     <button data-tab="dice" data-group="mine" title="Every Magic spindown life counter, with pictures, and which ones you have">Dice</button>
     <button data-tab="comics" data-group="mine" title="Every Magic comic, and which ones you have">Comics</button>
@@ -855,7 +862,7 @@ header .gamesw a:not(.on):hover{background:rgba(255,255,255,.14)}
 </header>
 
 <div class="hero" id="hero"><div class="hero-art" id="heroArt"></div><div class="hero-txt"><div class="hero-t" id="heroT">Prices</div><div class="hero-s" id="heroS">What your cards are worth today, and where they are heading.</div></div><a class="hero-cr" id="heroCr" target="_blank" rel="noopener"></a></div>
-<script>(function(){try{var G={mine:"deals",all:"deals",market:"deals",detail:"deals",deals:"deals",audit:"deals",col:"mine",sets:"mine",sl:"mine",sealed:"mine",guide:"guide",settings:"setup",connect:"setup"};
+<script>(function(){try{var G={mine:"deals",all:"deals",market:"deals",detail:"deals",deals:"deals",audit:"deals",col:"mine",sets:"mine",packs:"mine",sl:"mine",sealed:"mine",guide:"guide",settings:"setup",connect:"setup"};
 var h=(location.hash||"").slice(1),t=G[h]?h:(localStorage.getItem("pd_tab")||"deals"),g=G[t]||"deals";if(t==="detail"){t="deals";}
 document.querySelectorAll("#nav button").forEach(function(b){if(b.getAttribute("data-group")===g)b.className+=" pre";if(b.getAttribute("data-tab")===t)b.className+=" on";else b.className=b.className.replace(/\bon\b/,"");});
 document.querySelectorAll("#navGroups button").forEach(function(b){if(b.getAttribute("data-group")===g)b.className+=" on";});
@@ -875,8 +882,8 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
     <div class="panel owner-only" style="margin-top:14px"><b>Server Code (Apps Script)</b><div id="srvBody"><p class="mut">Checking…</p></div></div>
     <details class="panel" style="margin-top:14px"><summary><b>What Each Tab Does &amp; Words Used</b></summary>
       <dl class="guide">
-        <dt>Want List</dt><dd>Everything the desk hunts for, in one list: <b>cards</b> you picked one by one (each with its own alerts), <b>sets</b> you're completing, and <b>searches</b> - Scryfall searches like "Reserved List $25+" that add whole groups of cards. One + Add button for all three.</dd>
-        <dt>All Prices</dt><dd>Everything priced every morning: every card on your Want List, including the ones your sets and searches bring in. Filter for drops, lows, buylist strength, volatility.</dd>
+        <dt>Watch List</dt><dd>Everything the desk hunts for, in one list: <b>cards</b> you picked one by one (each with its own alerts), <b>sets</b> you're completing, and <b>searches</b> - Scryfall searches like "Reserved List $25+" that add whole groups of cards. One + Add button for all three.</dd>
+        <dt>All Prices</dt><dd>Everything priced every morning: every card on your Watch List, including the ones your sets and searches bring in. Filter for drops, lows, buylist strength, volatility.</dd>
         <dt>Card Chart</dt><dd>Price history and stats for one card. Opens when you click any card.</dd>
         <dt>eBay Deals</dt><dd>Listings under fair value for anything in All prices. Scanned every 3 hours. One-tap Snipe to EZSniper.</dd>
         <dt>Secret Lair</dt><dd>Every drop with release dates, sale windows, sell-out times and value. <b>My orders</b> shows what you bought, what it's worth, and lets you mark items received (a line that arrives in parts asks how many came).</dd>
@@ -885,7 +892,7 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
         <dt>Collection</dt><dd>What you own (including received Secret Lair items), what you paid, what it's worth now, and profit after fees when you sell.</dd>
         <dt>Settings</dt><dd>Alert defaults, deal filters, condition values and selling fees.</dd>
       </dl><b style="display:block;margin-top:12px">Words Used on the Desk</b><dl class="guide">
-        <dt>Watchlist</dt><dd>The cards on your Want List tagged CARD: the ones you track one by one, each with its own alert levels.</dd>
+        <dt>Watchlist</dt><dd>The cards on your Watch List tagged CARD: the ones you track one by one, each with its own alert levels.</dd>
         <dt>★ Top Pick</dt><dd>A deal that passed every check and matches your Top-pick settings (USA, condition, graded). Top picks get their own phone alert; other deals are grouped into one summary alert.</dd>
         <dt>Need</dt><dd>A card you're missing for a set on the Sets tab. These are checked first and can ring during quiet hours.</dd>
         <dt>Hidden</dt><dd>A deal removed by your ratings, your rules or an automatic check. See them with the "Only hidden &amp; SlaveAI-rejected" view.</dd>
@@ -895,9 +902,9 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
 
 <!-- MY CARDS -->
 <section class="tab" id="tab-mine">
-  <h2>Want List</h2>
+  <h2>Watch List</h2>
   <p class="sub" id="mineSub" style="margin:0 0 12px">What the desk looks for on eBay. Pick a tab to see or add to it. <a href="#all" id="wlAllLink">See every tracked card and its price</a></p>
-  <div class="wl-tabs" id="wlKind" role="tablist" aria-label="Want List"></div>
+  <div class="wl-tabs" id="wlKind" role="tablist" aria-label="Watch List"></div>
   <p class="wl-say" id="wlSay"></p>
   <div class="panel row" id="wlBar">
     <button class="btn" id="wlAdd" type="button">Add a Card</button>
@@ -935,7 +942,7 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
 <!-- ALL -->
 <section class="tab" id="tab-all">
   <h2>Every Tracked Card</h2>
-  <p class="sub">Every card the tracker prices each morning: every card on your <b>Want List</b>: the cards you picked plus every card your searches find (Reserved List, Alpha/Beta/Unlimited, early expansions, Revised duals). The eBay deal scanner also checks these. Use the filters to spot drops and lows. Star a card to move it to your Watchlist with its own alerts.</p>
+  <p class="sub">Every card the tracker prices each morning: every card on your <b>Watch List</b>: the cards you picked plus every card your searches find (Reserved List, Alpha/Beta/Unlimited, early expansions, Revised duals). The eBay deal scanner also checks these. Use the filters to spot drops and lows. Star a card to move it to your Watchlist with its own alerts.</p>
   <div class="panel row">
     <input id="allSearch" placeholder="Search name or set..." style="flex:1;min-width:200px">
     <select id="allGroup"><option value="">All Groups</option></select>
@@ -1181,6 +1188,10 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
 
 <section class="tab" id="tab-sealed">
   <div id="sdBody"><p class="empty loadmsg">Loading…</p></div>
+</section>
+
+<section class="tab" id="tab-packs">
+  <div id="pkBody"><p class="empty loadmsg">Loading…</p></div>
 </section>
 
 <section class="tab" id="tab-sets">
@@ -2069,7 +2080,7 @@ function watchMatch(w){
 }
 function isWatched(c){ return S.watch.some(w => watchMatch(w) === c); }
 function addWatch(row){
-  if (S.watch.some(w => w.name.toLowerCase() === row.name.toLowerCase() && (w.set || "").toLowerCase() === (row.set || "").toLowerCase() && (w.collector_number || "") === (row.collector_number || "") && (w.finish || "nonfoil") === (row.finish || "nonfoil"))){ toast("Already on your watchlist."); return; }
+  if (S.watch.some(w => w.name.toLowerCase() === row.name.toLowerCase() && (w.set || "").toLowerCase() === (row.set || "").toLowerCase() && (w.collector_number || "") === (row.collector_number || "") && (w.finish || "nonfoil") === (row.finish || "nonfoil"))){ toast("Already on your Watch List."); return; }
   S.watch.push(Object.assign(Object.fromEntries(S.watchCols.map(c => [c, ""])), row)); S.watchAdded = true; markDirty("watchlist"); renderMine(); renderAll(); toast(`Added ${row.name}. It's priced and hunted on eBay within about 15 minutes.`);
 }
 
@@ -2172,7 +2183,7 @@ function renderAll_(){
   const tb = t.querySelector("tbody"); const frag = document.createDocumentFragment();
   for (const c of rows.slice(0, allLimit)){
     const tr = document.createElement("tr"); tr.className = "click"; const on = isWatched(c);
-    tr.innerHTML = `<td><button class="star ${on ? "on" : ""}" title="${on ? "On your watchlist" : "Add to Watchlist"}" aria-label="Watch">${on ? "★" : "☆"}</button></td>
+    tr.innerHTML = `<td><button class="star ${on ? "on" : ""}" title="${on ? "On your Watch List" : "Add to Watch List"}" aria-label="Watch">${on ? "★" : "☆"}</button></td>
       <td>${c.img ? `<img class="thumb" src="${esc(c.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : ""}</td>
       <td><div class="cname">${esc(c.n)}</div><div class="cset">${esc(c.sn)} · ${esc(c.s)} #${esc(c.num)}</div>${srcHTML(c.g, c.n)}</td>
       <td class="hide-sm"><span class="chip">${esc(c.g)}</span></td><td class="r">${money(c.p)}</td><td class="r">${money(c.ck)}</td>
@@ -2202,7 +2213,7 @@ function showDetail(key){
       <div class="row" style="margin-top:8px">${c.u ? `<a href="${esc(c.u)}" target="_blank" rel="noopener">Scryfall</a>` : ""}
         <a href="https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(c.n + " " + c.sn)}&_sacat=183454" target="_blank" rel="noopener">eBay</a>
         <a href="https://www.tcgplayer.com/search/magic/product?q=${encodeURIComponent(c.n)}" target="_blank" rel="noopener">TCGplayer</a>
-        ${isWatched(c) ? '<span class="chip">★ On your watchlist</span>' : '<button class="btn small" id="dWatch">☆ Add to Watchlist</button>'}</div>
+        ${isWatched(c) ? '<span class="chip">★ On your Watch List</span>' : '<button class="btn small" id="dWatch">☆ Add to Watch List</button>'}</div>
       <p style="margin:8px 0 0;font-size:13px" data-found="${esc([c.s, c.num, c.f || "nonfoil"].join("|"))}"></p></div></div>
     <div class="grid2">
       <div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:8px"><b>Price history</b>
@@ -3465,7 +3476,7 @@ function reviewHTML(d, mode){
         <div class="ph-thumbs">${imgs.map((u, i) => `<button type="button" data-phto="${i}"${i ? "" : ' class="on"'}><img src="${esc(u.replace(/\/s-l\d+\./, "/s-l140."))}" alt="" loading="lazy"></button>`).join("")}</div>` : "</div>"}`
         : `<p class="mut" style="font-size:13px">No photos saved for this one. <a href="${esc(url)}" target="_blank" rel="noopener">Open the listing</a> to look.</p>`}</div>
       <div><div style="font-size:13px;margin-bottom:6px;line-height:1.4"><span class="mut">You're tracking:</span>${(() => { const g = String(d.group || ""); const src = !g ? "" : g === "Watchlist" ? "Card" : /^Need: /.test(g) ? "Set " + g.slice(6) : g;
-        return src ? `<br><span class="mut" style="font-size:11.5px">Want List · ${esc(src)}</span>` : ""; })()}<br><b class="up">${esc(c.n || String(d.card || "").replace(/ \[[A-Z0-9]+\].*$/, ""))}</b><br><b class="up">${esc(c.sn || setOf(d) || "?")}${c.num ? " #" + esc(c.num) : ""}</b>${d._artHow ? `<br><span class="mut" style="font-size:11.5px">${{title: "Art: the number in the title", loupe: "Art: the one Loupe sees in the photos", guess: "Art: Loupe couldn't tell which - check it"}[d._artHow]}</span>` : ""}${d._graded || /^(PSA|BGS|CGC|SGC|ACE|TAG|BECKETT)\b/i.test(d.condition || "") ? `<br><b class="up">${esc(d.condition)}</b>` : condCode(d._c0 || d.condition || "") ? `<br><b class="up">${esc(condCode(d._c0 || d.condition))}</b>` : ""}</div>${ref ? `<a href="${esc(sfLinkFor(d) || "#")}" target="_blank" rel="noopener"><img class="aud-ref" src="${esc(ref)}" alt="" onerror="this.remove()"></a>` : ""}</div>
+        return src ? `<br><span class="mut" style="font-size:11.5px">Watch List · ${esc(src)}</span>` : ""; })()}<br><b class="up">${esc(c.n || String(d.card || "").replace(/ \[[A-Z0-9]+\].*$/, ""))}</b><br><b class="up">${esc(c.sn || setOf(d) || "?")}${c.num ? " #" + esc(c.num) : ""}</b>${d._artHow ? `<br><span class="mut" style="font-size:11.5px">${{title: "Art: the number in the title", loupe: "Art: the one Loupe sees in the photos", guess: "Art: Loupe couldn't tell which - check it"}[d._artHow]}</span>` : ""}${d._graded || /^(PSA|BGS|CGC|SGC|ACE|TAG|BECKETT)\b/i.test(d.condition || "") ? `<br><b class="up">${esc(d.condition)}</b>` : condCode(d._c0 || d.condition || "") ? `<br><b class="up">${esc(condCode(d._c0 || d.condition))}</b>` : ""}</div>${ref ? `<a href="${esc(sfLinkFor(d) || "#")}" target="_blank" rel="noopener"><img class="aud-ref" src="${esc(ref)}" alt="" onerror="this.remove()"></a>` : ""}</div>
     </div>
     ${sellerSaysHTML(d, url)}
     ${d.ai_verdict ? (() => { const tr = esc((c.n || String(d.card || "").replace(/ \[[A-Z0-9]+\].*$/, "")) + " - " + (c.sn || setOf(d) || "?") + (c.num ? " #" + c.num : "")), ed = d.ai_edition;
@@ -5318,7 +5329,7 @@ $("#shPrint").addEventListener("click", () => { const w = S.watch[sheetIdx], box
   printGrid(box, w.name, '<b>Which printing?</b> <span class="mut">Oldest first. Tap one to watch it instead. Your alerts and notes stay.</span>', row => { const i = sheetIdx, cur = S.watch[i]; if (!cur) return;
     const same = x => (x.name || "").toLowerCase() === row.name.toLowerCase() && (x.set || "").toLowerCase() === row.set && (x.collector_number || "") === row.collector_number && (x.finish || "nonfoil") === row.finish;
     if (same(cur)){ box.innerHTML = ""; $("#shPrint").textContent = "Change Printing"; return; }
-    if (S.watch.some((x, k) => k !== i && same(x))) return toast("That printing is already on your Want List.");
+    if (S.watch.some((x, k) => k !== i && same(x))) return toast("That printing is already on your Watch List.");
     Object.assign(cur, row); S.watchAdded = true; markDirty("watchlist"); openSheet(i); renderMine(); renderAll();
     toast(`${row.name}: now watching the ${row.set.toUpperCase()} #${row.collector_number} printing. Its price shows after the next run.`, 6000); }, w); });
 function closeSheet(){ $("#sheet").classList.remove("on"); $("#sheetBg").classList.remove("on"); sheetIdx = -1; navSoon(); }
@@ -5338,7 +5349,7 @@ $("#shRemove").addEventListener("click", e => {
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && sheetIdx >= 0) closeSheet(); });
 
-// ---------------------------------------------------------------- Want List: watchlist cards (watchlist.csv), sets you're
+// ---------------------------------------------------------------- Watch List: watchlist cards (watchlist.csv), sets you're
 // completing (collection/sets.csv) and Scryfall searches (rules.csv) in one list. Each still saves to its own file.
 const WL = {kind: ["card", "set", "search"].includes(store.get("pd_wl_kind")) ? store.get("pd_wl_kind") : "card", deals: false, q: "", add: "", edit: -1, openG: new Set()};
 const WL_TABS = [["card", "Cards", "Single cards I want.", "Each one watches its exact printing unless you switch it to Any Printing.", "Add a Card"],
@@ -5379,11 +5390,11 @@ function wlLive(){   // deals still up: last 7 days, not hidden / rejected / gon
   return S.deals.filter(d => !(d.ai_verdict === "reject" || d.hidden) && !GONE.rows[itemId(d)] && !(FB.loaded && boughtFor(d)) && !isIgnored(d) && when(d) >= cut && +d.discount_pct > 0);
 }
 function wlSetName(g){ const nm = (SETS.cards[goalKey(g)] || [])[0]; if (nm) return nm.set_name; const x = (SETS.allSets || []).find(s => s.code === g.set.toLowerCase()); return x ? x.name : g.set.toUpperCase(); }
-/* Why a card is on the Deals page / All Prices: a small grey line that jumps to the matching Want List entry */
+/* Why a card is on the Deals page / All Prices: a small grey line that jumps to the matching Watch List entry */
 function srcHTML(g, name){
   g = String(g || ""); if (!g) return "";
-  const [kind, q, lab] = g === "Watchlist" ? ["card", String(name || "").replace(/\s*\[.*$/, ""), "on your Want List"] : /^Need: /.test(g) ? ["set", g.slice(6), "via your set: " + g.slice(6)] : ["search", g, "via " + g];
-  return `<a href="#mine" class="wsrc" data-wsrc="${esc(kind)}" data-wsrcq="${esc(q)}" title="Show it on your Want List">${esc(lab)}</a>`;
+  const [kind, q, lab] = g === "Watchlist" ? ["card", String(name || "").replace(/\s*\[.*$/, ""), "on your Watch List"] : /^Need: /.test(g) ? ["set", g.slice(6), "via your set: " + g.slice(6)] : ["search", g, "via " + g];
+  return `<a href="#mine" class="wsrc" data-wsrc="${esc(kind)}" data-wsrcq="${esc(q)}" title="Show it on your Watch List">${esc(lab)}</a>`;
 }
 document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("[data-wsrc]"); if (!a) return;
   e.preventDefault(); e.stopPropagation();
@@ -5400,7 +5411,7 @@ function wlItems(){
   S.rules.forEach((r, i) => out.push({kind: "search", i, r, deals: live.filter(d => d.group === r.label), name: r.label, find: r.label + " " + r.query}));
   return out;
 }
-// Starred Sellers (Want List): who you starred, their deals lately, unstar, and star a seller by name
+// Starred Sellers (Watch List): who you starred, their deals lately, unstar, and star a seller by name
 function starredSellers(){
   const on = new Map();
   for (const r of FB.rows){ const n = String(r.seller || "").trim(); if (!n) continue; if (r.verdict === "star") on.set(n.toLowerCase(), n); else if (r.verdict === "unstar") on.delete(n.toLowerCase()); }
@@ -5519,7 +5530,7 @@ async function wlSetHits(q){
   const t = q.trim().toLowerCase(), have = new Set((COL.goals || []).map(g => g.set.toLowerCase()));
   const list = (t ? SETS.allSets.filter(x => x.name.toLowerCase().includes(t) || x.code === t) : SETS.allSets.filter(x => (x.released_at || "9") < "1998")).slice(0, t ? 30 : 80);
   hits.innerHTML = (t ? "" : '<div class="mut" style="font-size:12px;margin-bottom:6px">Vintage sets (type to search everything):</div>') +
-    `<div class="row" style="gap:6px">` + list.map(x => `<button type="button" class="btn ghost small" data-wlset="${esc(x.code)}"${have.has(x.code) ? ' disabled title="Already on your Want List"' : ` title="${x.card_count} cards"`}>${esc(x.name)} <span class="mut">${esc((x.released_at || "").slice(0, 4))}</span></button>`).join("") + "</div>";
+    `<div class="row" style="gap:6px">` + list.map(x => `<button type="button" class="btn ghost small" data-wlset="${esc(x.code)}"${have.has(x.code) ? ' disabled title="Already on your Watch List"' : ` title="${x.card_count} cards"`}>${esc(x.name)} <span class="mut">${esc((x.released_at || "").slice(0, 4))}</span></button>`).join("") + "</div>";
   hits.querySelectorAll("[data-wlset]").forEach(b => b.addEventListener("click", () => {
     const code = b.dataset.wlset; if (have.has(code)) return;
     COL.goals.push({set: code, finish: $("#wlSetFin").value, skip_basics: $("#wlSetNB").checked ? "yes" : "no", status: "active", deal_pct: "", notes: ""});
@@ -5913,7 +5924,7 @@ function wireSLEditor(){
 // ---------------------------------------------------------------- Collection + received marks
 const INV_COLS = ["id", "name", "set", "number", "finish", "condition", "language", "qty", "cost_each", "acquired", "source", "status", "list_price", "notes", "scryfall_id", "kind", "ref", "signed", "proof", "own_value", "grade", "variant", "binder"];
 // Binders: "" = My Collection (every card added before binders existed - nothing about them changes). Every other binder
-// (Trade & Sell, and any you add) is kept completely separate: never counts toward your Sets or Want List, its worth shown on its own.
+// (Trade & Sell, and any you add) is kept completely separate: never counts toward your Sets or Watch List, its worth shown on its own.
 // The list and names live in settings.ini [collection] (binders = trade:Trade & Sell || b-x1y2:Show Box), so every device matches.
 function binderList(){
   const C_ = S.ini.collection || {}, raw = C_.binders == null ? "trade:Trade & Sell" : String(C_.binders);
@@ -5976,7 +5987,7 @@ function renameBinder(b){
 }
 function addBinder(){
   openModal(`<h3>New Binder</h3><label for="brName">Name</label><input id="brName" maxlength="40" placeholder="e.g. Show Box, Consignment" style="width:100%">
-    <p class="mut" style="font-size:12.5px;margin:10px 0 0">Kept separate like Trade & Sell: its cards don't count toward your Sets or Want List.</p>
+    <p class="mut" style="font-size:12.5px;margin:10px 0 0">Kept separate like Trade & Sell: its cards don't count toward your Sets or Watch List.</p>
     <div class="acts"><button class="btn ghost" type="button" id="brCancel">Cancel</button><button class="btn" type="button" id="brOk">Add Binder</button></div>`);
   const put = () => { const v = $("#brName").value.replace(/[|\r\n=\[\]]/g, " ").trim(); if (!v) return toast("Give it a name.");
     const k = "b-" + Date.now().toString(36); binderSave(binderList().slice(1).concat([[k, v]]));
@@ -6691,7 +6702,7 @@ function colSales(){
   }).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 }
 function renderCOL(){
-  if (document.querySelector("#tab-mine.on") && typeof renderWant === "function") setTimeout(renderWant, 0);   // the Want List's sets come with your collection
+  if (document.querySelector("#tab-mine.on") && typeof renderWant === "function") setTimeout(renderWant, 0);   // the Watch List's sets come with your collection
   const box = $("#colBody"); if (!box) return;
   if (!MYCOL()){ box.innerHTML = joinHTML("collection"); wireJoin(box); return; }
   if (COL.loading && !COL.loaded){ box.innerHTML = waitHTML(); return; }
@@ -6710,7 +6721,7 @@ function renderCOL(){
   box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-end"><div><h2>My Cards</h2>
       <p class="sub" style="margin:0">What you own and what it's worth. Only you can see this.${COL.data ? ` Values from ${esc(azFmt(COL.data.updated, {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}))} AZ.` : ""}</p></div></div>
     ${binderChipsHTML(true)}
-    ${COL.binder ? `<p class="mut" style="font-size:12.5px;margin:4px 0 8px">${esc(binderName(COL.binder))} is kept separate: these cards don't count toward your Sets or Want List, and the scanners keep looking for them.</p>` : ""}
+    ${COL.binder ? `<p class="mut" style="font-size:12.5px;margin:4px 0 8px">${esc(binderName(COL.binder))} is kept separate: these cards don't count toward your Sets or Watch List, and the scanners keep looking for them.</p>` : ""}
     ${COL.sumOpen ? "" : `<button type="button" class="cv-mini" id="colSumTog" title="Show the full value breakdown"><span class="mut">${COL.binder ? esc(binderName(COL.binder)) + " worth" : "Worth today"}</span> <b>${money(worth)}</b>${based.length && since ? ` <span class="mut">·</span> ${gainHTML(since)} <span class="mut">since added</span>` : ""}<span class="cv-mini-more">Show Values ▾</span></button>`}
     <div class="cv-sum"${COL.sumOpen ? "" : ' hidden style="display:none"'}>
       ${box2(COL.binder ? binderName(COL.binder) + " worth" : "Worth today", money(worth), `${sum(held, i => i.left)} items · ${sum(singles, i => i.left)} cards · ${sum(sealedR, i => i.left)} sealed${held.length - priced.length ? ` · ${held.length - priced.length} not priced yet` : ""}`)}
@@ -7691,7 +7702,7 @@ async function loadSetCards(g){
   SETS.loading[k] = false; renderSETS(); if (document.querySelector("#tab-mine.on")) renderWant();
 }
 function goalProgress(g, b){
-  b = b || "";   // "" = My Collection: the Want List and "Everything I Need" always use it; the Sets tab passes the binder you picked
+  b = b || "";   // "" = My Collection: the Watch List and "Everything I Need" always use it; the Sets tab passes the binder you picked
   const cards = SETS.cards[goalKey(g)]; if (!cards) return null;
   const fins = goalFins(g), code = g.set.toLowerCase();
   const left = new Map(colItems(b).filter(i => i.kind === "card" && i.left > 0).map(i => [i.id, i.left]));
@@ -7873,7 +7884,7 @@ function dkPutIn(row, quiet){   // claim free copies: the printing on the list f
   if (!quiet) toast(`${row.name}: ${got} cop${got === 1 ? "y" : "ies"} tagged "in ${row.deck}". It stays in your collection.`);
   return got;
 }
-// on your Want List already (any printing of the card)
+// on your Watch List already (any printing of the card)
 function dkWanted(name){ const n = dkFront(name); return (S.watch || []).some(w => dkFront(w.name) === n); }
 function dkRows(id){
   return DK.rows.filter(r => r.deck_id === id).map((r, i) => {
@@ -7979,7 +7990,7 @@ function renderDECKS0(box){
     <div class="seg" id="dkShow">${[["all", "All"], ["need", "Need"], ["have", "Have"]].map(([k, l]) => `<button type="button" data-v="${k}" class="${DK.show === k ? "on" : ""}">${l}</button>`).join("")}</div>
     <div class="seg" id="dkSort">${[["type", "By Type"], ["price", "By Price"], ["cmc", "By Mana"]].map(([k, l]) => `<button type="button" data-v="${k}" class="${DK.sort === k ? "on" : ""}">${l}</button>`).join("")}</div>
     ${DK_EDIT() && freeN ? `<button class="btn small" type="button" id="dkPutAll" title="Tags a free copy you own for every card that's short - nothing moves, they just show 'in ${esc((decks.find(d => d[0] === id) || [, ""])[1])}'">Put All I Own in Deck</button>` : ""}
-    ${DK_EDIT() ? `<button class="btn small" type="button" id="dkWantAll" title="Pick which cards and which printing, then send them to your Want List, copy them, or download them">Export…</button>` : ""}</div>`;
+    ${DK_EDIT() ? `<button class="btn small" type="button" id="dkWantAll" title="Pick which cards and which printing, then send them to your Watch List, copy them, or download them">Export…</button>` : ""}</div>`;
   // Need = not settled yet: short of tagged copies and not Covered - whether it's to buy or a copy you own that isn't tagged yet
   const open = x => !x.basic && x.r.zone !== "maybe" && !x.covered && (!x.have || x.have.here < x.qty);
   const q = (DK.q || "").trim().toLowerCase();
@@ -8002,7 +8013,7 @@ function renderDECKS0(box){
   const fmt = `<div class="dk-fmt${loading ? "" : chk.ok ? " ok" : " bad"}">${DK_EDIT() ? `<select id="dkFmt" aria-label="Format">${FORMATS.filter(f => f.game === "mtg").map(f => `<option value="${f.id}"${f.id === chk.f.id ? " selected" : ""}>${esc(f.name)}</option>`).join("")}</select>` : `<b>${esc(chk.f.name)}</b>`}
     <span>${loading ? "Checking…" : !chk.f.size ? "No deck rules checked." : chk.ok ? `✓ ${chk.count} of ${chk.f.size}${chk.f.exact ? "" : "+"} · every card legal${chk.f.cmdr ? " · in the commander's colors" : ""}` : `⚠ ${chk.out.length} problem${chk.out.length === 1 ? "" : "s"}`}</span>
     ${!loading && chk.out.length ? `<ul>${chk.out.slice(0, 12).map(o => `<li>${esc(o)}</li>`).join("")}${chk.out.length > 12 ? `<li>…and ${chk.out.length - 12} more</li>` : ""}</ul>` : ""}</div>`;
-  box.innerHTML = head + chips + stats + fmt + tools + list + `<p class="mut" style="font-size:12px;margin:10px 2px">Prices: TCGplayer Market for the printing shown. <b>Put in Deck</b> tags one of your copies (any printing, any binder) as sleeved in this deck: it stays in your collection and still counts toward your Sets. A copy tagged to another deck isn't free for this one. Plain basic lands are never counted as needed. Tap <b>All Printings</b> to see every version${DK_EDIT() ? ", switch the one on the list" : ""}${ROLE === "owner" ? " or add one to your Want List" : ""}.</p>`;
+  box.innerHTML = head + chips + stats + fmt + tools + list + `<p class="mut" style="font-size:12px;margin:10px 2px">Prices: TCGplayer Market for the printing shown. <b>Put in Deck</b> tags one of your copies (any printing, any binder) as sleeved in this deck: it stays in your collection and still counts toward your Sets. A copy tagged to another deck isn't free for this one. Plain basic lands are never counted as needed. Tap <b>All Printings</b> to see every version${DK_EDIT() ? ", switch the one on the list" : ""}${ROLE === "owner" ? " or add one to your Watch List" : ""}.</p>`;
   wireDecks(box);
 }
 // your free copies as "M19 #314 NM" (foil / language when not plain), up to two printings, then "+N more"
@@ -8028,7 +8039,7 @@ function dkRowHTML(x){
     else if (other && !h.here && !h.free && !x.covered) badge += ` <span class="chip">${esc(other)}</span>`;
   }
   if (h && h.altN && x.open && !x.covered && !x.basic) badge += ` <button type="button" class="chip dk-alt" data-dkownalt="${x.idx}" title="Copies of another printing - they don't count for the printing picked on the list. Tap to see them in your collection.">You own another printing: ${esc(dkOwnTxt(h.alt))} ›</button>${DK_EDIT() ? ` <button class="btn small dk-put" type="button" data-dkusemine="${x.idx}" title="Switch the deck to the printing you own and tag your copy">Use Mine</button>` : ""}`;
-  if (x.wanted && x.open) badge += ` <span class="chip dk-wanted" title="On your Want List - the deal finder is hunting it">★ Wanted</span>`;
+  if (x.wanted && x.open) badge += ` <span class="chip dk-wanted" title="On your Watch List - the deal finder is hunting it">★ Wanted</span>`;
   if (!x.basic) badge = (x.covered ? badge.replace(/ ?<span class="chip dk-need">[^<]*<\/span>/, "") : badge) + markChip
     + (x.covered && h && h.free ? ` <span class="chip" title="Your own copy stays free for other decks">you also own ${h.free}</span>` : "") + markBtn;
   return `<div class="dk-row">
@@ -8036,7 +8047,7 @@ function dkRowHTML(x){
     <img class="dk-th" src="${esc(dkImg(c, "small"))}" data-dkview="${x.idx}" alt="" title="See it big - flip through every printing">
     <div class="dk-nm"><b data-dkview="${x.idx}" title="See it big - flip through every printing">${esc(r.name)} <span class="dk-cost">${dkCost(c)}</span></b><small>${esc(tl)} · ${r.set && r.collector_number ? `${esc(c.set_name)} #${esc(c.collector_number)}` : `<i title="No printing picked - the picture is just Scryfall's usual one. Tap All Printings and Use in Deck to pick the art.">any printing</i>`}${r.finish !== "nonfoil" ? " · " + esc(r.finish) : ""}</small>${badge ? `<div>${badge}</div>` : ""}</div>
     <div class="dk-pr">${money(x.price)}${x.qty > 1 ? `<small>×${x.qty} ${money((x.price || 0) * x.qty)}</small>` : ""}</div>
-    <div class="dk-acts">${DK_EDIT() ? `<button class="btn small ghost dk-more" type="button" data-dkmark="${x.idx}" title="Move to another section, mark Covered or Proxy, or remove">⋯</button>` : ""}<button class="btn small" type="button" data-dkprints="${x.idx}">All Printings</button><a class="btn small ghost" href="${esc(c.scryfall_uri)}" target="_blank" rel="noopener">Scryfall</a><a class="btn small ghost" href="${esc(dkTcg(c))}" target="_blank" rel="noopener">TCGplayer</a>${ROLE === "owner" && x.open && !x.wanted ? `<button class="btn small ghost" type="button" data-dkwant="${x.idx}" title="${r.set && r.collector_number ? `Adds ${esc(r.set.toUpperCase())} #${esc(r.collector_number)}${r.finish !== "nonfoil" ? " " + esc(r.finish) : ""} (the printing on the list) to your Want List` : "Adds the cheapest printing to your Want List - pick one in All Printings to want that instead"}">Want</button>` : ""}</div>
+    <div class="dk-acts">${DK_EDIT() ? `<button class="btn small ghost dk-more" type="button" data-dkmark="${x.idx}" title="Move to another section, mark Covered or Proxy, or remove">⋯</button>` : ""}<button class="btn small" type="button" data-dkprints="${x.idx}">All Printings</button><a class="btn small ghost" href="${esc(c.scryfall_uri)}" target="_blank" rel="noopener">Scryfall</a><a class="btn small ghost" href="${esc(dkTcg(c))}" target="_blank" rel="noopener">TCGplayer</a>${ROLE === "owner" && x.open && !x.wanted ? `<button class="btn small ghost" type="button" data-dkwant="${x.idx}" title="${r.set && r.collector_number ? `Adds ${esc(r.set.toUpperCase())} #${esc(r.collector_number)}${r.finish !== "nonfoil" ? " " + esc(r.finish) : ""} (the printing on the list) to your Watch List` : "Adds the cheapest printing to your Watch List - pick one in All Printings to want that instead"}">Want</button>` : ""}</div>
   </div>`;
 }
 function wireDecks(box){
@@ -8097,7 +8108,7 @@ function dkExport(){
         <button class="btn ghost" type="button" data-eto="csv"${rs.length ? "" : " disabled"} title="A spreadsheet file: quantity, name, set, number, finish, price, status">Download CSV</button>
         <button class="btn ghost" type="button" data-eto="copy"${rs.length ? "" : " disabled"} title="One card per line with set and number - pastes into Moxfield, Archidekt and most deck sites">Copy List</button>
         <button class="btn ghost" type="button" data-eto="tcg"${rs.length ? "" : " disabled"} title="For TCGplayer Mass Entry, which rejects set codes and numbers it doesn't use: card names, with TCGplayer's own set code only where the desk knows it">Copy for TCGplayer</button>
-        ${ROLE === "owner" ? `<button class="btn" type="button" data-eto="want"${rs.length ? "" : " disabled"} title="The deal finder hunts eBay for them${wanted ? ` - ${wanted} already on your Want List are skipped` : ""}">Add to Want List</button>` : ""}</div>`);
+        ${ROLE === "owner" ? `<button class="btn" type="button" data-eto="want"${rs.length ? "" : " disabled"} title="The deal finder hunts eBay for them${wanted ? ` - ${wanted} already on your Watch List are skipped` : ""}">Add to Watch List</button>` : ""}</div>`);
     document.querySelectorAll("[data-eg]").forEach(c => c.addEventListener("change", () => { st.g[c.dataset.eg] = c.checked; draw(); }));
     $("#dkeSide").addEventListener("change", e => { st.side = e.target.checked; draw(); });
     document.querySelectorAll("[data-ep]").forEach(b => b.addEventListener("click", () => { st.print = b.dataset.ep; draw(); }));
@@ -8156,10 +8167,10 @@ async function dkExportGo(to, rs, st, qtyOf, deckName){
     } else if (to === "want"){
       let added = 0, had = 0, anyN = 0;
       ps.forEach(p => { if (p.x.wanted && p.how !== "deck's printing"){ had++; return; }   // the deck's own printing is added unless that exact one is there (art matters)
-        if (!p.set){ anyN++; return; }   // the Want List tracks a printing - "any printing" names can't go there
+        if (!p.set){ anyN++; return; }   // the Watch List tracks a printing - "any printing" names can't go there
         const n0 = S.watch.length; dkAddWatch(p.card, p.finish || "nonfoil", true); if (S.watch.length > n0) added++; else had++; });
       renderMine(); renderAll(); renderDECKS();
-      $("#dkeMsg").textContent = `Added ${added} to your Want List${had ? ` · ${had} already there` : ""}${anyN ? ` · ${anyN} skipped (no printing - pick Keep the Deck's Printing or Cheapest)` : ""}. Priced and hunted on eBay within about 15 minutes.`;
+      $("#dkeMsg").textContent = `Added ${added} to your Watch List${had ? ` · ${had} already there` : ""}${anyN ? ` · ${anyN} skipped (no printing - pick Keep the Deck's Printing or Cheapest)` : ""}. Priced and hunted on eBay within about 15 minutes.`;
     }
   } finally { btns.forEach(b => b.disabled = false); }
 }
@@ -8181,11 +8192,11 @@ async function dkWantCheapest(rows){
   }
   renderDECKS();
   renderMine(); renderAll();
-  toast(`Added ${added} to your Want List${rows.length - added - miss.length ? ` (${rows.length - added - miss.length} already there)` : ""}${miss.length ? ` · no price found for ${miss.slice(0, 3).join(", ")}${miss.length > 3 ? "…" : ""}` : ""}. Priced and hunted on eBay within about 15 minutes.`, 6000);
+  toast(`Added ${added} to your Watch List${rows.length - added - miss.length ? ` (${rows.length - added - miss.length} already there)` : ""}${miss.length ? ` · no price found for ${miss.slice(0, 3).join(", ")}${miss.length > 3 ? "…" : ""}` : ""}. Priced and hunted on eBay within about 15 minutes.`, 6000);
 }
 function dkAddWatch(p, fin, quiet){
   const row = {name: p.name, set: p.set, collector_number: p.collector_number, finish: fin};
-  if (S.watch.some(w => w.name.toLowerCase() === row.name.toLowerCase() && (w.set || "").toLowerCase() === row.set && (w.collector_number || "") === row.collector_number && (w.finish || "nonfoil") === fin)){ if (!quiet) toast("Already on your Want List."); return; }
+  if (S.watch.some(w => w.name.toLowerCase() === row.name.toLowerCase() && (w.set || "").toLowerCase() === row.set && (w.collector_number || "") === row.collector_number && (w.finish || "nonfoil") === fin)){ if (!quiet) toast("Already on your Watch List."); return; }
   if (quiet){ S.watch.push(Object.assign(Object.fromEntries(S.watchCols.map(c => [c, ""])), row)); S.watchAdded = true; markDirty("watchlist"); }
   else addWatch(row);
 }
@@ -8319,7 +8330,7 @@ function dkPrintsDraw(more){
       return `<div class="dk-pp"><img class="${isCur(g) ? "cur" : ""}" loading="lazy" src="${esc(dkImg(f.card))}" data-pbig="${esc(dkImg(f.card, "large"))}" alt="${esc(p.set_name)}">
         <b>${esc(p.set_name)}</b><span class="mut">${esc(p.set.toUpperCase())} #${esc(nums)} · ${esc((p.released_at || "").slice(0, 4))}${tags ? " · " + esc(tags) : ""}</span>
         <div class="dk-fins" role="radiogroup" aria-label="Finish">${g.fins.map(x => `<button type="button" class="dk-fin${x.f === f.f ? " on" : ""}" role="radio" aria-checked="${x.f === f.f}" data-g="${i}" data-f="${x.f}"><span>${x.label}</span><b>${x.price == null ? "–" : money(x.price)}</b></button>`).join("")}</div>
-        <div class="dk-pacts">${DK_EDIT() && !onList ? `<button class="btn small" type="button" data-puse="${i}" title="Put this printing and finish on the deck list">Use in Deck</button>` : onList ? `<span class="chip">On the list</span>` : ""}${ROLE === "owner" ? `<button class="btn small ghost" type="button" data-pwant="${i}" title="Add this exact printing and finish to your Want List">Want This One</button>` : ""}<a class="btn small ghost" href="${esc(f.card.scryfall_uri)}" target="_blank" rel="noopener">Scryfall</a><a class="btn small ghost" href="${esc(dkTcg(f.card))}" target="_blank" rel="noopener">TCGplayer</a></div></div>`; }).join("")}</div>`;
+        <div class="dk-pacts">${DK_EDIT() && !onList ? `<button class="btn small" type="button" data-puse="${i}" title="Put this printing and finish on the deck list">Use in Deck</button>` : onList ? `<span class="chip">On the list</span>` : ""}${ROLE === "owner" ? `<button class="btn small ghost" type="button" data-pwant="${i}" title="Add this exact printing and finish to your Watch List">Want This One</button>` : ""}<a class="btn small ghost" href="${esc(f.card.scryfall_uri)}" target="_blank" rel="noopener">Scryfall</a><a class="btn small ghost" href="${esc(dkTcg(f.card))}" target="_blank" rel="noopener">TCGplayer</a></div></div>`; }).join("")}</div>`;
   DKP.groups = groups; DKP.pick = pick;
   b.querySelectorAll("[data-pbig]").forEach((im, i) => im.addEventListener("click", () => dkView(groups, i, r, pick)));
   b.querySelectorAll(".dk-fin").forEach(x => x.addEventListener("click", () => { const g = groups[+x.dataset.g]; sel[g.k] = x.dataset.f; const keep = b.scrollTop; dkPrintsDraw(more); b.scrollTop = keep; }));
@@ -8334,7 +8345,7 @@ function dkUsePrint(r, f){
 }
 
 // ---- the card viewer: tap a card picture to see it big, then flip through every printing (arrows, ← →, or swipe),
-// pick the finish, and put that printing on the list or on your Want List
+// pick the finish, and put that printing on the list or on your Watch List
 const DKV = {groups: [], i: 0, r: null, sel: {}, pick: null};
 function dkViewRow(r){
   const c = DK.cards.get(dkKey(r)); if (!c) return;
@@ -8806,6 +8817,168 @@ function dicePop(el){
 function dicePopHide(){ const p = $("#dcPop"); if (p) p.hidden = true; }
 window.addEventListener("scroll", dicePopHide, true);
 
+// ---------------------------------------------------------------- Packs: what every booster of a set can hold (packs.py)
+// data/packs_index.json lists the sets built; data/packs_<SET>.json has each booster type, its slots and every card +
+// finish it can hold, with the chance per pack and TCGplayer market price. Rebuilt with the morning prices - no buttons.
+const PK = {idx: null, loading: false, err: "", files: {}, fileErr: {}, set: "", kind: "", q: "", tr: "", fin: "", rar: "", allSets: null, building: {}, poll: null};
+const PK_RAR = {common: 1, uncommon: 2, rare: 3, mythic: 4, special: 5, bonus: 5};
+function pkSets(){ return Object.entries((PK.idx && PK.idx.sets) || {}).map(([code, s]) => Object.assign({code}, s)).sort((a, b) => (b.released || "").localeCompare(a.released || "") || a.code.localeCompare(b.code)); }
+async function loadPACKS(force){
+  if ((!PK.idx || force) && !PK.loading){ PK.loading = true; if (!PK.idx) renderPACKS();
+    try{ const f = await GH.readFiles(["data/packs_index.json"]); const t = (f["data/packs_index.json"] || {}).text; PK.idx = t ? JSON.parse(t) : {sets: {}}; PK.err = ""; }
+    catch(e){ PK.err = "Couldn't load the pack contents: " + (e.message || e); }
+    PK.loading = false; }
+  if (!PK.set && PK.idx){ const last = store.get("pd_pk_set"), all = pkSets(); PK.set = all.some(s => s.code === last) ? last : (all.find(s => (s.released || "") <= todayAZ()) || all[0] || {}).code || ""; }
+  if (PK.set && PK.idx && PK.idx.sets[PK.set]) await pkLoadSet(PK.set, force);
+  renderPACKS();
+}
+async function pkLoadSet(code, force){
+  if (PK.files[code] && !force) return;
+  const p = `data/packs_${code}.json`;
+  try{ const f = await GH.readFiles([p]); const t = (f[p] || {}).text; PK.files[code] = t ? JSON.parse(t) : null; delete PK.fileErr[code]; }
+  catch(e){ PK.fileErr[code] = e.message || String(e); }
+}
+function openPacks(code){ PK.set = String(code || "").toUpperCase(); PK.kind = ""; PK.q = ""; store.set("pd_pk_set", PK.set); switchTab("packs"); }
+document.addEventListener("click", e => { const b = e.target.closest("[data-packs]"); if (b){ e.preventDefault(); openPacks(b.dataset.packs); } });
+const pkOdds = p => p == null ? "–" : p >= 0.995 ? "Every pack" : p >= 0.1 ? Math.round(p * 100) + "%" : p >= 0.01 ? (p * 100).toFixed(1) + "%" : p > 0 ? "1 in " + Math.round(1 / p).toLocaleString() : "–";
+const pkCents = v => v == null ? "–" : v > 0 && v < 0.01 ? "<$0.01" : money(v);
+const pkPerPack = n => n >= 0.5 && Math.abs(n - Math.round(n)) < 0.005 ? String(Math.round(n)) : n >= 0.1 ? (+n).toFixed(2) : n > 0 ? "1 in " + Math.round(1 / n).toLocaleString() + " packs" : "0";
+const pkPerBox = (pc, n) => n ? 1 - Math.pow(1 - Math.min(pc, 1), n) : null;
+// Scryfall-style search: words match the name; r:m  r>=r  is:foil  is:borderless  -is:showcase  usd>5  tr:serialized  f:galaxy  s:spg  cn:12
+function pkMatch(q){
+  const toks = (q.match(/-?\w+(?:[:<>=]+(?:"[^"]*"|\S+))?|"[^"]*"/g) || []).map(t => t.replace(/"/g, ""));
+  const RAB = {c: "common", u: "uncommon", r: "rare", m: "mythic", s: "special", b: "bonus"};
+  const cmp = (a, op, b) => op === ">" ? a > b : op === ">=" ? a >= b : op === "<" ? a < b : op === "<=" ? a <= b : a === b;
+  const tests = toks.map(tok => {
+    const neg = tok.startsWith("-"), t = neg ? tok.slice(1) : tok, m = /^(\w+)(:|>=|<=|>|<|=)(.+)$/.exec(t);
+    let f;
+    if (!m){ const w = t.toLowerCase(); f = r => r.card.n.toLowerCase().includes(w); }
+    else {
+      const k = m[1].toLowerCase(), op = m[2] === ":" ? "=" : m[2], v = m[3].toLowerCase();
+      if (k === "r" || k === "rarity"){ const want = PK_RAR[RAB[v] || v] || 0; f = r => cmp(PK_RAR[r.card.r] || 0, op, want); }
+      else if (k === "is" || k === "not"){
+        const has = r => { const tr = r.card.t.join(" ").toLowerCase(), fin = r.e.f.toLowerCase();
+          if (v === "foil") return r.e.foil; if (v === "nonfoil") return !r.e.foil; if (v === "etched") return fin.includes("etched");
+          if (v === "extended" || v === "extendedart") return tr.includes("extended"); if (v === "retro" || v === "oldframe") return tr.includes("retro");
+          if (v === "fullart") return tr.includes("full art"); if (v === "guest" || v === "spg") return tr.includes("special guest"); if (v === "list") return tr.includes("the list");
+          if (v === "regular") return tr === "regular";
+          return tr.includes(v) || fin.includes(v); };
+        f = k === "not" ? r => !has(r) : has;
+      }
+      else if (k === "usd" || k === "p" || k === "price"){ const n = parseFloat(v); f = r => r.e.p != null && cmp(r.e.p, op, n); }
+      else if (k === "tr" || k === "treatment"){ f = r => r.card.t.join(" ").toLowerCase().includes(v); }
+      else if (k === "f" || k === "finish"){ f = r => r.e.f.toLowerCase().includes(v); }
+      else if (k === "s" || k === "set" || k === "e"){ f = r => r.card.set.toLowerCase() === v; }
+      else if (k === "cn" || k === "number"){ f = r => r.card.num.toLowerCase() === v; }
+      else if (k === "n" || k === "name"){ f = r => r.card.n.toLowerCase().includes(v); }
+      else { f = r => r.card.n.toLowerCase().includes(t.toLowerCase()); }
+    }
+    return neg ? r => !f(r) : f;
+  });
+  return r => tests.every(f => f(r));
+}
+function pkRows(pk, b){
+  const rows = (b.e || []).map(e => { const card = pk.cards[e.c], copies = e.k.reduce((s, x) => s + x[1], 0);
+    return {e, card, copies, val: e.p == null ? null : copies * e.p, box: pkPerBox(e.pc, b.ppb)}; });
+  return rows;
+}
+function renderPACKS(){
+  const box = $("#pkBody"); if (!box) return;
+  if (PK.err){ box.innerHTML = `<p class="empty">${esc(PK.err)}</p>`; return; }
+  if (!PK.idx){ box.innerHTML = '<p class="empty loadmsg">Loading pack contents…</p>'; return; }
+  const sets = pkSets(), owner = ROLE === "owner" && !READONLY, s = PK.idx.sets[PK.set], pk = PK.files[PK.set];
+  const building = PK.building[PK.set];
+  let L = `<div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:6px"><div><h2>Pack Contents</h2>
+    <p class="sub" style="margin:0">Everything each booster of a set can hold, the odds of opening it, and what it's worth at TCGplayer market. Tap a column title to sort.</p></div></div>
+    <div class="panel row" style="gap:8px">
+      <select id="pkSet" style="flex:1;min-width:200px" aria-label="Set">${sets.map(x => `<option value="${esc(x.code)}">${esc(x.name || x.code)} (${esc(x.code)})${x.released ? " · " + esc(x.released.slice(0, 4)) : ""}</option>`).join("")}${!s && PK.set ? `<option value="${esc(PK.set)}">${esc(PK.set)}</option>` : ""}${!sets.length && !PK.set ? '<option value="">No sets yet</option>' : ""}</select>
+      ${owner ? `<input id="pkAdd" list="pkAll" placeholder="Add another set…" style="flex:1;min-width:180px"><datalist id="pkAll"></datalist>` : ""}
+    </div>`;
+  if (!s){
+    L += building ? `<div class="panel"><p class="empty loadmsg">Building ${esc(PK.set)} - this takes about 2-3 minutes. The page fills in by itself.</p></div>`
+      : PK.set && (PK.idx.nodata || {})[PK.set] ? `<p class="empty">MTGJSON has no booster data for ${esc(PK.set)} yet, so its packs can't be listed. It's checked again every two weeks.</p>`
+      : `<p class="empty">${sets.length ? "Pick a set above." : "The first pack lists appear after the next morning price run."}${owner && PK.set ? ` ${esc(PK.set)} isn't built yet - add it with the box above.` : ""}</p>`;
+    box.innerHTML = L; pkWire(box); return;
+  }
+  if (!pk){ box.innerHTML = L + (PK.fileErr[PK.set] ? `<p class="empty">${esc(PK.fileErr[PK.set])}</p>` : `<p class="empty loadmsg">Loading ${esc(s.name || PK.set)}…</p>`); pkWire(box); return; }
+  const kinds = Object.keys(pk.boosters || {});
+  if (!kinds.includes(PK.kind)) PK.kind = kinds[0] || "";
+  const b = pk.boosters[PK.kind]; if (!b){ box.innerHTML = L + '<p class="empty">No boosters listed for this set.</p>'; pkWire(box); return; }
+  const all = pkRows(pk, b), match = pkMatch(PK.q);
+  const trs = [...new Set(all.flatMap(r => r.card.t))].sort((a, b2) => a === "Regular" ? -1 : b2 === "Regular" ? 1 : a.localeCompare(b2));
+  const fins = [...new Set(all.map(r => r.e.f))].sort((a, b2) => a === "Non-foil" ? -1 : b2 === "Non-foil" ? 1 : a.localeCompare(b2));
+  const rows = all.filter(r => (!PK.tr || r.card.t.includes(PK.tr)) && (!PK.fin || r.e.f === PK.fin) && (!PK.rar || r.card.r === PK.rar) && match(r))
+    .sort((x, y) => (y.val || 0) - (x.val || 0) || (y.e.p || 0) - (x.e.p || 0));
+  const newSet = pk.released && (Date.now() - Date.parse(pk.released)) / 864e5 < 21;
+  const vsBox = b.evBox && b.box && b.box.m ? b.evBox / b.box.m : null, vsPack = b.ev && b.pack && b.pack.m ? b.ev / b.pack.m : null;
+  const tcgLink = x => x && x.pid ? `https://www.tcgplayer.com/product/${x.pid}` : "";
+  L += `<div class="pk-seg" role="group" aria-label="Booster type">${kinds.map(k => `<button type="button" data-pkkind="${esc(k)}" class="${k === PK.kind ? "on" : ""}">${esc(pk.boosters[k].name)}</button>`).join("")}</div>
+    <div class="stats" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr));margin:12px 0">
+      <div class="stat"><span>Value per pack</span><b>${money(b.ev)}</b><span>what an average pack's cards are worth</span></div>
+      <div class="stat"><span>Pack price</span><b>${b.pack && b.pack.m != null ? `<a href="${tcgLink(b.pack)}" target="_blank" rel="noopener">${money(b.pack.m)}</a>` : "–"}</b><span>${vsPack ? `cards worth ${Math.round(vsPack * 100)}% of it` : "TCGplayer market"}</span></div>
+      ${b.ppb ? `<div class="stat"><span>Value per box</span><b>${money(b.evBox)}</b><span>${b.ppb} packs</span></div>
+      <div class="stat"><span>Box price</span><b>${b.box && b.box.m != null ? `<a href="${tcgLink(b.box)}" target="_blank" rel="noopener">${money(b.box.m)}</a>` : "–"}</b><span>${vsBox ? `<span class="${vsBox >= 1 ? "up" : "down"}">cards worth ${Math.round(vsBox * 100)}% of it</span>` : "TCGplayer market"}</span></div>` : ""}
+    </div>
+    ${newSet || b.missing || b.unpriced ? `<p class="mut" style="font-size:12.5px;margin:0 0 10px">${newSet ? "⚠ New set: MTGJSON's odds are often rough for the first few weeks and get corrected. " : ""}${b.unpriced ? `${b.unpriced} card${b.unpriced > 1 ? "s have" : " has"} no TCGplayer price yet and count as $0. ` : ""}${b.missing ? `${b.missing} card${b.missing > 1 ? "s" : ""} on MTGJSON's sheets couldn't be matched and aren't listed.` : ""}</p>` : ""}
+    <details class="panel pk-slots"><summary><b>Where the value comes from</b> <span class="mut" style="font-size:13px">- ${b.slots.length} slot${b.slots.length > 1 ? "s" : ""}${b.variants > 1 ? `, ${b.variants} pack layouts` : ""}</span></summary>
+      <table class="pk-table"><thead><tr><th>Slot</th><th class="r">Cards per pack</th><th class="hide-sm">Foil</th><th class="r hide-sm">Cards on it</th><th class="r">Value per pack</th><th class="r">Share</th></tr></thead><tbody>
+      ${b.slots.map(x => `<tr><td>${esc(x.s)}</td><td class="r" data-sort="${x.n}">${pkPerPack(x.n)}</td><td class="hide-sm">${x.foil ? "✓" : ""}</td><td class="r hide-sm">${x.cards}</td><td class="r" data-sort="${x.ev || 0}">${pkCents(x.ev)}</td><td class="r" data-sort="${b.ev ? (x.ev || 0) / b.ev : 0}">${b.ev ? Math.round(100 * (x.ev || 0) / b.ev) + "%" : "–"}</td></tr>`).join("")}
+      </tbody></table></details>
+    <div class="panel row" style="gap:8px">
+      <input id="pkQ" placeholder="Search - e.g. dragon, r:m, is:borderless, usd>5" value="${esc(PK.q)}" style="flex:2;min-width:200px" autocomplete="off">
+      <select id="pkTr" aria-label="Treatment"><option value="">Every treatment</option>${trs.map(t => `<option>${esc(t)}</option>`).join("")}</select>
+      <select id="pkFin" aria-label="Finish"><option value="">Every finish</option>${fins.map(t => `<option>${esc(t)}</option>`).join("")}</select>
+      <select id="pkRar" aria-label="Rarity"><option value="">Every rarity</option>${["common", "uncommon", "rare", "mythic", "special", "bonus"].filter(r => all.some(x => x.card.r === r)).map(r => `<option value="${r}">${r[0].toUpperCase() + r.slice(1)}</option>`).join("")}</select>
+      <span class="status">${rows.length.toLocaleString()} of ${all.length.toLocaleString()}</span></div>
+    <div class="panel scroll"><table class="pk-table" id="pkTable"><thead><tr><th class="nosort hide-sm"></th><th>Card</th><th class="hide-sm">Treatment</th><th class="hide-sm">Finish</th><th class="hide-sm">Rarity</th><th class="r">Per pack</th>${b.ppb ? '<th class="r hide-sm">Per box</th>' : ""}<th class="r">Price</th><th class="r">Pack value</th><th class="r hide-sm">Share</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td class="hide-sm" style="width:40px">${r.card.sid ? `<img src="${esc(sfImg(r.card.sid, "small"))}" alt="" loading="lazy" style="width:36px;border-radius:3px;cursor:zoom-in" data-zoom="${esc(r.card.sid)}">` : ""}</td>
+      <td data-sort="${esc(r.card.n.toLowerCase())}"><div class="cname"><a href="https://scryfall.com/card/${esc(r.card.set.toLowerCase())}/${encodeURIComponent(r.card.num)}" target="_blank" rel="noopener">${esc(r.card.n)}</a></div><div class="cset">${esc(r.card.set)} #${esc(r.card.num)}</div><div class="pk-sm">${r.card.t.filter(t => t !== "Regular").map(t => `<span class="pk-tr">${esc(t)}</span>`).join("")}<span class="pk-tr" style="background:none;padding-left:0">${esc(r.e.f)}</span></div></td>
+      <td class="hide-sm">${r.card.t.map(t => `<span class="pk-tr">${esc(t)}</span>`).join("")}</td><td class="hide-sm" style="white-space:nowrap">${esc(r.e.f)}</td>
+      <td class="hide-sm" data-sort="${PK_RAR[r.card.r] || 0}" style="text-transform:capitalize">${esc(r.card.r)}</td>
+      <td class="r" data-sort="${r.e.pc}" title="${(r.copies).toFixed(4)} copies per pack on average">${pkOdds(r.e.pc)}</td>
+      ${b.ppb ? `<td class="r hide-sm" data-sort="${r.box}">${pkOdds(r.box)}</td>` : ""}
+      <td class="r" data-sort="${r.e.p == null ? "" : r.e.p}">${r.e.p == null ? '<span class="mut">–</span>' : money(r.e.p) + (r.e.pf ? '<span class="mut" title="No recent sales: TCGplayer listed median"> *</span>' : "")}</td>
+      <td class="r" data-sort="${r.val == null ? "" : r.val}">${pkCents(r.val)}</td>
+      <td class="r hide-sm" data-sort="${b.ev && r.val ? r.val / b.ev : 0}">${b.ev && r.val ? (100 * r.val / b.ev >= 0.1 ? (100 * r.val / b.ev).toFixed(1) + "%" : "<0.1%") : "–"}</td></tr>`).join("") || `<tr><td colspan="10" class="empty">No cards match.</td></tr>`}
+    </tbody></table></div>
+    <p class="mut" style="font-size:12px">Odds from MTGJSON's booster data (built from Wizards' Collecting articles); layout checked weekly${pk.built ? ", last " + esc(pk.built) : ""}. Prices: TCGplayer market${pk.priced ? " on " + esc(pk.priced) : ""}; * = no recent sales, listed median. "Per pack" is the chance of opening at least one; "Pack value" is what the card adds to an average pack (copies per pack × price).</p>`;
+  box.innerHTML = L;
+  $("#pkTr").value = PK.tr; $("#pkFin").value = PK.fin; $("#pkRar").value = PK.rar;
+  pkWire(box);
+  const q = $("#pkQ"); q.addEventListener("input", e => { PK.q = e.target.value; clearTimeout(PK._qt); PK._qt = setTimeout(() => { const at = q.selectionStart; renderPACKS(); const n = $("#pkQ"); if (n){ n.focus(); n.setSelectionRange(at, at); } }, 200); });
+  [["#pkTr", "tr"], ["#pkFin", "fin"], ["#pkRar", "rar"]].forEach(([id, k]) => $(id).addEventListener("change", e => { PK[k] = e.target.value; renderPACKS(); }));
+  box.querySelectorAll("[data-pkkind]").forEach(x => x.addEventListener("click", () => { PK.kind = x.dataset.pkkind; PK.tr = ""; PK.fin = ""; renderPACKS(); }));
+  box.querySelectorAll("[data-zoom]").forEach(im => im.addEventListener("click", () => { $("#lightboxImg").src = sfImg(im.dataset.zoom, "large"); $("#lightbox").classList.add("on"); }));
+}
+function pkWire(box){
+  const sel = $("#pkSet"); if (sel){ sel.value = PK.set; sel.addEventListener("change", async e => { PK.set = e.target.value; PK.kind = ""; PK.q = ""; PK.tr = ""; PK.fin = ""; PK.rar = ""; store.set("pd_pk_set", PK.set); renderPACKS(); await pkLoadSet(PK.set); renderPACKS(); navSoon(); }); }
+  const add = $("#pkAdd"); if (!add) return;
+  const fill = () => { const dl = $("#pkAll"); if (!dl || dl.childElementCount || !PK.allSets) return;
+    dl.innerHTML = PK.allSets.map(x => `<option value="${esc(x.name)} (${esc(x.code.toUpperCase())})"></option>`).join(""); };
+  add.addEventListener("focus", async () => { if (!PK.allSets){ try{ const j = await sf("/sets"); PK.allSets = (j.data || []).filter(x => !x.digital && x.card_count > 0 && ["expansion", "core", "masters", "draft_innovation", "funny", "starter"].includes(x.set_type)); }catch{ PK.allSets = []; } } fill(); });
+  add.addEventListener("change", () => { const m = /\(([A-Za-z0-9]{2,6})\)\s*$/.exec(add.value) || /^\s*([A-Za-z0-9]{2,6})\s*$/.exec(add.value); if (m) pkRequest(m[1].toUpperCase()); });
+}
+async function pkRequest(code){
+  PK.set = code; PK.kind = ""; store.set("pd_pk_set", code);
+  if (PK.idx && PK.idx.sets[code]){ await pkLoadSet(code); renderPACKS(); navSoon(); return; }
+  PK.building[code] = Date.now(); renderPACKS(); navSoon();
+  try{
+    const p = "collection/pack_sets.csv", f = await GH.readFiles([p]), cur = f[p] || {}, rows = cur.text ? parseCSV(cur.text) : [];
+    if (!rows.some(r => (r.set || "").toUpperCase() === code)){
+      rows.push({set: code, added: todayAZ()});
+      await GH.putFile(p, "set,added\n" + rows.map(r => `${(r.set || "").toUpperCase()},${r.added || ""}`).join("\n") + "\n", cur.sha || null, `Packs tab: add ${code}`);
+    }
+    await GH.runWorkflow("packs");
+  }catch(e){ delete PK.building[code]; toast("Couldn't start building " + code + ": " + (e.message || e), 6000); renderPACKS(); return; }
+  clearInterval(PK.poll);
+  PK.poll = setInterval(async () => {   // the page fills in by itself once the set is built
+    const waiting = Object.keys(PK.building); if (!waiting.length){ clearInterval(PK.poll); return; }
+    await loadPACKS(true);
+    for (const c of waiting) if ((PK.idx.sets || {})[c] || (PK.idx.nodata || {})[c] || Date.now() - PK.building[c] > 15 * 6e4) delete PK.building[c];
+    if (!Object.keys(PK.building).length){ clearInterval(PK.poll); if (PK.idx.sets[PK.set]) await pkLoadSet(PK.set, true); renderPACKS(); }
+  }, 30000);
+}
+
 function renderSETS(){
   const box = $("#setsBody"); if (!box) return;
   if (!MYCOL()){ box.innerHTML = joinHTML("sets"); wireJoin(box); return; }
@@ -8824,7 +8997,7 @@ function renderSETS(){
   let L = `<div class="row" style="justify-content:space-between;align-items:flex-end"><div><h2>Sets</h2>
     <p class="sub" style="margin:0">${ROLE === "user" ? `Sets you're completing, and what's left to buy. "Have" comes from your Collection tab.` : `Sets you're completing. Every card you still need is priced daily, checked for eBay deals on every scan (ahead of everything else), and alerts say <b>NEED</b>. "Have" comes from your Collection tab.`}</p></div>
     <div class="row"><button class="btn small" id="setAdd">+ Add a Set</button></div></div>
-    ${binderList().length > 1 ? binderChipsHTML(false) : ""}${COL.binder ? `<p class="mut" style="font-size:12.5px;margin:4px 0 8px">Showing <b>${esc(binderName(COL.binder))}</b>: how much of each set is in this binder. Your Want List and the scanners still go by ${esc(binderName(""))} only.</p>` : ""}`;
+    ${binderList().length > 1 ? binderChipsHTML(false) : ""}${COL.binder ? `<p class="mut" style="font-size:12.5px;margin:4px 0 8px">Showing <b>${esc(binderName(COL.binder))}</b>: how much of each set is in this binder. Your Watch List and the scanners still go by ${esc(binderName(""))} only.</p>` : ""}`;
   if (SETS.adding) L += `<div class="panel"><div class="row"><input id="setQ" placeholder="Search sets (e.g. Arabian Nights, Legends, 4th Edition)…" style="flex:1;min-width:220px" autocomplete="off">
       <select id="setFin"><option value="all">Every Version</option><option value="nonfoil">Non-Foil Only</option><option value="foil">Foil Only</option><option value="etched">Etched Only</option></select>
       <label><input type="checkbox" id="setNB"> Skip Basic Lands</label><button class="btn ghost small" id="setCancel">Cancel</button></div><div id="setHits" style="margin-top:8px"></div></div>`;
@@ -9047,7 +9220,7 @@ function renderSetDetail(g){
   let L = `<div class="row" style="justify-content:space-between;align-items:flex-start"><div>
       <h2 style="margin-top:0">${esc(title)}${esc(goalLabel(g))}</h2>
       <p class="sub" style="margin:0">${esc(g.set.toUpperCase())}${nm ? " · released " + esc(nm.released_at || "") : ""}${isNB ? " · basic lands not counted" : ""}${pr.wantNM ? " · <b>only NM copies count</b>" : ""}</p></div>
-      ${g._temp ? `<div class="row"><button class="btn small" id="setStar" title="Track this set: what's missing, what it costs to finish, NEED tags on deals">☆ Complete This Set</button></div></div>` : `<div class="row"><button class="btn ghost small" id="setCfg" title="Upgrade to NM, basic lands, deal alert, pause, remove">⚙ Settings</button></div></div>`}
+      ${g._temp ? `<div class="row"><button class="btn ghost small" data-packs="${esc(g.set)}" title="Everything each booster of this set can hold - odds and value">📦 Packs</button><button class="btn small" id="setStar" title="Track this set: what's missing, what it costs to finish, NEED tags on deals">☆ Complete This Set</button></div></div>` : `<div class="row"><button class="btn ghost small" data-packs="${esc(g.set)}" title="Everything each booster of this set can hold - odds and value">📦 Packs</button><button class="btn ghost small" id="setCfg" title="Upgrade to NM, basic lands, deal alert, pause, remove">⚙ Settings</button></div></div>`}
     ${paused ? `<div class="paused-bar"><span>⏸ <b>Paused</b> - no eBay deals or price alerts for this set. Your progress and cards stay.</span><button class="btn small" id="setResume">Resume</button></div>` : ""}
     <div class="stats" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin:14px 0">
       <div class="stat"><span>Progress</span><b>${pr.have} / ${pr.total}</b><span>${pct}% complete</span></div>
@@ -9412,6 +9585,7 @@ function navState(){
   if (t === "sets" && SETS.open) s.set = SETS.open;
   if (t === "sl" && SL.detail) s.sl = SL.detail;
   if (t === "decks" && DK.cur) s.deck = DK.cur;
+  if (t === "packs" && PK.set) s.pk = PK.set + "|" + (PK.kind || "");
   if (t === "col" && COL.back) s.cb = COL.back.deck || 1;
   return s;
 }
@@ -9442,6 +9616,7 @@ function navApply(s, y){
     if (s.t === "sets"){ SETS.open = s.set || ""; SETS.needAll = false; SETS.q = ""; }
     if (s.t === "sl") SL.detail = s.sl || null;
     if (s.t === "decks" && s.deck){ DK.cur = s.deck; store.set("pd_deck", DK.cur); }
+    if (s.t === "packs" && s.pk){ const [c, k] = s.pk.split("|"); if (c !== PK.set){ PK.q = ""; PK.tr = ""; PK.fin = ""; PK.rar = ""; } PK.set = c; PK.kind = k || ""; }
     switchTab(s.t);
     if (s.t === "sets") renderSETS(); else if (s.t === "sl") renderSL(); else if (s.t === "decks") renderDECKS();
   }catch(e){} finally{ NAV.applying = false; }
@@ -9475,6 +9650,7 @@ function switchTab(name){
   if (name === "connect" && !READONLY){ loadAccounts(); loadHours(); }
   if (name === "sets" && typeof loadSETS === "function") loadSETS();
   if (name === "dice") loadDICE();
+  if (name === "packs"){ const old = stale("packs"); TABLOAD.packs = Date.now(); loadPACKS(old); }
   if (name === "comics") loadCOMICS();
   if (name === "dboxes") loadDBX();
   if (name === "decks") loadDECKS();
