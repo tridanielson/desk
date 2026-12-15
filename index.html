@@ -7081,11 +7081,7 @@ async function openReceiveCheck(r){
   const sel = {ed: "matches", cond};
   [["#rcEd", "ed"], ["#rcCond", "cond"]].forEach(([id, k]) => $(id).addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b) return; sel[k] = b.dataset.v; $(id).querySelectorAll("[data-v]").forEach(x => x.classList.toggle("ghost", x !== b)); }));
   const finish = async withCheck => {
-    // a reason is needed only when the condition really differs: not for a graded slab (the grade is the condition), and not when it
-    // matches what you saved the card as
-    const slab = d._graded || /\b(PSA|BGS|CGC|SGC|graded|slab)\b/i.test([d.condition, d._c0, d.title, r.notes].join(" "));
-    if (withCheck && !slab && sel.cond !== condCode(d._c0 || d.condition || r.condition) && sel.cond !== String(r.condition || "").toUpperCase() && !($("#rcNote").value || "").trim()){
-      $("#rcNote").focus(); $("#rcNote").placeholder = "Why is it " + sel.cond + "? (required when it differs from the listing)"; return toast("Say why the condition differs - that's what teaches SlaveAI.", 4500); }
+    // the note is never required: the grade you pick in hand is the lesson; the note is extra
     r.status = "owned"; r.notes = [r.notes, "received " + todayAZ()].filter(Boolean).join(" · "); COL.inv.splice(COL.inv.indexOf(r), 1); COL.inv.push(r);
     if (withCheck){
       r.condition = sel.cond;
