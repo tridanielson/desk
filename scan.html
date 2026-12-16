@@ -13,16 +13,19 @@
   #start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#12110f}
   button{font:inherit;font-weight:600;padding:12px 22px;border-radius:10px;border:0;background:#e0884a;color:#1a1208}
   #go:disabled{display:none}
+  #back{position:absolute;z-index:5;top:calc(10px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:22px;background:rgba(18,17,15,.78);color:#fff;font-weight:600;font-size:15px;text-decoration:none}
+  #back:focus-visible{outline:3px solid #e0884a}
   #bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}#bar button{padding:8px 11px;font-size:14px}#bar .alt{background:#3a352e;color:#eee}#bar[hidden]{display:none}
   #log div{padding:3px 0}#log .wrong{color:#ff7b6b;text-decoration:line-through}#log .miss{color:#ff7b6b}
 </style></head>
 <body><div id="stage">
   <div id="view"><video id="v" playsinline muted autoplay></video><div id="guide" hidden></div><div id="flash"></div>
+    <a id="back" href="./">Back to the Desk</a>
     <div id="start"><h2 style="margin:0">Scan Test</h2><p class="mut" style="max-width:340px;margin:0">Test screen: reads a card's name on this phone and adds nothing to your cards. Tap a counted line to mark it wrong, Missed One when a card didn't count, Send Run when done. The first load takes a moment (about 25 MB).</p>
       <button id="go" type="button">Try Again</button><p class="mut" id="load">Starting the camera…</p><p class="mut" id="ver0" style="margin:0"></p></div></div>
   <div id="out"><div id="bar" hidden><button id="stop" type="button">Stop</button><button id="newrun" type="button" class="alt">New Run</button><button id="missed" type="button" class="alt">Missed One</button><button id="sendrun" type="button" class="alt">Send Run</button><button id="reload" type="button" class="alt">Reload</button><span class="mut" id="ver"></span></div><div class="mut" id="note"></div><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
 </div>
-<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=29"></script>
+<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=30"></script>
 <script>
 const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0, prev = "", swapped = true, AC = null, same = 0, stuck = 0, gone = true, held = null, votes = {};
 addEventListener("touchstart", () => { try{ if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== "running") AC.resume(); }catch(e){} }, {passive: true});   // sound needs a touch first (after the page updates itself, too)
@@ -194,7 +197,7 @@ async function liveSend(){
 function showLive(){ let el = $("#live"); if (!el){ el = document.createElement("div"); el.id = "live"; el.className = "mut"; $("#out").appendChild(el); } el.textContent = liveMsg; }
 setInterval(liveSend, 6000);
 // ---- updates itself: when a newer version of this page is published, it reloads and starts the camera again by itself
-const VERSION = "29"; $("#ver").textContent = "v" + VERSION; if ($("#ver0")) $("#ver0").textContent = "Version " + VERSION;
+const VERSION = "30"; $("#ver").textContent = "v" + VERSION; if ($("#ver0")) $("#ver0").textContent = "Version " + VERSION;
 setInterval(async () => { try{ const j = await (await fetch("scan/version.json?t=" + Date.now(), {cache: "no-store"})).json();
   if (j.v && j.v !== VERSION){ try{ sessionStorage.setItem("scanAuto", "1"); }catch(e){} location.replace("scan.html?v=" + encodeURIComponent(j.v)); } }catch(e){} }, 12000);
 // The camera starts by itself when the page opens (no button to press). The button stays only as "try again" when something fails.
