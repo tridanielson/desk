@@ -8,7 +8,7 @@
   video{width:100%;height:100%;object-fit:cover;display:block}
   #guide{position:absolute;border:3px solid #5fd08a;border-radius:10px;pointer-events:none}#guide[hidden]{display:none}#flash{position:absolute;inset:0;background:#35e07a;opacity:0;pointer-events:none}
   #out{padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#1b1917;border-top:1px solid #333;min-height:124px}
-  #name{font-size:26px;font-weight:700;min-height:34px}#name.no{color:#999;font-weight:500;font-size:17px}
+  #name{font-size:26px;font-weight:700;min-height:34px}#name.no{color:#999;font-weight:500;font-size:17px}#name.cant{color:#ffb38a;font-weight:700;font-size:19px}
   .mut{color:#9a958c;font-size:13px}#log{margin-top:6px;font-size:13px;color:#bbb;max-height:110px;overflow:auto}#info{word-break:break-word}
   #start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#12110f}
   button{font:inherit;font-weight:600;padding:12px 22px;border-radius:10px;border:0;background:#e0884a;color:#1a1208}
@@ -25,7 +25,7 @@
       <button id="go" type="button">Try Again</button><p class="mut" id="load">Starting the camera…</p><p class="mut" id="ver0" style="margin:0"></p></div></div>
   <div id="out"><div id="bar" hidden><button id="stop" type="button">Stop</button><button id="newrun" type="button" class="alt">New Run</button><button id="missed" type="button" class="alt">Missed One</button><button id="sendrun" type="button" class="alt">Send Run</button><button id="reload" type="button" class="alt">Reload</button><span class="mut" id="ver"></span></div><div class="mut" id="note"></div><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
 </div>
-<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=30"></script>
+<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=31"></script>
 <script>
 const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0, prev = "", swapped = true, AC = null, same = 0, stuck = 0, gone = true, held = null, votes = {};
 addEventListener("touchstart", () => { try{ if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== "running") AC.resume(); }catch(e){} }, {passive: true});   // sound needs a touch first (after the page updates itself, too)
@@ -55,13 +55,16 @@ function cardThumb(c){ const g = cth.getContext("2d", {willReadFrequently: true}
   const d = g.getImageData(0, 0, 16, 22).data, t = new Float32Array(352); let m = 0; for (let i = 0; i < 352; i++){ t[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3; m += t[i]; } m /= 352; for (let i = 0; i < 352; i++) t[i] -= m; return t; }
 const cdiff = (a, b) => { let s = 0; for (let i = 0; i < 352; i++) s += Math.abs(a[i] - b[i]); return s / 352; };
 let restCard = null, cardHist = [], dcMax = 0;
+let unread = null;
+function lowBeep(){ try{ [0, 0.16].forEach(d => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 330; g.gain.value = 0.18; o.connect(g); g.connect(AC.destination); o.start(AC.currentTime + d); o.stop(AC.currentTime + d + 0.11); }); }catch(e){} }
 function beep(){ try{ const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 1320; g.gain.value = 0.15; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.07); }catch(e){} }
-function addFoot(foot){ const d = $("#log").firstElementChild; if (d && foot && foot.hint.nums.length) d.querySelector("span").append(" · #" + foot.hint.nums[0] + " " + foot.hint.sets.join(",").toUpperCase()); }
+function addFoot(foot){ const d = $("#log").firstElementChild; if (d && foot && foot.hint.nums.length){ d.querySelector("span").append(" · #" + foot.hint.nums[0] + " " + foot.hint.sets.join(",").toUpperCase());
+  const it = run.list[run.list.length - 1]; if (it){ it.num = foot.hint.nums[0]; it.set = foot.hint.sets.join(",").toUpperCase(); } } }
 function counted(name, note, ms, foot){   // one card read: beep, flash, list it
   last = name; gone = false; arm = null; restCard = null; againReady = false; stuck = 0; seen++; votes = {}; beep();
   $("#name").className = ""; $("#name").textContent = name;
   const fl = $("#flash"); fl.style.transition = "none"; fl.style.opacity = "0.55"; requestAnimationFrame(() => { fl.style.transition = "opacity .5s"; fl.style.opacity = "0"; });
-  run.list.push({n: seen, name, at: new Date().toISOString().slice(14, 19)});
+  run.list.push({n: seen, name, at: new Date().toISOString().slice(14, 19), num: foot && foot.hint.nums.length ? foot.hint.nums[0] : "", set: foot && foot.hint.nums.length ? foot.hint.sets.join(",").toUpperCase() : ""});
   $("#log").insertAdjacentHTML("afterbegin", `<div data-n="${seen}">${seen}. ${name.replace(/[<&]/g, "")} <span class="mut">${note}${(ms / 1000).toFixed(2)} s${foot && foot.hint.nums.length ? " · #" + foot.hint.nums[0] + " " + foot.hint.sets.join(",").toUpperCase() : ""}</span></div>`);
   thumbPrev = null; moved();
 }
@@ -121,11 +124,15 @@ async function tick(){
       if (foot.hint.nums.length && foot.hint.sets.length){ try{ const c = await (await fetch(`https://api.scryfall.com/cards/${foot.hint.sets[0]}/${foot.hint.nums[0]}`)).json();
         if (c && c.name && (c.name !== last || gone)){ counted(c.name.split(" // ")[0], "by its number · ", performance.now() - t0, foot); how = "NUM"; lastRect = r.card || P; arm = {at: performance.now(), calm: 0}; } }catch(e){} }
     }
-    if (!how && !r.name && !(last && restCard && !gone)){ $("#name").className = "no"; $("#name").textContent = r.read ? "Can't place it yet…" : "Waiting for a card…"; }
+    // a card lying still whose words are read but whose name won't come (dark title, art over the title): say so after 3 seconds
+    if (!how && !ok && !r.name && r.read && still && (stillC || !P) && !(last && restCard && !gone)){ if (!unread) unread = {at: performance.now(), told: false}; } else unread = null;
+    const cant = unread && performance.now() - unread.at > 3000;
+    if (cant && !unread.told){ unread.told = true; lowBeep(); const l = `${stamp()} ..  can't read this card (3 s)`; run.log.push(l); recs.unshift(l); }
+    if (!how && !r.name && !(last && restCard && !gone)){ $("#name").className = cant ? "cant" : "no"; $("#name").textContent = cant ? "Can't read this card. Re-seat it, or tap Missed One." : r.read ? "Can't place it yet…" : "Waiting for a card…"; }
     g.style.borderColor = how || ok ? "#5fd08a" : "#f0a868"; lastCard = r.card;
     const line = `${new Date().toISOString().slice(14, 19)} ${how || (ok ? "ok " : r.name ? "1st" : "-- ")} ${(how === "HLD" || how === "NUM" || how === "DUP" ? last : r.name || "").slice(0, 22).padEnd(22)} ${String(r.ms).padStart(4)}ms ${r.quick ? "q" : "F"}${r.typed ? "T" : r.real ? "p" : "-"} mv${mv.toFixed(0).padStart(3)}${dc ? " dc" + dc.toFixed(0) : ""}${sc >= 0 ? " sc" + sc.toFixed(0) : ""}${r.card ? " @" + Math.round(r.card.x / 10) + "," + Math.round(r.card.y / 10) : ""}${gone ? " G" : ""}${arm ? " A" : ""}${againReady ? " R" : ""} txt${r.boxes ?? "?"}/${r.tried ?? "?"} saw:${(r.read || "").slice(0, 20)}${foot ? ` ft(${foot.ms}):${foot.foot.slice(0, 30)} => ${foot.hint.nums.join(",")} ${foot.hint.sets.join(",")}` : ""}`;
     recs.unshift(line); recs.length = Math.min(recs.length, 60); if (!how && !r.name && !r.read && run.emptyAt === run.log.length - 1 && run.log.length){ run.emptyN++; run.log[run.emptyAt] = `${line.slice(0, 5)} --  (${run.emptyN} empty looks)`; }
-    else { run.log.push(line); if (!how && !r.name && !r.read){ run.emptyAt = run.log.length - 1; run.emptyN = 1; } else run.emptyAt = -1; if (run.log.length > 420){ run.log.shift(); run.emptyAt--; } }
+    else { run.log.push(line); if (run.first.length < 60) run.first.push(line); if (!how && !r.name && !r.read){ run.emptyAt = run.log.length - 1; run.emptyN = 1; } else run.emptyAt = -1; if (run.log.length > 420){ run.log.shift(); run.emptyAt--; } }
     $("#info").textContent = `look ${(r.ms / 1000).toFixed(2)} s · ${r.quick ? "quick" : "full"} · saw: ${r.read || "-"} · camera ${v.videoWidth}×${v.videoHeight} · v${VERSION}`;
   }catch(e){ $("#info").textContent = "Reader error: " + (e.message || e); recs.unshift("ERR " + String(e.message || e).slice(0, 90)); }
   busy = false; setTimeout(tick, wait);
@@ -145,31 +152,40 @@ const API = "https://script.google.com/macros/s/AKfycbyDmJOFgkKFi5Kw7KXUWNqInT3T
 const tok = () => { try{ return localStorage.getItem("pd_session") || ""; }catch(e){ return ""; } };
 let liveN = 0, liveBusy = false, liveMsg = "", recs = [], lastCard = null;
 // ---- quick testing: runs, marks, and a report of the whole run (every look, not just the last few) ----
-let run = {n: 1, list: [], log: [], marks: []};
+let run = {n: 1, list: [], log: [], marks: [], miss: [], first: []};
 const stamp = () => new Date().toISOString().slice(14, 19);
 function mark(text){ const l = `${stamp()} ## ${text}`; run.marks.push(l); run.log.push(l); recs.unshift(l); }
 $("#newrun").addEventListener("click", () => {
-  run = {n: run.n + 1, list: [], log: [], marks: []}; $("#log").innerHTML = ""; seen = 0; last = ""; gone = true; arm = null; restCard = null; againReady = false; held = null; votes = {};
+  run = {n: run.n + 1, list: [], log: [], marks: [], miss: [], first: []}; $("#log").innerHTML = ""; seen = 0; last = ""; gone = true; arm = null; restCard = null; againReady = false; held = null; votes = {};
   recs.unshift(`${stamp()} ==== RUN ${run.n} ====`); $("#name").className = "no"; $("#name").textContent = "Waiting for a card…"; $("#note").textContent = `Run ${run.n} started.`; });
-$("#missed").addEventListener("click", () => { mark(`MISSED a card (after ${last || "nothing"})`); $("#log").insertAdjacentHTML("afterbegin", `<div class="miss">✗ Missed one here</div>`); });
+$("#missed").addEventListener("click", () => { run.miss.push({at: stamp(), after: last || "nothing", lines: run.log.slice(-34)});   // the looks that led up to it: kept whole, however long the run gets
+  mark(`MISSED a card (after ${last || "nothing"})`); $("#log").insertAdjacentHTML("afterbegin", `<div class="miss">✗ Missed one here</div>`); });
 $("#log").addEventListener("click", e => { const d = e.target.closest("div[data-n]"); if (!d) return; const it = run.list.find(x => String(x.n) === d.dataset.n); if (!it) return;
   it.wrong = !it.wrong; d.classList.toggle("wrong", it.wrong); mark(`${it.wrong ? "WRONG" : "not wrong after all"}: #${it.n} ${it.name}`); });
 $("#reload").addEventListener("click", () => { try{ sessionStorage.setItem("scanAuto", "1"); }catch(e){} location.replace("scan.html?r=" + Date.now()); });
-async function sendRun(){   // the whole run, as pictures of text, to the private files (imports/scan-live01/p31..p35)
+async function sendRun(){   // the whole run, as pictures of text, to the private files (imports/scan-live01/p31..p40)
   const b = $("#sendrun"); if (b.disabled) return; if (!tok()){ $("#note").textContent = "Sign in to the desk in this browser first."; return; }
   b.disabled = true; b.textContent = "Sending…";
   try{
     const tally = {}; run.list.forEach(x => { if (!x.wrong) tally[x.name] = (tally[x.name] || 0) + 1; });
-    const head = [`RUN ${run.n}  v${VERSION}  sent ${new Date().toISOString().slice(0, 19)}Z  counted ${run.list.length}  marked wrong ${run.list.filter(x => x.wrong).length}  missed ${run.marks.filter(m => m.includes("MISSED")).length}`,
+    const top = [`RUN ${run.n}  v${VERSION}  sent ${new Date().toISOString().slice(0, 19)}Z  counted ${run.list.length}  marked wrong ${run.list.filter(x => x.wrong).length}  missed ${run.miss.length}`,
       "TALLY (not marked wrong): " + (Object.entries(tally).map(([k, n]) => `${n}x ${k}`).join(" | ") || "-"), "LIST:",
-      ...run.list.map(x => `  ${x.n}. ${x.at} ${x.name}${x.wrong ? "   << MARKED WRONG" : ""}`), "MARKS:", ...(run.marks.length ? run.marks.map(m => "  " + m) : ["  -"]), "LOG (oldest first):", ...run.log];
-    const iLog = head.indexOf("LOG (oldest first):") + 1, per = 96, top = head.slice(0, iLog), lines = top.concat(head.slice(iLog).slice(-Math.max(96, per * 5 - top.length))).slice(0, per * 5), pages = Math.ceil(lines.length / per);
+      ...run.list.map(x => `  ${x.n}. ${x.at} ${x.name}${x.num ? "  #" + x.num + " " + x.set : ""}${x.wrong ? "   << MARKED WRONG" : ""}`), "MARKS:", ...(run.marks.length ? run.marks.map(m => "  " + m) : ["  -"]),
+      ...run.miss.flatMap((m, k) => [`AROUND MISS ${k + 1} (${m.at}, after ${m.after}) - the looks before it:`, ...m.lines]),
+      "FIRST LOOKS OF THE RUN:", ...run.first, "NEWEST LOOKS (oldest first):"];
+    const per = 96, MAXP = 10, lines = top.concat(run.log.slice(-Math.max(96, per * MAXP - top.length))).slice(0, per * MAXP), pages = Math.ceil(lines.length / per);
     for (let p = 0; p < pages; p++){
       const c = document.createElement("canvas"); c.width = 900; c.height = 1380; const g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, 900, 1380); g.fillStyle = "#fff"; g.font = "11px monospace";
       g.fillText(`REPORT page ${p + 1}/${pages}  run ${run.n}  v${VERSION}`, 8, 16);
       lines.slice(p * per, (p + 1) * per).forEach((t, i) => g.fillText(t.slice(0, 134), 8, 34 + i * 14));
-      const res = await fetch(API, {method: "POST", body: JSON.stringify({fn: "importPhoto", args: [tok(), "scan-live01", 31 + p, c.toDataURL("image/jpeg", 0.8).split(",")[1]]}), headers: {"Content-Type": "text/plain;charset=utf-8"}, credentials: "omit", redirect: "follow"});
-      const j = await res.json(); if (!j.ok) throw new Error(j.error || "server");
+      const body = JSON.stringify({fn: "importPhoto", args: [tok(), "scan-live01", 31 + p, c.toDataURL("image/jpeg", 0.8).split(",")[1]]});
+      for (let t = 0; ; t++){   // a page that doesn't go through is sent again (twice more) before giving up
+        try{ const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 30000);
+          const res = await fetch(API, {method: "POST", body, headers: {"Content-Type": "text/plain;charset=utf-8"}, credentials: "omit", redirect: "follow", signal: ctl.signal}); clearTimeout(tm);
+          const j = await res.json(); if (!j.ok) throw new Error(j.error || "server"); break;
+        }catch(e){ if (t >= 2) throw new Error(`page ${p + 1} of ${pages}: ` + (e.message || e)); }
+      }
+      b.textContent = `Sending… ${p + 1}/${pages}`;
     }
     $("#note").textContent = `Run ${run.n} sent at ${new Date().toLocaleTimeString()} (${run.list.length} counted, ${pages} page${pages > 1 ? "s" : ""}). Tell Claude: check it.`;
   }catch(e){ $("#note").textContent = "Couldn't send the run: " + String(e.message || e).slice(0, 80); }
@@ -197,7 +213,7 @@ async function liveSend(){
 function showLive(){ let el = $("#live"); if (!el){ el = document.createElement("div"); el.id = "live"; el.className = "mut"; $("#out").appendChild(el); } el.textContent = liveMsg; }
 setInterval(liveSend, 6000);
 // ---- updates itself: when a newer version of this page is published, it reloads and starts the camera again by itself
-const VERSION = "30"; $("#ver").textContent = "v" + VERSION; if ($("#ver0")) $("#ver0").textContent = "Version " + VERSION;
+const VERSION = "31"; $("#ver").textContent = "v" + VERSION; if ($("#ver0")) $("#ver0").textContent = "Version " + VERSION;
 setInterval(async () => { try{ const j = await (await fetch("scan/version.json?t=" + Date.now(), {cache: "no-store"})).json();
   if (j.v && j.v !== VERSION){ try{ sessionStorage.setItem("scanAuto", "1"); }catch(e){} location.replace("scan.html?v=" + encodeURIComponent(j.v)); } }catch(e){} }, 12000);
 // The camera starts by itself when the page opens (no button to press). The button stays only as "try again" when something fails.
