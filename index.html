@@ -3664,7 +3664,8 @@ function rvStepper(root){
     nav.innerHTML = `<button type="button" class="btn ghost" data-go="-1"${i ? "" : " disabled"}>Back</button>
       <span class="mut" style="font-size:12px;display:flex;flex-direction:column;gap:4px;align-items:center">${i + 1} of ${L.length}<span class="dots">${L.map((_, j) => `<i class="${j <= i ? "on" : ""}"></i>`).join("")}</span></span>
       ${i < L.length - 1 ? '<button type="button" class="btn" data-go="1">Next</button>' : `<button type="button" class="btn" data-go="save">${saveBtn() && saveBtn().id === "audSave" ? "Save &amp; Next" : "Save"} ✓</button>`}`;
-    chips.innerHTML = L.filter(q => q !== cur && answer(q)).map(q => `<button type="button" class="btn ghost" data-q="${L.indexOf(q)}">${esc(label(q))}: ${esc(answer(q))}</button>`).join("");
+    const done = L.filter((q, j) => j < i && answer(q));   // only the steps already passed - never answers further on
+    chips.innerHTML = done.length ? `<span class="mut" style="font-size:12px;flex-basis:100%">Your answers so far - tap one to change it</span>` + done.map(q => `<button type="button" class="btn ghost" data-q="${L.indexOf(q)}">${esc(label(q))}: ${esc(answer(q))}</button>`).join("") : "";
     chips.hidden = !chips.innerHTML; };
   // the last question: Next becomes Save (the review screen's own Save, or Save & Next in Full Review)
   const saveBtn = () => (root.closest("#audItem") && document.querySelector("#audSave")) || document.querySelector("#rvSave") || document.querySelector("#audSave");
