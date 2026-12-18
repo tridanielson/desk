@@ -7020,7 +7020,7 @@ function openPocket(i){
   const tot = lots.reduce((t, l) => t + l.left, 0), vals = lots.map(l => l.value).filter(x => x != null), worthAll = i.allLots ? (vals.length ? Math.round(vals.reduce((t, x) => t + x, 0) * 100) / 100 : null) : i.value;
   const stat = (label, v) => `<div class="stat"><span>${label}</span><b>${v}</b></div>`;
   openModal(`<div style="display:flex;gap:14px;flex-wrap:wrap">${img ? `<img src="${esc(img)}" alt="" class="zoomable" data-big="${esc(img.replace("/normal/", "/large/"))}" style="width:180px;height:auto;align-self:flex-start;border-radius:9px;cursor:zoom-in">` : ""}
-    <div style="flex:1;min-width:220px"><h3 style="margin:0">${esc(i.name)}</h3><p class="mut" style="margin:2px 0 10px">${esc(i.set_name || i.set || "")}${i.number ? " #" + esc(i.number) : ""} · ${esc(i.finish || "")} · ${esc(i.condition || "")}</p>
+    <div style="flex:1;min-width:220px"><h3 style="margin:0">${esc(i.name)}</h3><p class="mut" style="margin:2px 0 10px">${esc(i.set_name || i.set || "")}${i.number ? " #" + esc(i.number) : ""} · ${esc(i.finish || "")} · ${esc(i.condition || "")}${i.kind === "card" && i.set ? " " + tpBtn({card: `${i.name} [${String(i.set).toUpperCase()}]` + ((i.finish || "nonfoil") === "nonfoil" ? "" : ` (${i.finish})`), condition: i.condition || "NM"}) : ""}</p>
       ${dkTagOf(i) ? `<p style="margin:0 0 8px">${dkTagHTML(i)}</p>` : ""}
       <p style="margin:0 0 10px">Have <b>${i.allLots ? tot : i.left}</b> · worth <b>${worthAll == null ? "–" : money(worthAll)}</b>${i.value_each != null ? ` (${money(i.value_each)} each)` : ""}</p>
       ${i.kind === "card" && i.set && i.number ? `<p style="margin:0 0 10px;font-size:13px" data-found="${esc([i.set, i.number, i.finish || "nonfoil"].join("|"))}"></p>` : ""}
