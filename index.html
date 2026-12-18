@@ -277,7 +277,7 @@ body.booting main{visibility:hidden}body.booting #busy{display:block}body.bootin
 #updated.link{cursor:pointer}#updated.link:hover{color:var(--ink)}#updated .stale,td.stale{color:var(--gold);font-weight:600}
 .bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden}.bar span{display:block;height:100%;background:var(--up);border-radius:99px}
 .fb .btn{padding:4px 8px;margin:0 2px}
-.sf-link{color:var(--muted);vertical-align:-2px;cursor:pointer;display:inline-flex}.sf-link:hover{color:var(--accent)}
+.sf-link{color:var(--muted);vertical-align:-2px;cursor:pointer;display:inline-flex}.tp-link{margin-left:5px}.sf-link:hover{color:var(--accent)}
 #dLearned:empty{display:none!important}
 #busy{position:fixed;left:0;right:0;top:0;z-index:60;pointer-events:none;display:none}
 #busy.on{display:block}
@@ -1468,7 +1468,7 @@ setInterval(renderMute, 60000);
 
 // ---- column explanations: hover a header (or tap it on a phone) to see what it means
 const HINTS = {
-  "Card": "The card and the exact printing (set code in brackets). Tap ⓘ next to a deal's card to see that printing on Scryfall.",
+  "Card": "The card and the exact printing (set code in brackets). Tap ⓘ next to a deal's card to see that printing on Scryfall, or the P to open it on TCGplayer at the deal's condition.",
   "Price": "Today's TCGplayer market price for this exact printing in Near Mint (from Scryfall, updated every morning).",
   "Price (NM)": "Today's TCGplayer market price in Near Mint for this exact printing.",
   "CK Buylist": "What Card Kingdom pays in cash for a Near Mint copy right now. A deal priced below this is close to guaranteed profit.",
@@ -2499,9 +2499,15 @@ function sfImgFor(d){
   const m = /^(.*) \[([A-Z0-9]+)\]/.exec(d.card || "");
   return m ? `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(m[1])}&set=${m[2].toLowerCase()}&format=image&version=normal` : "";
 }
-const sfBtn = (d, tile) => { const u = sfLinkFor(d); if (!u) return ""; const im = sfImgFor(d);
-  return tile ? `<span class="sf-link" role="link" tabindex="0" data-sf="${esc(u)}" data-sfimg="${esc(im)}" data-sfname="${esc(d.card)}">${SF_ICON}</span>`
-              : `<a class="sf-link" href="${esc(u)}" target="_blank" rel="noopener" data-sfimg="${esc(im)}" data-sfname="${esc(d.card)}">${SF_ICON}</a>`; };
+const TP_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1ZM5.9 4.2h2.5c1.6 0 2.6.9 2.6 2.3s-1 2.3-2.6 2.3H7.3v3H5.9V4.2Zm1.4 1.2v2.2h1c.8 0 1.3-.4 1.3-1.1s-.5-1.1-1.3-1.1h-1Z"/></svg>';
+// the P next to the i: this exact printing on TCGplayer, at the condition the deal is in (what copies in that condition sell for)
+const tpBtn = (d, tile) => { let t; try{ t = tcgFor(d); }catch(e){ return ""; } if (!t.u) return "";
+  const tip = `TCGplayer: ${t.name} copies of this printing`;
+  return tile ? `<span class="sf-link tp-link" role="link" tabindex="0" data-sf="${esc(t.u)}" title="${esc(tip)}" aria-label="${esc(tip)}">${TP_ICON}</span>`
+              : `<a class="sf-link tp-link" href="${esc(t.u)}" target="_blank" rel="noopener" title="${esc(tip)}" aria-label="${esc(tip)}">${TP_ICON}</a>`; };
+const sfBtn = (d, tile) => { const u = sfLinkFor(d); if (!u) return tpBtn(d, tile); const im = sfImgFor(d);
+  return (tile ? `<span class="sf-link" role="link" tabindex="0" data-sf="${esc(u)}" data-sfimg="${esc(im)}" data-sfname="${esc(d.card)}">${SF_ICON}</span>`
+              : `<a class="sf-link" href="${esc(u)}" target="_blank" rel="noopener" data-sfimg="${esc(im)}" data-sfname="${esc(d.card)}">${SF_ICON}</a>`) + tpBtn(d, tile); };
 // hover (computer): show the card; click opens Scryfall. Tap (phone): show the card with an "Open on Scryfall" button.
 const SF_HOVER = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
 function sfPop(){ let p = document.getElementById("sfPop"); if (!p){ p = document.createElement("div"); p.id = "sfPop"; document.body.appendChild(p); } return p; }
@@ -4922,12 +4928,16 @@ function fairAt(d, cond, vc){
   const nm = cp ? cp : ((d._f0 * (d._artX || 1)) || +d.fair) / (condMult(condCode(d._c0 || d.condition), d) || 1);
   return {v: nm * condMult(cond, d), src: isVintageDeal(d) ? "vintage" : "standard"};
 }
-function tcgLink(d, txt){   // Fair Value opens this card's live listings on TCGplayer AT THE DEAL'S OWN CONDITION, and says which price it is
+function tcgFor(d){   // this deal's printing on TCGplayer, at the deal's own condition
   const c = floorCard(d), foil = /\((foil|etched)\)/i.test(d.card || "");
   const code = condCode(d.condition) || "NM", name = {NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Damaged"}[code] || "Near Mint";
   const q = "Condition=" + name.replace(/ /g, "+");
   const u = c && c.tp ? `https://www.tcgplayer.com/product/${encodeURIComponent(c.tp)}?Language=English&${q}${foil ? "&Printing=Foil" : ""}`
     : `https://www.tcgplayer.com/search/magic/product?q=${encodeURIComponent(String(d.card || "").replace(/\s*\[.*$/, ""))}&${q}`;
+  return {u, code, name};
+}
+function tcgLink(d, txt){   // Fair Value opens this card's live listings on TCGplayer AT THE DEAL'S OWN CONDITION, and says which price it is
+  const {u, code, name} = tcgFor(d);
   let nm = 0; try{ nm = fairAt(d, "NM").v; }catch(e){}
   const tip = `${money(d.fair)} is the fair value for a ${name} copy${code !== "NM" && nm ? ` (a Near Mint one is ${money(nm)})` : ""}. Opens the ${name} copies for sale on TCGplayer right now.`;
   return `<a class="tcgl" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(tip)}">${txt}</a>`;
