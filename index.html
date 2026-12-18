@@ -1895,6 +1895,14 @@ const SETTINGS = [
     ["check_full_listing", "Read the Full Listing Before Alerting", "bool", true, "Catches damage mentioned only in the description (e.g. 'small crease on back'). One extra eBay call per possible deal."],
     ["reprint_margin", "Look-Alike Reprint Warning (x Reprint Price)", "num", 1.5, "Flags a listing priced near its cheap look-alike (e.g. a 'Legends' card priced like Chronicles)."],
     ["best_offer_window", "Best Offer Listings Within (% of a Deal)", "num", 10, "A Buy It Now that takes offers and is this close to your deal % is shown with the offer that would make it a deal (3-hour scan, never alerts). 0 = off."]]},
+  {sec: "flip", title: "Flip Finder", fields: [
+    ["enabled", "Flip Finder On", "bool", true, "Deals on Auto List cards you don't need (you already own them or aren't collecting them) are judged as flips: what you'd clear reselling them after eBay fees and shipping."],
+    ["min_profit", "Flip: Ring at Profit of ($)", "num", 50, "A flip only rings your phone when you'd clear at least this much after eBay fees, the fee on sales tax and shipping it out."],
+    ["min_return_pct", "Flip: And at Least This % Return", "num", 40, "Profit as a % of what you pay - keeps big, thin flips (risky to hold) quiet."],
+    ["quick_sale_pct", "Flip: Resell Price (% of Fair Value)", "num", 90, "Profit is worked out at a price that sells fast, not at full fair value - cash back quickly matters more than the last dollar."],
+    ["ship_out", "Flip: Your Shipping Cost to Resell ($)", "num", 5, "Bubble mailer, tracking, top loader."],
+    ["buy_tax_pct", "Flip: Sales Tax You Pay When Buying (%)", "num", 8.6, "eBay adds your local sales tax to what you buy (Phoenix is about 8.6%). 0 if you buy tax-exempt for resale."],
+    ["income_tax_pct", "Flip: Income Tax on Profit (%)", "num", 0, "Taken off the profit before it's compared with the bar. 0 = judge profit before income tax."]]},
   {sec: "alerts", title: "Phone alerts: MUST BUY deals", fields: [
     ["must_buy_saving", "MUST BUY: Save at Least ($)", "num", 30, "Only deals this far under fair value (in dollars) count as MUST BUY - they ring your phone (how loud: the 🔔 menu)."],
     ["must_buy_pct", "MUST BUY: And at Least This % Off", "num", 35, "Both must be true. Cards with a cheaper look-alike (Unlimited vs Revised, etc.) also need SlaveAI to confirm the edition from the photos."],
@@ -1970,6 +1978,7 @@ const SETTINGS_LAYOUT = [
     {title: "Sellers", f: [["deals", "min_seller_feedback_pct"], ["deals", "min_seller_feedback_score"]]},
     {title: "Listing Filters", f: [["filters", "exclude_words"], ["filters", "exclude_languages"], ["filters", "exclude_games"], ["deals", "ebay_game_filter"], ["deals", "check_full_listing"]]}]},
   {group: "Phone Alerts", note: "What buzzes your phone, and when.", panels: [
+    {title: "Flip Deals", note: "Cards on your Auto Lists that you don't need for a set: they ring on resale profit, not on % off.", f: [["flip", "enabled"], ["flip", "min_profit"], ["flip", "min_return_pct"], ["flip", "quick_sale_pct"], ["flip", "ship_out"], ["flip", "buy_tax_pct"], ["flip", "income_tax_pct"]]},
     {title: "MUST BUY Deals", f: [["alerts", "must_buy_saving"], ["alerts", "must_buy_pct"], ["alerts", "must_buy_auction_minutes"], ["alerts", "alert_home_only"], ["alerts", "home_country"], ["alerts", "other_deals"], ["alerts", "sound_alarm"], ["alerts", "sound_normal"], ["alerts", "timezone"], ["deals", "max_alerts_per_run"]]},
     {title: "★ Top Picks", note: "Deals matching all of these get a ★ on the Deals tab (and their own alert if All Other Deals is set to 'An Alert for Every Top Pick').", f: [["preferences", "prefer_usa"], ["preferences", "prefer_min_condition"], ["preferences", "prefer_graded"], ["preferences", "prefer_min_grade"]]},
     {title: "Price Alerts (Watchlist)", f: [["prices", "default_drop_pct"], ["prices", "max_alert_lines"]]}]},
@@ -2375,7 +2384,7 @@ function snipeBtnHTML(d, tile){   // "Snipe ≤ $X", or once you've set one: "�
   if (s && s.result === "won") return `<span class="badge b-on" title="You won this snipe">🏆 Won${+s.paid ? " " + money(s.paid) : ""}</span> <${tag} class="btn small ghost"${role} data-snres="" data-u="${esc(d.url)}" title="Undo" style="margin-left:4px${mt}">↩</${tag}>`;
   if (s && s.result === "lost") return `<span class="mut" style="font-size:12px">🎯 Snipe lost</span> <${tag} class="btn small ghost"${role} data-snres="" data-u="${esc(d.url)}" title="Undo" style="margin-left:4px${mt}">↩</${tag}>`;
   if (s && isEnded(d)) return `<span class="mut" style="font-size:12px">🎯 Snipe ≤ ${money(s.max_bid)} · ended -</span> <${tag} class="btn small sniped"${role} data-snres="won" data-u="${esc(d.url)}" title="You won it - add it to Collection as on the way" style="margin-left:4px${mt}">🏆 Won It</${tag}><${tag} class="btn small ghost"${role} data-snres="lost" data-u="${esc(d.url)}" title="Someone outbid you" style="margin-left:4px${mt}">Lost</${tag}>`;
-  if (!s) return `<${tag} class="btn small"${role} data-snipe="${esc(d.url)}"${tile ? "" : ' style="margin-top:4px"'}>Snipe ≤ ${money(d.max_bid)}</${tag}>`;
+  if (!s) return `<${tag} class="btn small"${role} data-snipe="${esc(d.url)}"${isFlipDeal(d) ? ` title="Flip max bid: the most you can pay and still clear ${money(+(S.ini.flip || {}).min_profit || 50)} after fees. Tap: opens EZ sniper with the item filled in and this bid copied."` : ""}${tile ? "" : ' style="margin-top:4px"'}>${isFlipDeal(d) ? "💵 Flip snipe" : "Snipe"} ≤ ${money(d.max_bid)}</${tag}>`;
   return `<${tag} class="btn small sniped"${role} data-snipe="${esc(d.url)}" title="You set a snipe on ${esc(whenAZ(s.at + "Z"))}. Tap to open EZ sniper again."${tile ? "" : ' style="margin-top:4px"'}>🎯 Snipe Set ≤ ${money(s.max_bid)}</${tag}><${tag} class="btn small ghost"${role} data-unsnipe="${esc(d.url)}" title="Remove the 🎯 mark" style="margin-left:4px${tile ? "" : ";margin-top:4px"}">✕</${tag}>`;
 }
 // auctions: the scan stores hours left when found ("3.2h"); work out the real end time
@@ -2814,7 +2823,7 @@ function renderDeals_(){
   if (!rows.length){ t.innerHTML = `<tr><td class="empty">${$("#dRej") && $("#dRej").value === "only" ? "Nothing hidden or SlaveAI-rejected in this time range." : S.deals.length ? "No deals match these filters." : "No deals logged yet. They'll appear after the eBay scanner finds some."}</td></tr>`; return; }
   t.innerHTML = `<thead><tr><th class="nosort" title="When the desk found it - and underneath, when the seller listed it">Found</th><th class="nosort">Card</th><th class="r nosort">% Off</th><th class="r nosort" title="Best Value: % off x the square root of the dollars saved - big savings rank above the same % on a cheap card">Best Value</th><th class="r nosort">Price + Ship</th><th class="nosort">Condition</th><th class="r nosort">Fair Value</th><th class="nosort hide-sm">Type / Ends</th><th class="nosort">Listing</th><th class="nosort owner-only">Review</th></tr></thead><tbody>` +
     rows.slice(0, 500).map(d => { const k = whyKind(d); return `<tr${k ? ` class="removed${d._held ? " held" : ""}" style="--why-c:${esc(k.r.color || "#6f6a5f")}"` : d._held ? ' class="held"' : ""}><td class="mut" style="white-space:nowrap" data-sort="${Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(d.found_at) ? d.found_at : d.found_at + "Z") || 0}">${esc(dealWhen(d))}${listedMs(d) != null ? `<br><span style="font-size:11px">${listedHTML(d, "lag")}</span>` : ""}</td>
-      <td><div class="cname">${dealStarred(d) ? '<span title="From a seller you starred">⭐</span> ' : ""}${isIgnored(d) ? '<span class="badge b-out" title="You hid this listing">HIDDEN BY YOU</span> ' : ""}${d._held ? `<span class="badge b-out" title="Changed since you started looking (sold, ended, re-priced or now filtered out) - it leaves the list when you re-sort">${d.status === "ended" || d._gone ? "GONE" : "CHANGED"}</span> ` : ""}${isNewDeal(d) ? '<span class="flag must newtag" title="New since you last looked - tap the deal (or ✕ here) to clear" data-seen="' + esc(d.url) + '">NEW ✕</span> ' : ""}${prefOK(d) ? '<span title="Top pick - matches your Top-pick settings, gets its own phone alert" style="color:var(--gold)">★</span> ' : ""}${(dealCard(d) || {}).k ? `<a href="#" class="cchart" data-ck="${esc(dealCard(d).k)}" title="Price chart and history">${esc(d.card)}</a>` : esc(d.card)}&nbsp;${sfBtn(d)}</div>${srcHTML(d.group, d.card)}${isMustBuy(d) ? '<span class="flag must" title="MUST BUY: a big saving in dollars and percent, on something you can buy now - these ring your phone">🚨 MUST BUY</span> ' : ""}${d.source === "sniper" ? `<span class="flag buy" title="Caught by the every-minute sniper right after it was listed">⚡ ${sniperAge(d)}</span> ` : ""}${d.need ? `<span class="flag buy" title="You need this for ${esc(d.need)}">NEED · ${esc(d.need)}</span> ` : ""}${d.below_buylist ? `<span class="flag buy" title="${esc(buylistText(d))}">below buylist</span> ` : ""}${offerDeal(d) ? `<span class="flag" style="border-color:var(--gold);color:var(--gold)" title="Not a deal at the asking price. The seller takes offers: ${money(offerDeal(d))} plus ${money(+d.ship || 0)} shipping would make it a deal.">💬 Offer ${money(offerDeal(d))}</span> ` : ""}${d.suspicious ? '<span class="flag sus" title="Priced suspiciously far under value - often a fake, proxy or the wrong card. Check carefully.">too cheap?</span>' : ""}${condWarn(d) && !reviewedByMe(d) ? `<span class="flag sus" title="${esc(condWarn(d))}">${condFlag(d)}</span> ` : ""}${qualityHTML(d)}</td>
+      <td><div class="cname">${dealStarred(d) ? '<span title="From a seller you starred">⭐</span> ' : ""}${isIgnored(d) ? '<span class="badge b-out" title="You hid this listing">HIDDEN BY YOU</span> ' : ""}${d._held ? `<span class="badge b-out" title="Changed since you started looking (sold, ended, re-priced or now filtered out) - it leaves the list when you re-sort">${d.status === "ended" || d._gone ? "GONE" : "CHANGED"}</span> ` : ""}${isNewDeal(d) ? '<span class="flag must newtag" title="New since you last looked - tap the deal (or ✕ here) to clear" data-seen="' + esc(d.url) + '">NEW ✕</span> ' : ""}${prefOK(d) ? '<span title="Top pick - matches your Top-pick settings, gets its own phone alert" style="color:var(--gold)">★</span> ' : ""}${(dealCard(d) || {}).k ? `<a href="#" class="cchart" data-ck="${esc(dealCard(d).k)}" title="Price chart and history">${esc(d.card)}</a>` : esc(d.card)}&nbsp;${sfBtn(d)}</div>${srcHTML(d.group, d.card)}${isMustBuy(d) ? (isFlipDeal(d) ? '<span class="flag must" title="FLIP: enough resale profit after fees to be worth it - these ring your phone">🚨 FLIP</span> ' : '<span class="flag must" title="MUST BUY: a big saving in dollars and percent, on something you can buy now - these ring your phone">🚨 MUST BUY</span> ') : ""}${flipChip(d)}${d.source === "sniper" ? `<span class="flag buy" title="Caught by the every-minute sniper right after it was listed">⚡ ${sniperAge(d)}</span> ` : ""}${d.need ? `<span class="flag buy" title="You need this for ${esc(d.need)}">NEED · ${esc(d.need)}</span> ` : ""}${d.below_buylist ? `<span class="flag buy" title="${esc(buylistText(d))}">below buylist</span> ` : ""}${offerDeal(d) ? `<span class="flag" style="border-color:var(--gold);color:var(--gold)" title="Not a deal at the asking price. The seller takes offers: ${money(offerDeal(d))} plus ${money(+d.ship || 0)} shipping would make it a deal.">💬 Offer ${money(offerDeal(d))}</span> ` : ""}${d.suspicious ? '<span class="flag sus" title="Priced suspiciously far under value - often a fake, proxy or the wrong card. Check carefully.">too cheap?</span>' : ""}${condWarn(d) && !reviewedByMe(d) ? `<span class="flag sus" title="${esc(condWarn(d))}">${condFlag(d)}</span> ` : ""}${qualityHTML(d)}</td>
       <td class="r ${+d.discount_pct < 0 ? "down" : "up"}" style="font-weight:600"${+d.discount_pct < 0 ? ' title="Costs more than fair value at this condition - not a deal"' : ""}>${(+d.discount_pct).toFixed(0)}%</td><td class="r" style="font-weight:600" title="% off x the square root of the dollars saved">${bestValue(d) || '<span class="mut">-</span>'}</td><td class="r">${money(d.total)}${d._was && +d._was > +d.total ? `<div class="up" style="font-size:11px;white-space:nowrap" title="The seller lowered the price - found again">↓ was ${money(d._was)}</div>` : ""}${+d.ship ? `<div class="mut" style="font-size:11px;white-space:nowrap"${d.ship_est === "yes" ? ' title="eBay didn\'t quote shipping to you - this is your default guess"' : ""}>${money(d.price)} + ${d.ship_est === "yes" ? "~" : ""}${money(d.ship)} ship${d.ship_est === "yes" ? " (guess)" : ""}</div>` : ""}${d.location && d.location !== "US" ? `<div class="down" style="font-size:11px;white-space:nowrap" title="Ships from outside the US - shipping and import fees on top">from ${esc({CA: "Canada", GB: "the UK", JP: "Japan", DE: "Germany", AU: "Australia", FR: "France", IT: "Italy", NL: "the Netherlands"}[d.location] || d.location)} + import fees</div>` : ""}</td><td>${condText(d)}</td><td class="r">${tcgLink(d, money(d.fair))}${vinTag(d)}${d._adj ? `<div class="mut" style="font-size:11px;white-space:nowrap" title="Fair value at the listing condition">was ${money(d._f0)}</div>` : ""}</td>
       <td class="hide-sm mut">${esc(typeText(d))}${offerHTML(d)}${isAuction(d) || d.ends_in ? "<br>" + endsHTML(d) : ""}${d.location ? " · " + esc(d.location) : ""}</td>
       <td><a href="${esc(ebayLink(d))}" target="_blank" rel="noopener">${esc(d.title.slice(0, 60))}</a>${+d.max_bid ? `<div>${snipeBtnHTML(d)}</div>` : ""}</td><td class="owner-only mk">${reviewBtnHTML(d)}</td></tr>`; }).join("") + "</tbody>";
@@ -3539,7 +3548,12 @@ document.addEventListener("click", e => { const b = e.target.closest(".rv-copy, 
 function openDealFromHash(){
   const m = (location.hash || "").match(/^#deal=(\d{9,})/); if (!m || READONLY) return false;
   const d = S.deals.find(x => itemId(x) === m[1]);
-  if (!d){ toast(`Deal ${m[1]} isn't in the last few days of logged deals.`, 6000); return true; }
+  if (!d){   // opened from a phone alert: the sniper's newest find may not be on the desk yet - fetch the live finds once, then look again
+    if (!openDealFromHash._tried){ openDealFromHash._tried = m[1]; toast("Loading the newest finds…", 4000);
+      (async () => { try{ await pollLive(true); }catch(e){} setTimeout(() => { openDealFromHash(); }, 300); })(); return true; }
+    openDealFromHash._tried = "";
+    toastHTML(`That deal isn't on the desk yet. <a href="https://www.ebay.com/itm/${m[1]}?nordt=true" target="_blank" rel="noopener">Open it on eBay</a>`, 10000); return true; }
+  openDealFromHash._tried = "";
   switchTab("deals"); const go = () => FB.loaded ? openReview(d) : setTimeout(go, 400); go(); return true;
 }
 window.addEventListener("hashchange", () => openDealFromHash());
@@ -5300,7 +5314,7 @@ function renderDealsTiles(){
     return `<a class="tile${d._held ? " held" : ""}" href="${esc(url)}" target="_blank" rel="noopener"><div class="t-main"><div class="t-name">${dealStarred(d) ? "⭐ " : ""}${d._held ? `<span class="badge b-out">${d.status === "ended" || d._gone ? "GONE" : "CHANGED"}</span> ` : ""}${isNewDeal(d) ? '<span class="flag must newtag" data-seen="' + esc(d.url) + '">NEW ✕</span> ' : ""}${prefOK(d) ? '<span style="color:var(--gold)">★</span> ' : ""}${esc(d.card)}&nbsp;${sfBtn(d, true)}</div><div class="t-sub">${srcHTML(d.group, d.card)}</div>${d.need ? `<div class="t-sub"><b>NEED</b> · ${esc(d.need)}</div>` : ""}
       <div class="t-sub">${money(d.total)}${+d.ship ? ` (${money(d.price)} + ${money(d.ship)} ship)` : ""} · <span class="condChip${d._adj ? " adj" : ""}" role="button" data-review="${esc(d.url)}" title="Tap to review / change the condition">${esc(d._adj ? d.condition : d._c0)} ✎</span> · fair ${tcgLink(d, money(d.fair))}${vinTag(d)}${d._adj ? ` <span class="mut">(was ${money(d._f0)})</span>` : ""}</div>
       <div class="t-sub">${esc(typeText(d))}${offerHTML(d)}${isAuction(d) || d.ends_in ? ", " + endsHTML(d) : ""}${d.location ? " · " + esc(d.location) : ""} · ${esc(dealWhen(d))}${listedMs(d) != null ? " · " + listedHTML(d, true) : ""}</div>
-      ${isMustBuy(d) ? `<div class="t-chips"><span class="flag must" title="MUST BUY: a big saving in dollars and percent, on something you can buy now">🚨 MUST BUY</span></div>` : ""}
+      ${isMustBuy(d) || isFlipDeal(d) ? `<div class="t-chips">${isMustBuy(d) ? `<span class="flag must" title="${isFlipDeal(d) ? "FLIP: enough resale profit after fees to be worth it" : "MUST BUY: a big saving in dollars and percent, on something you can buy now"}">🚨 ${isFlipDeal(d) ? "FLIP" : "MUST BUY"}</span> ` : ""}${flipChip(d)}</div>` : ""}
       ${condWarn(d) && !reviewedByMe(d) ? `<div class="t-chips"><span class="flag sus" title="${esc(condWarn(d))}">${condFlag(d)}</span></div>` : ""}
       ${d.below_buylist || d.suspicious || offerDeal(d) ? `<div class="t-chips">${d.below_buylist ? `<span class="flag buy" title="${esc(buylistText(d))}">below buylist</span>` : ""}${offerDeal(d) ? `<span class="flag" style="border-color:var(--gold);color:var(--gold)" title="The seller takes offers: ${money(offerDeal(d))} plus shipping would make it a deal.">💬 Offer ${money(offerDeal(d))}</span>` : ""}${d.suspicious ? '<span class="flag sus" title="Priced suspiciously far under value - often a fake, proxy or the wrong card. Check carefully.">too cheap?</span>' : ""}</div>` : ""}
       ${+d.max_bid ? `<div class="t-chips">${snipeBtnHTML(d, true)}</div>` : ""}
@@ -6228,7 +6242,8 @@ function sdGroups(items){   // the same product (e.g. one drop on four accounts)
 }
 const sdKindLabel = k => SD_KINDS[k] || "Other";
 async function loadSDFiles(){
-  const f = await GH.readFiles(["collection/sealed.csv", "data/sealed_values.json"]);
+  const f = await GH.readFiles(["collection/sealed.csv", "data/sealed_values.json", "data/sealed_radar.json"]);
+  try{ SD.radar = f["data/sealed_radar.json"] && f["data/sealed_radar.json"].text ? JSON.parse(f["data/sealed_radar.json"].text) : null; }catch{ SD.radar = null; }
   const c = f["collection/sealed.csv"] || {}; SD.rows = c.text ? parseCSV(c.text) : []; SD.sha = c.sha || null;
   try{ SD.vals = f["data/sealed_values.json"].text ? JSON.parse(f["data/sealed_values.json"].text) : null; }catch{ SD.vals = null; }
   SD.loaded = true;
@@ -6259,6 +6274,7 @@ function renderSD(){
       <select id="sdStatus"><option value="sealed">Still Sealed</option><option value="opened">Opened</option><option value="sold">Sold</option><option value="given">Given Away</option><option value="">Everything</option></select>
       <select id="sdKind"><option value="">All Kinds</option>${kinds.map(k => `<option value="${esc(k)}">${esc(sdKindLabel(k))}</option>`).join("")}</select>
       <span class="status" id="sdCount"></span></div>
+    ${sdRadarHTML()}
     <div id="sdRecent"></div>
     <div class="panel scroll"><div class="tiles" id="sdTiles"></div><table id="sdTable" class="desk-table"></table></div>`;
   $("#sdStatus").value = SD.status; $("#sdKind").value = kinds.includes(SD.kind) ? SD.kind : "";
@@ -6278,6 +6294,19 @@ function whereFrom(list){
     const k = t.toLowerCase(); if (!seen.has(k) || /[A-Z]/.test(t) && !/[A-Z]/.test(seen.get(k))) seen.set(k, t); }
   return [...seen.values()].sort((a, b) => a.localeCompare(b)).slice(0, 40);
 }
+// Sealed Radar (sealed_radar.py, daily): sealed products whose TCGplayer price is climbing fast - and ones you hold that are up
+function sdRadarHTML(){
+  const R = SD.radar; if (!R) return "";
+  const pct = m => m.pct7 != null && m.pct7 >= (m.pct30 || 0) ? `+${Math.round(m.pct7)}% in 7 days` : m.pct30 != null ? `+${Math.round(m.pct30)}% in 30 days` : "";
+  const row = m => `<div class="bdl-row"><span>${m.img ? `<img src="${esc(m.img)}" alt="" style="width:34px;height:34px;object-fit:contain;vertical-align:middle;margin-right:6px">` : ""}<a href="${esc(m.url)}" target="_blank" rel="noopener"><b>${esc(m.name)}</b></a> <span class="mut">${esc(m.group || "")}</span>${m.held ? ` <span class="flag buy">you hold ${m.held}</span>` : ""}</span><span style="white-space:nowrap"><b>${money(m.now)}</b> <span style="color:var(--good, #3a9d5d)">${pct(m)}</span></span></div>`;
+  const mine = (R.movers || []).filter(m => m.held).concat(R.held_up || []), rest = (R.movers || []).filter(m => !m.held);
+  const warm = R.state === "warming up" ? `Warming up: ${R.days} day${R.days === 1 ? "" : "s"} of prices so far - the 7-day numbers start after a week, the 30-day ones after a month.` :
+    R.state === "7-day only" ? `${R.days} days of prices - 30-day numbers start after a month.` : `${R.days} days of prices for ${R.tracked} products.`;
+  return `<details class="panel" style="padding:10px 14px"${store.get("pd_sdradar_open") === "0" ? "" : " open"} id="sdRadarBox"><summary style="cursor:pointer"><b style="font-size:13px">📈 Sealed Radar - climbing fast (${mine.length + rest.length})</b> <span class="mut" style="font-size:12px">${esc(warm)}</span></summary>
+    ${mine.length ? `<p style="margin:8px 0 2px"><b>You hold these - a sell window</b> <span class="mut" style="font-size:12px">check eBay sold prices first</span></p><div class="bdl-list">${mine.map(row).join("")}</div>` : ""}
+    ${rest.length ? `<p style="margin:8px 0 2px"><b>Climbing</b></p><div class="bdl-list">${rest.slice(0, 30).map(row).join("")}</div>` : `<p class="mut" style="font-size:13px;margin:8px 0 0">Nothing climbing fast right now.</p>`}</details>`;
+}
+document.addEventListener("toggle", e => { if (e.target && e.target.id === "sdRadarBox") store.set("pd_sdradar_open", e.target.open ? "1" : "0"); }, true);
 const SL_RECENT_SINCE = Date.parse("2026-10-30T00:00:00Z");
 function sdRecentHTML(){
   const cut = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
@@ -9408,11 +9437,28 @@ const condFlag = d => /as this edition before/.test(d.cond_note || "") ? "⚠ se
 const LOOKALIKE_SETS = ["2ED", "LEA", "LEB", "ARN", "ATQ", "LEG", "DRK", "3ED", "CED", "CEI",
   // gold-bordered World Championship / Pro Tour Collector reprints exist for these (1995-2004) - photos must confirm the black border
   "4ED", "CHR", "ICE", "HML", "ALL", "MIR", "VIS", "5ED", "WTH", "TMP", "STH", "EXO", "USG", "ULG", "6ED", "UDS", "MMQ", "NEM", "PCY", "INV", "PLS", "7ED", "APC", "ODY", "TOR", "JUD", "ONS", "LGN", "SCG", "8ED", "MRD", "DST", "5DN", "POR", "P02", "PTK"];
+// FLIP: a deal on an Auto List card you don't need - what you'd clear reselling it fast ([flip] / [fees] in settings.ini)
+const flipOn = () => !/^(no|false|0)$/i.test(String((S.ini.flip || {}).enabled ?? "yes"));
+function isFlipDeal(d){
+  if (!flipOn() || d.need || /^Need: /.test(d.group || "")) return false;
+  if (d.flip !== undefined && d.flip !== "") return true;
+  const g = String(d.group || "").trim(); return !!g && (S.rules || []).some(r => String(r.label || "").trim() === g);
+}
+function flipProfit(d){
+  const F = S.ini.flip || {}, E = S.ini.fees || {}, num = (v, x) => (v === undefined || v === "" || isNaN(+v)) ? x : +v;
+  const sell = (+d.fair || 0) * num(F.quick_sale_pct, 90) / 100;
+  const pre = sell - sell * (1 + num(E.sales_tax_pct, 8) / 100) * num(E.ebay_fee_pct, 13.6) / 100 - num(E.ebay_order_fee, 0.4) - num(F.ship_out, 5) - (+d.total || 0) * (1 + num(F.buy_tax_pct, 8.6) / 100);
+  return pre > 0 ? pre * (1 - num(F.income_tax_pct, 0) / 100) : pre;   // sales tax you pay buying it; income tax only on a profit
+}
+function flipRings(d){ const F = S.ini.flip || {}, p = flipProfit(d), t = (+d.total || 0) * (1 + (F.buy_tax_pct === undefined || F.buy_tax_pct === "" ? 8.6 : +F.buy_tax_pct) / 100);
+  return p >= (+F.min_profit || 50) && t > 0 && p / t * 100 >= (F.min_return_pct === undefined || F.min_return_pct === "" ? 40 : +F.min_return_pct); }
+function flipChip(d){ if (!isFlipDeal(d)) return ""; const p = flipProfit(d);
+  return `<span class="flag${p > 0 ? " buy" : ""}" title="Flip: about ${money(Math.max(p, 0))} profit reselling it fast (${esc(String((S.ini.flip || {}).quick_sale_pct || 90))}% of fair value) after buying tax, eBay fees and shipping">💵 ${p > 0 ? "FLIP +" + money(p) : "no flip profit"}</span> `; }
 function isMustBuy(d){
   const A = S.ini.alerts || {}, save = (+d.fair || 0) - (+d.total || 0), pct = +d.discount_pct || 0;
   if (d.ai_verdict === "reject" || d.hidden) return false;
   if (!/^(no|false|0)$/i.test(String(A.alert_home_only ?? "yes")) && d.location && d.location.toUpperCase() !== String(A.home_country || "US").toUpperCase()) return false;
-  if (save < (+A.must_buy_saving || 30) || pct < (+A.must_buy_pct || 35)) return false;
+  if (isFlipDeal(d) ? !flipRings(d) : (save < (+A.must_buy_saving || 30) || pct < (+A.must_buy_pct || 35))) return false;
   if (/current bid/i.test(d.type || "")){ const m = String(d.ends_in || "").match(/([\d.]+)\s*([dhm])/); const left = m ? +m[1] * ({d: 1440, h: 60, m: 1})[m[2]] : null;
     if (left == null || left > (+A.must_buy_auction_minutes || 60)) return false; }
   const set = ((d.card || "").match(/\[([A-Z0-9]+)\]\s*$/) || [])[1] || "";
