@@ -4930,7 +4930,9 @@ function fairAt(d, cond, vc){
 }
 function tcgFor(d){   // this deal's printing on TCGplayer, at the deal's own condition
   const c = floorCard(d), foil = /\((foil|etched)\)/i.test(d.card || "");
-  const code = condCode(d.condition) || "NM", name = {NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Damaged"}[code] || "Near Mint";
+  const raw = d._c0 || d.condition, slab = /psa|bgs|cgc|sgc|beckett|\bace\b|\btag\b/i.test(raw || "");   // a graded slab: the raw condition its grade counts as (CGC 9 = NM)
+  let code = condCode(raw) || "NM"; if (slab){ try{ const g = gradeCondOf(raw); if (COND_LIST.includes(g)) code = g; }catch(e){} }
+  const name = {NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Damaged"}[code] || "Near Mint";
   const q = "Condition=" + name.replace(/ /g, "+");
   const u = c && c.tp ? `https://www.tcgplayer.com/product/${encodeURIComponent(c.tp)}?Language=English&${q}${foil ? "&Printing=Foil" : ""}`
     : `https://www.tcgplayer.com/search/magic/product?q=${encodeURIComponent(String(d.card || "").replace(/\s*\[.*$/, ""))}&${q}`;
