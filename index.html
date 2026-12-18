@@ -3612,6 +3612,13 @@ function wireReview(root, d, done){
   // picked an early foreign printing (FBB, 4BB, Renaissance...) under "Which printing is it?": it came in several languages -
   // "Is it in English?" flips to No and the language row shows just that card's languages
   const ep = root.querySelector("#rvEdPick");
+  // the condition prices follow the printing you picked (a Revised copy is not priced as the Unlimited one being tracked)
+  const condPrices = () => { const cr = root.querySelector("#rvCondRow"); if (!cr) return;
+    const pk = RV.sel.edition === "edition" || RV.sel.edition === "variant" ? printing(RV.sel.variant) : null, vc = pk && +pk.p ? pk : d._var;
+    cr.querySelectorAll('.seg [data-v]').forEach(x => { const m = x.querySelector(".mut"); if (m && COND_LIST.includes(x.dataset.v)) m.textContent = money(fairAt(d, x.dataset.v, vc).v); });
+    let n = cr.querySelector(".rv-asprint"); if (!n){ n = document.createElement("span"); n.className = "mut rv-asprint"; n.style.cssText = "font-size:12px;display:block;margin:-4px 0 8px"; cr.querySelector(".seg").before(n); }
+    n.hidden = !(pk && +pk.p); if (pk && +pk.p) n.textContent = `Prices are for ${pk.sn || pk.s} #${pk.num}, the printing you picked.`; };
+  root.addEventListener("click", e => { if (e.target.closest('#rvEdPick [data-v], [data-k="edition"] [data-v]')) setTimeout(condPrices, 0); });
   if (ep) ep.addEventListener("click", e => { if (!e.target.closest("[data-v]")) return; setTimeout(() => {
     const v = printing(RV.sel.variant) || {}, set = String(v.s || "").toLowerCase(), lr = root.querySelector("#rvLangRow");
     if (!lr) return;
