@@ -5654,7 +5654,7 @@ function renderSL(){
     <div class="row">${SL.orders && !READONLY ? '<button class="btn ghost small xls-btn" type="button" title="Download as an Excel file">⬇ Export to Excel</button>' : ""}<button class="btn ghost small owner-only" id="slEditBtn">${SL.editing ? "Close editor" : "Edit upcoming dates"}</button></div></div>`;
   // two separate things: My Orders (yours - what you bought, what is still coming) and Secret Lair History (the same list for everyone)
   const mine = !!(SL.orders && !GUESTVIEW()), view = mine && SL.view === "orders" ? "orders" : mine && SL.view === "archive" ? "archive" : "history";   // Drops (upcoming + history) is first: it is the one everyone sees
-  if (mine) L += `<div id="slBox"></div><h2 class="sld-h" style="margin-top:30px">Secret Lair Drops</h2><p class="sub" style="margin:0 0 4px">${up.length ? `${up.length} upcoming · ` : ""}${D.length} drops in all.</p>`;
+  if (mine) L += `<div id="slBox"></div>${slOrdersHTML()}<h2 class="sld-h" style="margin-top:30px">Secret Lair Drops</h2><p class="sub" style="margin:0 0 4px">${up.length ? `${up.length} upcoming · ` : ""}${D.length} drops in all.</p>`;
   void view;
   L += `<div>`;
   if (SL.editing) L += slEditorHTML();
@@ -5680,7 +5680,7 @@ function renderSL(){
   $("#slSort").addEventListener("input", e => { SL.sort = e.target.value; renderSLList(); });
   $("#slMore").addEventListener("click", () => { SL.limit += 300; renderSLList(); });
   if (SL.editing) wireSLEditor();
-  if (SL.orders && !GUESTVIEW()) renderSLOrders();
+  if (SL.orders && !GUESTVIEW()) wireSLOrders();
   renderSLList(); lockIfReadonly();
 }
 function slCardHTML(d){
@@ -5779,7 +5779,7 @@ function slOrdersHTML(){
   const O = SL.orders, t = O.totals;
   const stat = (label, v, sub) => `<div class="stat"><span>${label}</span><b>${v}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
   // starts folded (tap to open); remembers if you leave it open
-  let L = `<details class="panel" id="slOrdersBox" style="margin-top:14px"${store.get("pd_slorders_open") === "1" ? " open" : ""}><summary style="cursor:pointer"><h3 style="margin:0;font-size:16px;display:inline">Accounts and All Order Lines</h3>
+  let L = `<details class="panel" id="slOrdersBox" style="margin-top:14px"${store.get("pd_slorders_open") === "1" ? " open" : ""}><summary style="cursor:pointer"><h3 style="margin:0;font-size:16px;display:inline">More Detail: Accounts, Costs and Every Order Line</h3>
     <span class="mut" style="font-size:13px"> · ${t.lines} lines · ${t.received_lines} received</span></summary>
     <div class="stats" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin:12px 0">
       ${stat("Spent", money(t.spent), `${t.items} items · ${t.lines} lines`)}
