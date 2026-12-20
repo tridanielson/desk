@@ -779,7 +779,7 @@ header{background:var(--bar);border-bottom:0;color:#F4F6F3;--panel:#10263F;--ink
 .bx-look input{font:inherit;font-weight:800;font-size:32px;letter-spacing:.12em;width:190px;min-height:58px;padding:0 14px;border:0;border-radius:8px;background:#FFFFFF;color:#10263F}.bx-hint{flex:1 1 220px;font-size:14px;opacity:.85}
 .bx-ord{background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-bottom:8px;overflow:hidden}.bx-ord.big{border:2px solid var(--ink);margin-bottom:18px}
 .bx-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:11px 14px;cursor:pointer;min-height:44px;box-sizing:border-box}.bx-ord.open .bx-head{background:var(--soft)}
-.bx-id{flex:0 0 190px;font-size:15px}.bx-last4{font-size:18px;letter-spacing:.03em;font-variant-numeric:tabular-nums}.bx-what{flex:2 1 240px;min-width:0}.bx-state{flex:0 0 auto;font-size:14px}
+.bx-id{flex:0 0 190px;font-size:15px}.bx-last4{font-size:18px;letter-spacing:.03em;font-variant-numeric:tabular-nums}.bx-what{flex:2 1 240px;min-width:0}.bx-state{flex:0 0 auto;font-size:14px}.bx-charge{flex:1 0 100%;font-size:14px;padding-left:206px;box-sizing:border-box}@media (max-width:640px){.bx-charge{padding-left:0}}
 .bx-meta{padding:9px 14px;border-top:1px solid var(--line);font-size:13.5px}.bx-bundle{padding:9px 14px 4px;border-top:1px solid var(--line);font-weight:700;font-size:13.5px}
 .bx-item{display:flex;align-items:center;gap:14px;padding:8px 14px 8px 18px;border-top:1px solid var(--line);min-height:44px;box-sizing:border-box;cursor:pointer;font-size:16px}
 .bx-item input{flex:none;width:26px;height:26px;accent-color:var(--up, #0B7A4B);cursor:pointer}.bx-item .bx-name{flex:1 1 auto;min-width:0;font-weight:700}.bx-item.on .bx-name{font-weight:400;color:var(--muted);text-decoration:line-through}
@@ -5937,17 +5937,17 @@ function bxListHTML(o){
     last = null; const got = recQty(l), q = +l.qty || 1;
     return row(`<input type="checkbox" data-bxmark="${esc(l.line_id)}"${r.on ? " checked" : ""}${ro || (r.on && !canUndo(l)) ? " disabled" : ""}>`, r.on, l.product, q, (/foil/i.test(l.finish || "") && !/foil/i.test(l.product) ? "Foil" : "") + (got && got < q ? ` ${got} of ${q} in` : "")); }).join("");
 }
-function bxChargeHTML(o){
-  const open = o.lines.filter(l => !isCharged(l)), proof = chargeProof(o.lines);
-  if (!open.length) return proof ? `<span class="mut">Charged: ${esc(proof)}</span>` : "";
-  return `<span class="bx-warn">${proof ? esc(proof) : "Not charged yet"}</span>${READONLY ? "" : ` <button class="btn ghost small" type="button" data-bxcharge="${esc(o.key)}">Mark Charged</button>`}`;
+function bxChargeHTML(o){   // on the line you see without opening the order: what Wizards has not charged yet, and the button for when your card shows it
+  const open = o.lines.filter(l => !isCharged(l)); if (!open.length || o.done) return "";
+  const due = open.map(l => l.charge_due || "").filter(Boolean).sort()[0], amt = open.reduce((a, l) => a + (+l.cost || 0), 0);
+  return `<span class="bx-charge"><span class="bx-warn">Not charged yet${amt ? " · " + money(amt) : ""}${due ? ` · Wizards will charge ${esc(shortDay(due))}` : ""}</span>${READONLY ? "" : ` <button class="btn ghost small" type="button" data-bxcharge="${esc(o.key)}" title="Your card or bank shows this charge">Mark Charged</button>`}</span>`;
 }
 function bxOrderHTML(o, open, big){
   const state = o.done ? `<b class="up">All ${o.rows.length} in</b>${o.recd ? ` <span class="mut">· ${esc(shortDay(o.recd))}</span>` : ""}` : `<b>${o.got} of ${o.rows.length}</b> checked`;
   const id = o.num ? `<b class="bx-last4">…${esc(o.num.slice(-4))}</b>` : `<span class="${o.wait > 45 ? "bx-warn" : "mut"}">Not shipped yet${o.wait ? ` · ${o.wait} days` : ""}</span>`;
-  const head = `<div class="bx-head" role="button" tabindex="0" data-bxopen="${esc(o.key)}"><span class="bx-id">${big ? "" : (open ? "▾ " : "▸ ")}${id}</span><span class="bx-what"><b>Order #${esc(o.order)}</b> <span class="mut">· ${esc(acctLabel(o.account))} · ordered ${esc(shortDay(o.date))}</span></span><span class="bx-state">${state}</span></div>`;
+  const head = `<div class="bx-head" role="button" tabindex="0" data-bxopen="${esc(o.key)}"><span class="bx-id">${big ? "" : (open ? "▾ " : "▸ ")}${id}</span><span class="bx-what"><b>Order #${esc(o.order)}</b> <span class="mut">· ${esc(acctLabel(o.account))} · ordered ${esc(shortDay(o.date))}</span></span><span class="bx-state">${state}</span>${bxChargeHTML(o)}</div>`;
   if (!open) return `<section class="bx-ord">${head}</section>`;
-  return `<section class="bx-ord open${big ? " big" : ""}">${head}<div class="bx-meta">${o.num ? `Number on the box <b>${esc(o.num)}</b> · ${trackLinks(o.tracking)}` : "Wizards has not shipped this one yet."}${bxChargeHTML(o) ? ` · ${bxChargeHTML(o)}` : ""}</div>${bxListHTML(o)}${o.done ? "" : `<div class="bx-meta mut">Tick each item as you take it out of the box. When all ${o.rows.length} are ticked, this order moves to the Archive.</div>`}</section>`;
+  return `<section class="bx-ord open${big ? " big" : ""}">${head}<div class="bx-meta">${o.num ? `Number on the box <b>${esc(o.num)}</b> · ${trackLinks(o.tracking)}` : "Wizards has not shipped this one yet."}</div>${bxListHTML(o)}${o.done ? "" : `<div class="bx-meta mut">Tick each item as you take it out of the box. When all ${o.rows.length} are ticked, this order moves to the Archive.</div>`}</section>`;
 }
 function bxFill(){
   const B = SL.box, all = bxOrders(), q = (B.q || "").replace(/\D/g, "");
