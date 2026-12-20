@@ -5925,6 +5925,7 @@ function bxOrders(){
   return [...by.values()].map(o => { const t = (o.lines.find(l => l.tracking) || {}).tracking || "";
     const rows = o.lines.flatMap(l => l.components && l.components.length ? l.components.map((c, k) => ({l, c, k, on: compRec(l, c)})) : [{l, on: isReceived(l)}]);
     return Object.assign(o, {tracking: t, num: bxNum(t), rows, got: rows.filter(r => r.on).length, done: o.lines.every(isReceived),
+      ship: o.lines.map(l => l.ship_date || "").filter(Boolean).sort()[0] || "",
       wait: o.lines.reduce((a, l) => Math.max(a, +l.days_waiting || 0), 0), recd: o.lines.map(l => (COL.rec.filter(r => r.line_id === l.line_id).map(r => r.date || "").sort().pop()) || l.received || "").sort().pop() || ""}); });
 }
 function bxListHTML(o){
@@ -5945,7 +5946,7 @@ function bxChargeHTML(o){   // on the line you see without opening the order: wh
 function bxOrderHTML(o, open, big){
   const state = o.done ? `<b class="up">All ${o.rows.length} in</b>${o.recd ? ` <span class="mut">· ${esc(shortDay(o.recd))}</span>` : ""}` : `<b>${o.got} of ${o.rows.length}</b> checked`;
   const id = o.num ? `<b class="bx-last4">…${esc(o.num.slice(-4))}</b>` : `<span class="${o.wait > 45 ? "bx-warn" : "mut"}">Not shipped yet${o.wait ? ` · ${o.wait} days` : ""}</span>`;
-  const head = `<div class="bx-head" role="button" tabindex="0" data-bxopen="${esc(o.key)}"><span class="bx-id">${big ? "" : (open ? "▾ " : "▸ ")}${id}</span><span class="bx-what"><b>Order #${esc(o.order)}</b> <span class="mut">· ${esc(acctLabel(o.account))} · ordered ${esc(shortDay(o.date))}</span></span><span class="bx-state">${state}</span>${bxChargeHTML(o)}</div>`;
+  const head = `<div class="bx-head" role="button" tabindex="0" data-bxopen="${esc(o.key)}"><span class="bx-id">${big ? "" : (open ? "▾ " : "▸ ")}${id}</span><span class="bx-what"><b>Order #${esc(o.order)}</b> <span class="mut">· ${esc(acctLabel(o.account))} · ordered ${esc(shortDay(o.date))}</span>${o.num ? ` <b class="bx-ship">· shipped${o.ship ? " " + esc(shortDay(o.ship)) : ""}</b>` : ""}</span><span class="bx-state">${state}</span>${bxChargeHTML(o)}</div>`;
   if (!open) return `<section class="bx-ord">${head}</section>`;
   return `<section class="bx-ord open${big ? " big" : ""}">${head}<div class="bx-meta">${o.num ? `Number on the box <b>${esc(o.num)}</b> · ${trackLinks(o.tracking)}` : "Wizards has not shipped this one yet."}</div>${bxListHTML(o)}${o.done ? "" : `<div class="bx-meta mut">Tick each item as you take it out of the box. When all ${o.rows.length} are ticked, this order moves to the Archive.</div>`}</section>`;
 }
