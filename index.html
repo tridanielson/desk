@@ -836,6 +836,7 @@ header .gamesw a:not(.on):hover{background:rgba(255,255,255,.14)}
   <nav id="navGroups" aria-label="Sections">
     <button data-group="deals"><span class="ng-ico" aria-hidden="true">🏷️</span> Deals</button>
     <button data-group="mine"><span class="ng-ico" aria-hidden="true">🗃️</span> My Cards</button>
+    <button data-group="extra" class="owner-only"><span class="ng-ico" aria-hidden="true">📦</span> My Extras</button>
     <button data-group="train" class="owner-only"><span class="ng-ico" aria-hidden="true">🎯</span> Training</button>
     <button data-group="guide"><span class="ng-ico" aria-hidden="true">🔍</span> Guide</button>
     <button data-group="setup"><span class="ng-ico" aria-hidden="true">⚙️</span> Settings</button>
@@ -848,12 +849,12 @@ header .gamesw a:not(.on):hover{background:rgba(255,255,255,.14)}
     <button data-tab="col" data-group="mine" title="What you own, what it is worth, and profit on sales">Collection</button>
     <button data-tab="sets" data-group="mine" title="Every set you own cards from, and the ones you are completing">Sets</button>
     <button data-tab="decks" data-group="mine" title="Paste a deck list: every printing, prices, and what you still need">Decks</button>
-    <button data-tab="sl" data-group="mine" title="Every Secret Lair drop, upcoming dates, and your orders">Secret Lair</button>
     <button data-tab="packs" data-group="mine" title="Everything each booster of a set can hold - odds and value, sortable">Packs</button>
-    <button data-tab="sealed" data-group="mine" title="Unopened product you hold: Secret Lairs, booster boxes, packs, decks">Sealed</button>
-    <button data-tab="dice" data-group="mine" title="Every Magic spindown life counter, with pictures, and which ones you have">Dice</button>
-    <button data-tab="comics" data-group="mine" title="Every Magic comic, and which ones you have">Comics</button>
-    <button data-tab="dboxes" data-group="mine" title="Every Magic deck box, and which ones you have">Deck Boxes</button>
+    <button data-tab="sl" data-group="extra" class="owner-only" title="Every Secret Lair drop, upcoming dates, and your orders">Secret Lair</button>
+    <button data-tab="sealed" data-group="extra" class="owner-only" title="Unopened product you hold: Secret Lairs, booster boxes, packs, decks">Sealed</button>
+    <button data-tab="comics" data-group="extra" class="owner-only" title="Every Magic comic, and which ones you have">Comics</button>
+    <button data-tab="dboxes" data-group="extra" class="owner-only" title="Every Magic deck box, and which ones you have">Deck Boxes</button>
+    <button data-tab="dice" data-group="extra" class="owner-only" title="Every Magic spindown life counter, with pictures, and which ones you have">Dice</button>
     <button data-tab="train" data-group="train" class="owner-only" title="How Loupe and SlaveAI are doing against your answers - always up to date">Results</button>
     <button data-tab="quick" data-group="train" class="owner-only" title="One question, 3 seconds each: is this the printing? Teaches Loupe fastest">Quick Review</button>
     <button data-tab="audit" data-group="train" class="owner-only" title="The complete check - card, condition, back, damage - on a random sample (keeps the scores honest)">Full Review</button>
@@ -873,11 +874,11 @@ header .gamesw a:not(.on):hover{background:rgba(255,255,255,.14)}
 </header>
 
 <div class="hero" id="hero"><div class="hero-art" id="heroArt"></div><div class="hero-txt"><div class="hero-t" id="heroT">Prices</div><div class="hero-s" id="heroS">What your cards are worth today, and where they are heading.</div></div><a class="hero-cr" id="heroCr" target="_blank" rel="noopener"></a></div>
-<script>(function(){try{var G={mine:"deals",all:"deals",market:"deals",detail:"deals",deals:"deals",audit:"deals",col:"mine",sets:"mine",packs:"mine",sl:"mine",sealed:"mine",guide:"guide",settings:"setup",connect:"setup"};
+<script>(function(){try{var G={mine:"deals",all:"deals",market:"deals",detail:"deals",deals:"deals",audit:"deals",col:"mine",sets:"mine",packs:"mine",sl:"extra",sealed:"extra",dice:"extra",comics:"extra",dboxes:"extra",decks:"mine",guide:"guide",settings:"setup",connect:"setup"};
 var h=(location.hash||"").slice(1),t=G[h]?h:(localStorage.getItem("pd_tab")||"deals"),g=G[t]||"deals";if(t==="detail"){t="deals";}
 document.querySelectorAll("#nav button").forEach(function(b){if(b.getAttribute("data-group")===g)b.className+=" pre";if(b.getAttribute("data-tab")===t)b.className+=" on";else b.className=b.className.replace(/\bon\b/,"");});
 document.querySelectorAll("#navGroups button").forEach(function(b){if(b.getAttribute("data-group")===g)b.className+=" on";});
-var T={prices:["Prices","What your cards are worth today, and where they are heading."],deals:["Deals","Underpriced eBay listings, what the deal finder hunts for, and what's moving in the market."],mine:["My Cards","Your collection, the sets you are completing, and Secret Lair drops."],guide:["ID & Fake Guide","Spot fakes and proxies, and tell look-alike editions apart."],setup:["Settings","Deal rules, alerts, fees - and connection status."]}[g];
+var T={prices:["Prices","What your cards are worth today, and where they are heading."],deals:["Deals","Underpriced eBay listings, what the deal finder hunts for, and what's moving in the market."],mine:["My Cards","Your collection, the sets you are completing, your decks, and what each booster pack can hold."],extra:["My Extras","Secret Lair orders, sealed product, comics, deck boxes and dice."],guide:["ID & Fake Guide","Spot fakes and proxies, and tell look-alike editions apart."],setup:["Settings","Deal rules, alerts, fees - and connection status."]}[g];
 if(T){document.getElementById("heroT").textContent=T[0];document.getElementById("heroS").textContent=T[1];}}catch(e){}})();</script>
 <main>
 <!-- CONNECT -->
@@ -9571,7 +9572,8 @@ const GROUPS = {
   prices: {t: "Prices", s: "What your cards are worth today, and where they are heading."},
   deals: {t: "Deals", s: "Underpriced eBay listings, what the deal finder hunts for, and what's moving in the market."},
   train: {t: "Training", s: "Teach Loupe, and see how it and SlaveAI are doing."},
-  mine: {t: "My Cards", s: "Your collection, sealed product, the sets you are completing, and Secret Lair drops."},
+  mine: {t: "My Cards", s: "Your collection, the sets you are completing, your decks, and what each booster pack can hold."},
+  extra: {t: "My Extras", s: "Secret Lair orders, sealed product, comics, deck boxes and dice."},
   guide: {t: "ID & Fake Guide", s: "Spot fakes and proxies, and tell look-alike editions apart."},
   setup: {t: "Settings", s: "Deal rules, alerts, fees - and connection status."},
 };
