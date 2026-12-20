@@ -6135,7 +6135,8 @@ async function loadCOL(force){
   if (!MYCOL() || (COL.loaded && !force) || COL.loading){ if (COL.loaded || !MYCOL()) renderCOL(); return; }
   COL.loading = true; COL.error = ""; renderCOL();
   try{
-    const f = await GH.readFiles(["data/collection.json", "collection/inventory.csv", "collection/sales.csv", "collection/sl_received.csv", "collection/sets.csv"].concat(SEES_OWNER() ? ["data/my_card_prices.json"] : []));
+    const f = await GH.readFiles(["data/collection.json", "collection/inventory.csv", "collection/sales.csv", "collection/sl_received.csv", "collection/sets.csv"].concat(SEES_OWNER() ? ["data/my_card_prices.json", "orders/ebay_from_email.csv"] : []));
+    try{ const eb = f["orders/ebay_from_email.csv"]; COL.ebay = eb && eb.text ? parseCSV(eb.text) : []; }catch{ COL.ebay = []; }
     try{ const mp = f["data/my_card_prices.json"]; COL.mp = mp && mp.text ? JSON.parse(mp.text).cards || {} : null; }catch{ COL.mp = null; }
     COL.data = f["data/collection.json"].text ? JSON.parse(f["data/collection.json"].text) : null;
     const g = (k) => f[k] || {text: null, sha: null};
@@ -6920,20 +6921,67 @@ function colAll(){
 // Recently Added: a card you just marked received counts as new (it arrived today, even if you bought it weeks ago) and goes first
 const colGot = i => (String(i.notes || "").match(/received (\d{4}-\d\d-\d\d)/g) || []).map(x => x.slice(9)).sort().pop() || "";
 const colNewest = i => [i.acquired || "", colGot(i)].sort().pop();
+// ---- eBay purchases read from your "Order confirmed" emails (orders/ebay_from_email.csv, filled once a day). One you already added -
+// with Bought on a deal, or by hand the same day at the same price - never shows here, so nothing is ever added twice.
+const ebaySkipKey = o => "ebayskip::" + o.item_id;
+function ebayHave(o){
+  const id = String(o.item_id || ""); if (!id) return true;
+  if (COL.rec.some(r => r.line_id === ebaySkipKey(o))) return true;
+  const has = r => [r.ref, r.notes, r.source, r.url].some(x => String(x || "").includes(id));
+  if (COL.inv.some(has) || (SD.rows || []).some(has)) return true;
+  const t = String(o.title || "").toLowerCase(), day = d => Date.parse((d || "") + "T12:00:00Z"), near = d => Math.abs(day(d) - day(o.date)) <= 864e5 * 1.5;
+  const same = c => { const n = numOrNull(c); return n != null && [o.price, o.total].some(x => Math.abs(n - (numOrNull(x) || -9)) <= 0.011); };
+  return COL.inv.some(r => near(r.acquired) && same(r.cost_each) && r.name && t.includes(String(r.name).toLowerCase())) || (SD.rows || []).some(r => near(r.acquired) && same(r.cost_each));
+}
+const ebayPending = () => (COL.ebay || []).filter(o => !/cancel|refund/i.test(o.status || "") && !ebayHave(o)).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+const ebayNote = o => `eBay order ${o.order || ""} · https://www.ebay.com/itm/${o.item_id}`.replace("order  ·", "·");
+function ebayGuessName(o){   // the longest card name you track that the title contains - a starting point for the search box, never saved by itself
+  const t = " " + String(o.title || "").toLowerCase().replace(/[^a-z0-9' ,-]+/g, " ") + " "; let best = "";
+  for (const c of S.cards || []){ const n = String(c.n || ""); if (n.length > best.length && n.length >= 4 && t.includes(" " + n.toLowerCase() + " ")) best = n; }
+  return best;
+}
+function ebayAddCard(o){
+  const paid = numOrNull(o.total) || numOrNull(o.price) || "";
+  openModal(`<h3>Add This eBay Purchase</h3><div class="mut" style="font-size:13px">${esc(o.title)} · paid ${money(paid)} · ${esc(o.seller || "")} · ${esc(o.date || "")}</div>
+    <div class="row" style="margin-top:12px"><input id="ebName" value="${esc(ebayGuessName(o))}" placeholder="Card name" style="flex:1;min-width:180px"><button class="btn" id="ebFind" type="button">Find Printings</button></div>
+    <div class="row" style="margin-top:10px"><label for="ebCond" class="mut" style="font-size:13px">Condition</label><select id="ebCond">${COND_LIST.map(c => `<option${c === "LP" ? " selected" : ""}>${c}</option>`).join("")}</select>
+      <label for="ebPaid" class="mut" style="font-size:13px">Paid (with shipping and tax)</label><input id="ebPaid" value="${esc(String(paid))}" inputmode="decimal" style="width:100px"></div>
+    <div id="ebPrints"></div><div class="acts"><button class="btn ghost" id="ebCancel" type="button">Cancel</button></div>`);
+  const find = () => { const n = $("#ebName").value.trim(); if (!n) return;
+    printGrid($("#ebPrints"), n, '<b>Which printing did you buy?</b> <span class="mut">Oldest first. Tap it to add it as Ordered.</span>', async row => {
+      colAddRow({id: newId("c-"), name: row.name, set: row.set, number: row.collector_number, finish: row.finish, condition: $("#ebCond").value, language: "EN", qty: String(Math.max(1, parseInt(o.qty) || 1)),
+        cost_each: $("#ebPaid").value.trim(), acquired: o.date || todayAZ(), source: "eBay", status: "ordered", list_price: "", notes: ebayNote(o), scryfall_id: "", kind: "card", ref: "https://www.ebay.com/itm/" + o.item_id});
+      closeModal(); try{ await saveCollectionNow("Added an eBay purchase from email (Price Desk)"); }catch(e){ markDirty("collection"); }
+      toast(`${row.name} - added as Ordered. Mark it received when it arrives.`, 5000); renderCOL(); }); };
+  $("#ebFind").addEventListener("click", find); $("#ebName").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); find(); } });
+  $("#ebCancel").addEventListener("click", closeModal);
+  if ($("#ebName").value.trim()) find();
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-ebcard], [data-ebsealed], [data-ebskip]"); if (!b || READONLY) return; e.preventDefault();
+  const id = b.dataset.ebcard || b.dataset.ebsealed || b.dataset.ebskip, o = (COL.ebay || []).find(x => String(x.item_id) === id); if (!o) return;
+  if (b.dataset.ebcard) return ebayAddCard(o);
+  if (b.dataset.ebsealed){ if (!SL.data && typeof loadSL === "function") loadSL(); return openSDEdit(null, {product: o.title, cost_each: String(numOrNull(o.total) || numOrNull(o.price) || ""), acquired: o.date || todayAZ(), source: "eBay", notes: ebayNote(o), qty: String(Math.max(1, parseInt(o.qty) || 1))}); }
+  COL.rec.push({line_id: ebaySkipKey(o), qty: "0", date: todayAZ()}); markDirty("collection"); toast("Left out. It won't be offered again.", 3500); renderColWaiting();
+});
 // not received yet: eBay buys still "Ordered" + Secret Lair orders that shipped but aren't marked received
 function renderColWaiting(){
   const box = $("#colWaiting"); if (!box) return;
   const ebay = colItems().filter(i => i.status === "ordered" && i.left > 0);
   const sl = COL.binder ? [] : (SL.orders && SL.orders.lines || []).filter(l => !l.dead && /shipped|delivered/i.test(l.status) && !isReceived(l));
-  if (!ebay.length && !sl.length){ box.innerHTML = ""; return; }
+  const mail = COL.binder || READONLY ? [] : ebayPending();
+  const mailHTML = mail.length ? `<details class="panel cv-wait" style="border-left:4px solid var(--accent)" open><summary><b>🛒 Bought on eBay, not in the desk yet (${mail.length})</b> <span class="mut" style="font-size:12px">- from your eBay order emails. Add each one, or leave it out.</span></summary>
+    <div class="bdl-list" style="margin-top:8px;max-height:360px;overflow:auto">${mail.map(o => `<div class="bdl-row" style="flex-wrap:wrap;cursor:default"><span style="flex:1 1 260px;min-width:0"><a href="https://www.ebay.com/itm/${esc(o.item_id)}" target="_blank" rel="noopener"><b>${esc(o.title)}</b></a> <span class="mut">· paid ${money(numOrNull(o.total) || numOrNull(o.price))} · ${esc(o.seller || "")} · ${esc(o.date || "")}</span></span>
+      <span style="white-space:nowrap"><span class="btn small" role="button" data-ebcard="${esc(o.item_id)}">Add as Card</span> <span class="btn ghost small" role="button" data-ebsealed="${esc(o.item_id)}">Add as Sealed</span> <span class="btn ghost small" role="button" data-ebskip="${esc(o.item_id)}" title="Not a card or sealed product for the desk">Leave Out</span></span></div>`).join("")}</div></details>` : "";
+  if (!ebay.length && !sl.length){ box.innerHTML = mailHTML; return; }
   const row = (name, sub, btn) => `<div class="bdl-row"><span><b>${esc(name)}</b> <span class="mut">${sub}</span></span><span style="margin-left:auto;white-space:nowrap">${btn}</span></div>`;
   // starts folded (tap the title to open); remembered on this device
-  box.innerHTML = `<details class="panel cv-wait" style="border-left:4px solid #d08a2c"${store.get("pd_wait_closed") === "0" ? " open" : ""}><summary><b>📦 Not marked received yet (${ebay.length + sl.length})</b> <span class="mut" style="font-size:12px">- arrived? Mark it so it counts as yours.</span></summary>
+  box.innerHTML = mailHTML + `<details class="panel cv-wait" id="cvWait" style="border-left:4px solid #d08a2c"${store.get("pd_wait_closed") === "0" ? " open" : ""}><summary><b>📦 Not marked received yet (${ebay.length + sl.length})</b> <span class="mut" style="font-size:12px">- arrived? Mark it so it counts as yours.</span></summary>
     <div class="bdl-list" style="margin-top:8px;max-height:320px;overflow:auto">
       ${ebay.map(i => row(i.name, `${esc(i.set)} · ${esc(i.condition)} · eBay buy · paid ${money(i.cost_each)}${i.acquired ? " · " + esc(i.acquired) : ""}`, `<span class="btn small" role="button" data-recv="${esc(i.id)}">Mark Received</span>`)).join("")}
       ${sl.map(l => row(l.product.replace(/^Secret Lair x /i, ""), `Secret Lair · ×${l.qty}${recQty(l) ? ` (${recQty(l)} in)` : ""} · ${esc(acctLabel(l.account))} · ${esc(l.status)}${l.ship_date ? " " + esc(l.ship_date) : ""}${l.tracking ? " · " + trackLinks(l.tracking) : ""}`, `<span class="btn small" role="button" data-colmark="${esc(l.line_id)}">${l.components ? "Mark Bundle Received" : "Mark Received"}</span>`)).join("")}
     </div></details>`;
-  box.querySelector("details").addEventListener("toggle", e => store.set("pd_wait_closed", e.target.open ? "0" : "1"));
+  box.querySelector("#cvWait").addEventListener("toggle", e => store.set("pd_wait_closed", e.target.open ? "0" : "1"));
 }
 document.addEventListener("click", e => { const b = e.target.closest("#colBody [data-colmark]"); if (!b) return; e.preventDefault(); markReceived(b.dataset.colmark); setTimeout(renderCOL, 50); });
 function renderCOLList(){
