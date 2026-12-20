@@ -297,7 +297,7 @@ th.has-hint{cursor:help;text-decoration:underline dotted color-mix(in srgb,var(-
 .peek-btn{padding:1px 6px;margin-left:4px}@media (hover:hover){.peek-btn{display:none}}
 .bdl{margin-top:6px}
 .bdl-tr td{padding-top:0;border-top:0}#oTable .bdl-tr .bdl-list{margin:0 0 10px 0;max-width:none;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));column-gap:18px}.bdl-tr .bdl-row span:first-of-type{white-space:normal}.bdl-list{display:grid;gap:2px;margin-top:6px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-width:220px;text-align:left}
-.bdl-row{display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0;cursor:pointer}.bdl-row.on span:first-of-type{color:var(--up, #1f7a3a)}
+.bdl-row{display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0;cursor:pointer}.bdl-trk{display:block;font-size:12.5px;margin-top:1px}.bdl-trk a{font-variant-numeric:tabular-nums}.bdl-row.on span:first-of-type{color:var(--up, #1f7a3a)}
 .mk-strip{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
 .mk-th{position:relative;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--panel);cursor:pointer;width:64px;height:64px;overflow:hidden}
 .mk-th img{width:100%;height:100%;object-fit:cover;display:block}.mk-th.on{outline:2px solid var(--gold)}
@@ -6089,7 +6089,7 @@ function markHTML(l){
 const canUndo = l => COL.loaded && (COL.rec.some(r => r.line_id === l.line_id) || COL.inv.some(r => r.ref === l.line_id) || sdRefs(l.line_id).length > 0);
 function groupListHTML(g){
   return `<div class="bdl-list">${g.lines.filter(l => !l.dead).map(l =>
-      `<div class="bdl-row"><span>${esc(l.date || "")} · ${esc(acctLabel(l.account))} · #${esc(l.order)} · ×${l.qty}</span><span style="margin-left:auto">${markHTML(l)}</span></div>`).join("")}</div>`;
+      `<div class="bdl-row"><span>${esc(l.date || "")} · ${esc(acctLabel(l.account))} · #${esc(l.order)} · ×${l.qty}${l.tracking ? `<span class="bdl-trk">${trackLinks(l.tracking)}</span>` : (isReceived(l) ? "" : `<span class="bdl-trk mut">not shipped yet</span>`)}</span><span style="margin-left:auto">${markHTML(l)}</span></div>`).join("")}</div>`;
 }
 function groupMarkHTML(g, noList){   // the same item on several orders: one row, mark them all at once
   if (READONLY || !COL.loaded) return COL.error || READONLY ? "" : '<span class="mut" style="font-size:12px">…</span>';
