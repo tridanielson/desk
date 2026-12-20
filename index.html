@@ -6135,8 +6135,8 @@ async function loadCOL(force){
   if (!MYCOL() || (COL.loaded && !force) || COL.loading){ if (COL.loaded || !MYCOL()) renderCOL(); return; }
   COL.loading = true; COL.error = ""; renderCOL();
   try{
-    const f = await GH.readFiles(["data/collection.json", "collection/inventory.csv", "collection/sales.csv", "collection/sl_received.csv", "collection/sets.csv"].concat(SEES_OWNER() ? ["data/my_card_prices.json", "orders/ebay_from_email.csv"] : []));
-    try{ const eb = f["orders/ebay_from_email.csv"]; COL.ebay = eb && eb.text ? parseCSV(eb.text) : []; }catch{ COL.ebay = []; }
+    const f = await GH.readFiles(["data/collection.json", "collection/inventory.csv", "collection/sales.csv", "collection/sl_received.csv", "collection/sets.csv"].concat(SEES_OWNER() ? ["data/my_card_prices.json", "collection/ebay_from_email.csv"] : []));
+    try{ const eb = f["collection/ebay_from_email.csv"]; COL.ebay = eb && eb.text ? parseCSV(eb.text) : []; }catch{ COL.ebay = []; }
     try{ const mp = f["data/my_card_prices.json"]; COL.mp = mp && mp.text ? JSON.parse(mp.text).cards || {} : null; }catch{ COL.mp = null; }
     COL.data = f["data/collection.json"].text ? JSON.parse(f["data/collection.json"].text) : null;
     const g = (k) => f[k] || {text: null, sha: null};
@@ -6921,7 +6921,7 @@ function colAll(){
 // Recently Added: a card you just marked received counts as new (it arrived today, even if you bought it weeks ago) and goes first
 const colGot = i => (String(i.notes || "").match(/received (\d{4}-\d\d-\d\d)/g) || []).map(x => x.slice(9)).sort().pop() || "";
 const colNewest = i => [i.acquired || "", colGot(i)].sort().pop();
-// ---- eBay purchases read from your "Order confirmed" emails (orders/ebay_from_email.csv, filled once a day). One you already added -
+// ---- eBay purchases read from your "Order confirmed" emails (collection/ebay_from_email.csv, filled once a day). One you already added -
 // with Bought on a deal, or by hand the same day at the same price - never shows here, so nothing is ever added twice.
 const ebaySkipKey = o => "ebayskip::" + o.item_id;
 function ebayHave(o){
