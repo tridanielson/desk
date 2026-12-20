@@ -775,6 +775,17 @@ header{background:var(--bar);border-bottom:0;color:#F4F6F3;--panel:#10263F;--ink
 .hero{background:#081422;border-top:4px solid var(--hi)}.hero::after{background:linear-gradient(90deg,rgba(8,20,34,.94) 0%,rgba(8,20,34,.7) 45%,rgba(8,20,34,.2) 100%)}
 .hero-t{font:800 34px/1 Archivo,"Segoe UI",system-ui,sans-serif;font-stretch:70%;letter-spacing:0}
 /* Secret Lair: My Orders by sale day */
+.bx-look{background:var(--ink);color:var(--bg);border-radius:10px;padding:18px 20px;margin:14px 0 12px}.bx-look label{display:block;font-weight:800;font-size:21px;margin-bottom:10px}
+.bx-look input{font:inherit;font-weight:800;font-size:32px;letter-spacing:.12em;width:190px;min-height:58px;padding:0 14px;border:0;border-radius:8px;background:#FFFFFF;color:#10263F}.bx-hint{flex:1 1 220px;font-size:14px;opacity:.85}
+.bx-ord{background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-bottom:8px;overflow:hidden}.bx-ord.big{border:2px solid var(--ink);margin-bottom:18px}
+.bx-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:11px 14px;cursor:pointer;min-height:44px;box-sizing:border-box}.bx-ord.open .bx-head{background:var(--soft)}
+.bx-id{flex:0 0 190px;font-size:15px}.bx-last4{font-size:18px;letter-spacing:.03em;font-variant-numeric:tabular-nums}.bx-what{flex:2 1 240px;min-width:0}.bx-state{flex:0 0 auto;font-size:14px}
+.bx-meta{padding:9px 14px;border-top:1px solid var(--line);font-size:13.5px}.bx-bundle{padding:9px 14px 4px;border-top:1px solid var(--line);font-weight:700;font-size:13.5px}
+.bx-item{display:flex;align-items:center;gap:14px;padding:8px 14px 8px 18px;border-top:1px solid var(--line);min-height:44px;box-sizing:border-box;cursor:pointer;font-size:16px}
+.bx-item input{flex:none;width:26px;height:26px;accent-color:var(--up, #0B7A4B);cursor:pointer}.bx-item .bx-name{flex:1 1 auto;min-width:0;font-weight:700}.bx-item.on .bx-name{font-weight:400;color:var(--muted);text-decoration:line-through}
+.bx-h{font-size:22px;margin:26px 0 2px;padding-bottom:6px;border-bottom:3px solid var(--ink)}.bx-h span{font-weight:400;color:var(--muted)}.bx-warn{color:color-mix(in srgb,#C77700 68%,var(--ink));font-weight:600}.bx-none{margin:4px 2px 16px}
+.bx-arch{margin-top:22px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:4px 12px}.bx-arch summary{cursor:pointer;padding:10px 2px;min-height:24px}.bx-arch[open]{padding-bottom:10px}
+@media (max-width:640px){.bx-id{flex-basis:100%}.bx-look input{width:150px;font-size:28px}}
 .sl-views{display:flex;gap:0;border-bottom:2px solid var(--ink);margin:12px 0 18px;flex-wrap:wrap}
 .sl-views button{font:inherit;font-weight:700;padding:10px 18px;min-height:44px;border:0;background:none;color:var(--ink);cursor:pointer}
 .sl-views button span{font-weight:400;opacity:.75;margin-left:4px}
@@ -5641,9 +5652,9 @@ function renderSL(){
     <div class="row">${SL.orders && !READONLY ? '<button class="btn ghost small xls-btn" type="button" title="Download as an Excel file">⬇ Export to Excel</button>' : ""}<button class="btn ghost small owner-only" id="slEditBtn">${SL.editing ? "Close editor" : "Edit upcoming dates"}</button></div></div>`;
   // two separate things: My Orders (yours - what you bought, what is still coming) and Secret Lair History (the same list for everyone)
   const mine = !!(SL.orders && !GUESTVIEW()), view = mine && SL.view === "orders" ? "orders" : mine && SL.view === "archive" ? "archive" : "history";   // Drops (upcoming + history) is first: it is the one everyone sees
-  if (mine) L += `<div class="sl-views"><button type="button" data-slview="history" class="${view === "history" ? "on" : ""}">Secret Lair Drops <span>${up.length ? `${up.length} upcoming · ` : ""}${D.length} drops</span></button><button type="button" data-slview="orders" class="${view === "orders" ? "on" : ""}">My Orders <span>${SL.orders.totals.outstanding_items} coming</span></button><button type="button" data-slview="archive" class="${view === "archive" ? "on" : ""}">Archive <span>${SL.orders.totals.received_lines} received</span></button></div>`;
-  if (mine) L += `<div${view === "orders" ? "" : " hidden"}><div id="slDays"></div>${slOrdersHTML()}</div><div${view === "archive" ? "" : " hidden"} id="slArchive"></div>`;
-  L += `<div${view === "history" ? "" : " hidden"}>`;
+  if (mine) L += `<div id="slBox"></div><h2 class="sld-h" style="margin-top:30px">Secret Lair Drops</h2><p class="sub" style="margin:0 0 4px">${up.length ? `${up.length} upcoming · ` : ""}${D.length} drops in all.</p>`;
+  void view;
+  L += `<div>`;
   if (SL.editing) L += slEditorHTML();
   L += `<h3 style="margin:18px 0 10px;font-size:16px">Upcoming</h3>`;
   // a superdrop is one tile; the drops inside it are on its page
@@ -5667,7 +5678,7 @@ function renderSL(){
   $("#slSort").addEventListener("input", e => { SL.sort = e.target.value; renderSLList(); });
   $("#slMore").addEventListener("click", () => { SL.limit += 300; renderSLList(); });
   if (SL.editing) wireSLEditor();
-  if (SL.orders && !GUESTVIEW()) wireSLOrders();
+  if (SL.orders && !GUESTVIEW()) renderSLOrders();
   renderSLList(); lockIfReadonly();
 }
 function slCardHTML(d){
@@ -5901,8 +5912,72 @@ function renderSLDays(){
   box.querySelectorAll("[data-dayuncharge]").forEach(el => el.addEventListener("click", () => setCharged(SL._days[+el.dataset.dayuncharge].lines, false)));
   box.querySelectorAll("[data-daymark]").forEach(el => el.addEventListener("click", () => markLines(SL._days[+el.dataset.daymark].lines)));
 }
+// ---- Secret Lair check-in: start from the box in your hand. One row per order; open it and tick each item that is really inside.
+// No tabs, no bars, no dollar values (those live on Sealed) - only "did everything I ordered show up?" and when Wizards will charge.
+const bxNum = t => { const m = /\/(\d{8,})_/.exec(t || "") || /(\d{8,})/.exec(t || ""); return m ? m[1] : ""; };
+function bxOrders(){
+  const by = new Map();
+  for (const l of SL.orders.lines){ if (l.dead) continue; const k = l.account + "|" + l.order;
+    if (!by.has(k)) by.set(k, {key: k, account: l.account, order: String(l.order || ""), date: l.date || "", lines: []});
+    const o = by.get(k); o.lines.push(l); if (l.date && (!o.date || l.date < o.date)) o.date = l.date; }
+  return [...by.values()].map(o => { const t = (o.lines.find(l => l.tracking) || {}).tracking || "";
+    const rows = o.lines.flatMap(l => l.components && l.components.length ? l.components.map((c, k) => ({l, c, k, on: compRec(l, c)})) : [{l, on: isReceived(l)}]);
+    return Object.assign(o, {tracking: t, num: bxNum(t), rows, got: rows.filter(r => r.on).length, done: o.lines.every(isReceived),
+      wait: o.lines.reduce((a, l) => Math.max(a, +l.days_waiting || 0), 0), recd: o.lines.map(l => (COL.rec.filter(r => r.line_id === l.line_id).map(r => r.date || "").sort().pop()) || l.received || "").sort().pop() || ""}); });
+}
+function bxListHTML(o){
+  const ro = READONLY || !COL.loaded, short = n => String(n || "").replace(/^Secret Lair x /i, "");
+  const row = (inner, on, name, qty, note) => `<label class="bx-item${on ? " on" : ""}">${inner}<span class="bx-name">${esc(short(name))}${note ? ` <span class="mut">${note}</span>` : ""}</span><b>×${qty}</b></label>`;
+  let last = null;
+  return o.rows.map(r => { const l = r.l;
+    if (r.c){ const head = last !== l ? `<div class="bx-bundle">${esc(short(l.product))} <span class="mut">· ${l.components.length} drops inside</span></div>` : ""; last = l;
+      return head + row(`<input type="checkbox" data-comp="${esc(l.line_id)}" data-ck="${r.k}"${r.on ? " checked" : ""}${ro ? " disabled" : ""}>`, r.on, r.c.name, (r.c.n || 1) * (+l.qty || 1), ""); }
+    last = null; const got = recQty(l), q = +l.qty || 1;
+    return row(`<input type="checkbox" data-bxmark="${esc(l.line_id)}"${r.on ? " checked" : ""}${ro || (r.on && !canUndo(l)) ? " disabled" : ""}>`, r.on, l.product, q, (/foil/i.test(l.finish || "") && !/foil/i.test(l.product) ? "Foil" : "") + (got && got < q ? ` ${got} of ${q} in` : "")); }).join("");
+}
+function bxChargeHTML(o){
+  const open = o.lines.filter(l => !isCharged(l)), proof = chargeProof(o.lines);
+  if (!open.length) return proof ? `<span class="mut">Charged: ${esc(proof)}</span>` : "";
+  return `<span class="bx-warn">${proof ? esc(proof) : "Not charged yet"}</span>${READONLY ? "" : ` <button class="btn ghost small" type="button" data-bxcharge="${esc(o.key)}">Mark Charged</button>`}`;
+}
+function bxOrderHTML(o, open, big){
+  const state = o.done ? `<b class="up">All ${o.rows.length} in</b>${o.recd ? ` <span class="mut">· ${esc(shortDay(o.recd))}</span>` : ""}` : `<b>${o.got} of ${o.rows.length}</b> checked`;
+  const id = o.num ? `<b class="bx-last4">…${esc(o.num.slice(-4))}</b>` : `<span class="${o.wait > 45 ? "bx-warn" : "mut"}">Not shipped yet${o.wait ? ` · ${o.wait} days` : ""}</span>`;
+  const head = `<div class="bx-head" role="button" tabindex="0" data-bxopen="${esc(o.key)}"><span class="bx-id">${big ? "" : (open ? "▾ " : "▸ ")}${id}</span><span class="bx-what"><b>Order #${esc(o.order)}</b> <span class="mut">· ${esc(acctLabel(o.account))} · ordered ${esc(shortDay(o.date))}</span></span><span class="bx-state">${state}</span></div>`;
+  if (!open) return `<section class="bx-ord">${head}</section>`;
+  return `<section class="bx-ord open${big ? " big" : ""}">${head}<div class="bx-meta">${o.num ? `Number on the box <b>${esc(o.num)}</b> · ${trackLinks(o.tracking)}` : "Wizards has not shipped this one yet."}${bxChargeHTML(o) ? ` · ${bxChargeHTML(o)}` : ""}</div>${bxListHTML(o)}${o.done ? "" : `<div class="bx-meta mut">Tick each item as you take it out of the box. When all ${o.rows.length} are ticked, this order moves to the Archive.</div>`}</section>`;
+}
+function bxFill(){
+  const B = SL.box, all = bxOrders(), q = (B.q || "").replace(/\D/g, "");
+  const coming = all.filter(o => !o.done), shipped = coming.filter(o => o.num).sort((a, b) => a.date.localeCompare(b.date) || a.order.localeCompare(b.order)), wait = coming.filter(o => !o.num).sort((a, b) => a.date.localeCompare(b.date));
+  const arch = all.filter(o => o.done).sort((a, b) => (b.recd || b.date).localeCompare(a.recd || a.date));
+  const hits = q.length >= 2 ? all.filter(o => (o.num && o.num.endsWith(q)) || o.order.endsWith(q)).sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)) : [];
+  B.hit = hits.length === 1 ? hits[0].key : "";
+  $("#bxFound").innerHTML = q.length < 2 ? "" : !hits.length ? `<p class="bx-none">No box with a number ending in <b>${esc(q)}</b>. Check the digits on the label again${shipped.length ? ` - the boxes on the way end in ${shipped.map(o => "…" + esc(o.num.slice(-4))).join(", ")}` : ""}.</p>`
+    : hits.length === 1 ? bxOrderHTML(hits[0], true, true) : `<p class="bx-none">${hits.length} orders end in ${esc(q)} - type one more digit, or pick it:</p>` + hits.map(o => bxOrderHTML(o, B.open.has(o.key))).join("");
+  const notCh = coming.flatMap(o => o.lines).filter(l => !isCharged(l)), due = notCh.map(l => l.charge_due || "").filter(Boolean).sort()[0];
+  $("#bxComing").innerHTML = `<h3 class="bx-h">Everything Still Coming <span>${coming.length}</span></h3><p class="sub" style="margin:0 0 10px">${shipped.length} shipped, ${wait.length} not shipped yet. Boxes on the way are first, by the last 4 digits on the label.${notCh.length ? ` <span class="bx-warn">Not charged yet: ${money(notCh.reduce((a, l) => a + (+l.cost || 0), 0))} on ${new Set(notCh.map(l => l.account + "|" + l.order)).size} order${new Set(notCh.map(l => l.account + "|" + l.order)).size === 1 ? "" : "s"}${due ? `, next charge ${esc(shortDay(due))}` : ""}.</span>` : ""}</p>`
+    + (coming.length ? shipped.concat(wait).filter(o => o.key !== B.hit).map(o => bxOrderHTML(o, B.open.has(o.key))).join("") : '<p class="empty">Nothing on the way. Every order has been checked in.</p>');
+  $("#bxArchive").innerHTML = `<details class="bx-arch"${B.arch ? " open" : ""}><summary><b>Archive</b> <span class="mut">${arch.length} finished order${arch.length === 1 ? "" : "s"}. Everything in them was checked in.</span></summary>${B.arch ? arch.slice(0, B.archN).map(o => bxOrderHTML(o, B.open.has(o.key))).join("") + (arch.length > B.archN ? `<div class="row" style="justify-content:center;margin-top:8px"><button class="btn ghost small" type="button" id="bxArchMore">Show More</button></div>` : "") : ""}</details>`;
+  const d = $("#bxArchive details"); if (d) d.addEventListener("toggle", () => { if (B.arch !== d.open){ B.arch = d.open; bxFill(); } });
+  const m = $("#bxArchMore"); if (m) m.addEventListener("click", () => { B.archN += 40; bxFill(); });
+}
+function renderSLBox(){
+  const box = $("#slBox"); if (!box || !SL.orders) return;
+  const B = SL.box || (SL.box = {q: "", open: new Set(), arch: false, archN: 40, hit: ""});
+  if (!$("#bxQ")){
+    box.innerHTML = `<section class="bx-look"><label for="bxQ">Last 4 Digits on the Box</label><div class="row" style="gap:14px"><input id="bxQ" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="0000" value="${esc(B.q)}"><span class="bx-hint">Type the end of the number printed on the shipping label. The order it belongs to opens right here.</span></div></section>
+      <div id="bxFound"></div><div id="bxComing"></div><div id="bxArchive"></div>`;
+    $("#bxQ").addEventListener("input", e => { B.q = e.target.value; bxFill(); });
+    box.addEventListener("click", e => {
+      const c = e.target.closest("[data-bxcharge]"); if (c){ e.preventDefault(); const o = bxOrders().find(x => x.key === c.dataset.bxcharge); if (o) setCharged(o.lines.filter(l => !isCharged(l)), true); return; }
+      const h = e.target.closest("[data-bxopen]"); if (!h || e.target.closest("a, button, input")) return; const k = h.dataset.bxopen; if (k === B.hit) return; B.open.has(k) ? B.open.delete(k) : B.open.add(k); bxFill(); });
+    box.addEventListener("change", e => { const x = e.target.closest("[data-bxmark]"); if (!x) return; x.checked ? markReceived(x.dataset.bxmark) : unmarkReceived(x.dataset.bxmark); setTimeout(bxFill, 0); });
+  }
+  bxFill();
+}
 function renderSLOrders(){
-  SL._groups = {}; renderSLDays(); renderSLArchive();
+  SL._groups = {}; renderSLDays(); renderSLArchive(); renderSLBox();
   if (!SL.ordersOpen || !$("#oTable")) return;
   const rows = slOrderRows(), groups = slGroups(rows);
   $("#oCount").textContent = `${groups.length} items · ${rows.length} order lines`;
@@ -6884,6 +6959,12 @@ function renderCOLList(){
     rows = out.sort((a, b) => (b.value || 0) - (a.value || 0));
   }
   if (v === "recent"){   // each entry stays its own tile here - but it knows every copy you own of that card
+    // ...except the same card (same condition) added the same day: one tile with the count (two Great Whale LP entries read as "LP, own 3" twice)
+    const day = new Map();
+    rows = rows.filter(i => { if (i.kind !== "card" || !i.row) return true; const k = colCardKey(i.row) + "|" + colNewest(i) + "|" + (i.ordered ? "o" : ""), a = day.get(k);
+      if (!a){ day.set(k, i); return true; }
+      a.left += i.left; a.cost_left = (a.cost_left || 0) + (i.cost_left || 0); a.value = a.value == null && i.value == null ? null : Math.round(((a.value || 0) + (i.value || 0)) * 100) / 100;
+      if (a.cost_each !== i.cost_each) a.cost_each = -1; return false; });
     const all = new Map(); colAll().forEach(i => { if (i.kind !== "card" || !i.row || i.ordered || !i.left) return; const k = colCardKey(i.row); (all.get(k) || all.set(k, []).get(k)).push(i); });
     rows.forEach(i => { if (i.kind !== "card" || !i.row) return; const l = all.get(colCardKey(i.row)) || []; if (l.length > 1){ i.allLots = l.slice().sort((a, b) => (b.idx ?? -1) - (a.idx ?? -1)); i.own = l.reduce((t, x) => t + x.left, 0); } });
   }
