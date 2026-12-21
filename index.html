@@ -6964,6 +6964,17 @@ document.addEventListener("click", e => {
   if (b.dataset.ebsealed){ if (!SL.data && typeof loadSL === "function") loadSL(); return openSDEdit(null, {product: o.title, cost_each: String(numOrNull(o.total) || numOrNull(o.price) || ""), acquired: o.date || todayAZ(), source: "eBay", notes: ebayNote(o), qty: String(Math.max(1, parseInt(o.qty) || 1))}); }
   COL.rec.push({line_id: ebaySkipKey(o), qty: "0", date: todayAZ()}); markDirty("collection"); toast("Left out. It won't be offered again.", 3500); renderColWaiting();
 });
+// what this line cost: the order's total when it is the only item, else its own price x quantity
+function ebayPaid(o){
+  const alone = (COL.ebay || []).filter(x => x.order === o.order).length < 2;
+  return (alone && numOrNull(o.total)) || (numOrNull(o.price) || 0) * (parseInt(o.qty, 10) || 1);
+}
+// a nudge against double entry: how many copies of the card named in the title the desk already holds
+function ebayOwnHint(o){
+  const n = ebayGuessName(o); if (!n) return "";
+  const have = COL.inv.filter(r => r.name === n && !/^(sold|gone)$/i.test(r.status || "")).reduce((a, r) => a + (parseInt(r.qty, 10) || 0), 0);
+  return have ? `<div class="mut" style="font-size:12px;color:var(--warn,#b45309)">You already have ${have} ${esc(n)} in the desk - check it is not this one before adding.</div>` : "";
+}
 // not received yet: eBay buys still "Ordered" + Secret Lair orders that shipped but aren't marked received
 function renderColWaiting(){
   const box = $("#colWaiting"); if (!box) return;
@@ -6971,7 +6982,7 @@ function renderColWaiting(){
   const sl = COL.binder ? [] : (SL.orders && SL.orders.lines || []).filter(l => !l.dead && /shipped|delivered/i.test(l.status) && !isReceived(l));
   const mail = COL.binder || READONLY ? [] : ebayPending();
   const mailHTML = mail.length ? `<details class="panel cv-wait" style="border-left:4px solid var(--accent)" open><summary><b>🛒 Bought on eBay, not in the desk yet (${mail.length})</b> <span class="mut" style="font-size:12px">- from your eBay order emails. Add each one, or leave it out.</span></summary>
-    <div class="bdl-list" style="margin-top:8px;max-height:360px;overflow:auto">${mail.map(o => `<div class="bdl-row" style="flex-wrap:wrap;cursor:default"><span style="flex:1 1 260px;min-width:0"><a href="https://www.ebay.com/itm/${esc(o.item_id)}" target="_blank" rel="noopener"><b>${esc(o.title)}</b></a> <span class="mut">· paid ${money(numOrNull(o.total) || numOrNull(o.price))} · ${esc(o.seller || "")} · ${esc(o.date || "")}</span></span>
+    <div class="bdl-list" style="margin-top:8px;max-height:360px;overflow:auto">${mail.map(o => `<div class="bdl-row" style="flex-wrap:wrap;cursor:default"><span style="flex:1 1 260px;min-width:0"><a href="https://www.ebay.com/itm/${esc(o.item_id)}" target="_blank" rel="noopener"><b>${esc(o.title)}</b></a> <span class="mut">· paid ${money(ebayPaid(o))} · ${esc(o.seller || "")} · ${esc(o.date || "")}</span>${ebayOwnHint(o)}</span>
       <span style="white-space:nowrap"><span class="btn small" role="button" data-ebcard="${esc(o.item_id)}">Add as Card</span> <span class="btn ghost small" role="button" data-ebsealed="${esc(o.item_id)}">Add as Sealed</span> <span class="btn ghost small" role="button" data-ebskip="${esc(o.item_id)}" title="Not a card or sealed product for the desk">Leave Out</span></span></div>`).join("")}</div></details>` : "";
   if (!ebay.length && !sl.length){ box.innerHTML = mailHTML; return; }
   const row = (name, sub, btn) => `<div class="bdl-row"><span><b>${esc(name)}</b> <span class="mut">${sub}</span></span><span style="margin-left:auto;white-space:nowrap">${btn}</span></div>`;
