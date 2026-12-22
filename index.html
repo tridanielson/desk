@@ -2520,9 +2520,14 @@ const tpBtn = (d, tile) => { let t; try{ t = tcgFor(d); }catch(e){ return ""; } 
   const tip = `TCGplayer: ${t.name} copies of this printing`;
   return tile ? `<span class="sf-link tp-link" role="link" tabindex="0" data-sf="${esc(t.u)}" title="${esc(tip)}" aria-label="${esc(tip)}">${TP_ICON}</span>`
               : `<a class="sf-link tp-link" href="${esc(t.u)}" target="_blank" rel="noopener" title="${esc(tip)}" aria-label="${esc(tip)}">${TP_ICON}</a>`; };
-const sfBtn = (d, tile) => { const u = sfLinkFor(d); if (!u) return tpBtn(d, tile); const im = sfImgFor(d);
+const PC_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><mask id="pcM"><rect width="16" height="16" fill="#fff"/><path d="M10.6 5.9A3 3 0 1 0 10.6 10.1" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round"/></mask><circle cx="8" cy="8" r="7" fill="currentColor" mask="url(#pcM)"/></svg>';
+// the C next to the P: this card and set on PriceCharting, which lists actual sold prices (a link only - the desk reads nothing from it)
+const pcBtn = (d, tile) => { if (!d || !d.card) return ""; const u = priceChartingLink(d.card), tip = "PriceCharting: what this card has actually sold for";
+  return tile ? `<span class="sf-link tp-link" role="link" tabindex="0" data-sf="${esc(u)}" title="${esc(tip)}" aria-label="${esc(tip)}">${PC_ICON}</span>`
+              : `<a class="sf-link tp-link" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(tip)}" aria-label="${esc(tip)}">${PC_ICON}</a>`; };
+const sfBtn = (d, tile) => { const u = sfLinkFor(d); if (!u) return tpBtn(d, tile) + pcBtn(d, tile); const im = sfImgFor(d);
   return (tile ? `<span class="sf-link" role="link" tabindex="0" data-sf="${esc(u)}" data-sfimg="${esc(im)}" data-sfname="${esc(d.card)}">${SF_ICON}</span>`
-              : `<a class="sf-link" href="${esc(u)}" target="_blank" rel="noopener" data-sfimg="${esc(im)}" data-sfname="${esc(d.card)}">${SF_ICON}</a>`) + tpBtn(d, tile); };
+              : `<a class="sf-link" href="${esc(u)}" target="_blank" rel="noopener" data-sfimg="${esc(im)}" data-sfname="${esc(d.card)}">${SF_ICON}</a>`) + tpBtn(d, tile) + pcBtn(d, tile); };
 // hover (computer): show the card; click opens Scryfall. Tap (phone): show the card with an "Open on Scryfall" button.
 const SF_HOVER = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
 function sfPop(){ let p = document.getElementById("sfPop"); if (!p){ p = document.createElement("div"); p.id = "sfPop"; document.body.appendChild(p); } return p; }
