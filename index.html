@@ -888,7 +888,7 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
   <div class="panel connect">
     <h2>Setup &amp; Status</h2>
     <p class="sub" id="connStatus">Connecting…</p>
-    <p class="mut" style="font-size:12px;margin:-4px 0 8px">Page version: <b id="pageVer">Nov 20, 06:02 AM</b></p>
+    <p class="mut" style="font-size:12px;margin:-4px 0 8px">Page version: <b id="pageVer">Dec 22, 10:25 AM</b></p>
     <div class="panel owner-only" style="margin-top:14px"><b>Hours Invested</b><div id="hoursBody"><p class="mut loadmsg">Loading…</p></div></div>
     <div class="panel scroll" style="margin-top:14px"><b>Last Updates</b><div id="runsBody" style="margin-top:6px"><p class="mut loadmsg">Loading…</p></div>
       <div class="row owner-only" style="margin-top:8px"><button class="btn ghost small" id="runBtn" disabled title="Optional - prices refresh every morning and eBay deals every 3 hours on their own. This runs both right now (uses eBay searches; asks first).">Run a Scan Now</button><span class="mut" style="font-size:12px">Optional - everything updates on its own.</span></div></div>
@@ -1888,7 +1888,7 @@ const SETTINGS = [
     ["prefer_min_grade", "Minimum Grade (Graded Cards)", "num", 0, "1-10. 0 = any."]]},
   {sec: "deals", title: "What the eBay scanner catches", fields: [
     ["default_deal_pct", "Deal Threshold %", "num", 20, "How far under fair value a listing must be (price + shipping)."],
-    ["stock_cheap_pct", "Stock Photo: Cheap Even Blind At (% Off)", "num", 50, "Stock-photo listings never ring your phone. At or past this % under fair value they get a 💰 Cheap Even Blind tag in the Stock Photo bucket."],
+    ["stock_cheap_pct", "Stock Photo: Cheap Even Blind At (% Off)", "num", 50, "Stock-photo listings ring your phone only from established sellers (1,000+ reviews, 99%+ positive). At or past this % under fair value they get a 💰 Cheap Even Blind tag in the Stock Photo bucket."],
     ["min_market_value", "Only Scan Cards Worth at Least ($)", "num", 20, "Raise this to scan fewer, pricier cards."],
     ["max_cards_per_scan", "Max Cards per Scan", "num", 400, "Bigger lists rotate across scans. eBay allows about 5,000 searches a day."],
     ["include_auctions", "Include Auctions", "bool", true, "Only auctions ending soon are alerted."],
@@ -3578,11 +3578,12 @@ function openDealFromHash(){
   const m = (location.hash || "").match(/^#deal=(\d{9,})/); if (!m || READONLY) return false;
   const d = S.deals.find(x => itemId(x) === m[1]);
   if (!d){   // opened from a phone alert: the sniper's newest find may not be on the desk yet - fetch the live finds once, then look again
-    if (!openDealFromHash._tried){ openDealFromHash._tried = m[1]; toast("Loading the newest finds…", 4000);
-      (async () => { try{ await pollLive(true); }catch(e){} setTimeout(() => { openDealFromHash(); }, 300); })(); return true; }
-    openDealFromHash._tried = "";
+    const n = openDealFromHash._id === m[1] ? openDealFromHash._n || 0 : 0;   // up to 4 looks, a few seconds apart
+    if (n < 4){ openDealFromHash._id = m[1]; openDealFromHash._n = n + 1; if (!n) toast("Loading the newest finds…", 12000);
+      (async () => { if (n) await new Promise(r => setTimeout(r, 4000)); try{ await pollLive(true); }catch(e){} setTimeout(() => { openDealFromHash(); }, 300); })(); return true; }
+    openDealFromHash._n = 0;
     toastHTML(`That deal isn't on the desk yet. <a href="https://www.ebay.com/itm/${m[1]}?nordt=true" target="_blank" rel="noopener">Open it on eBay</a>`, 10000); return true; }
-  openDealFromHash._tried = "";
+  openDealFromHash._n = 0;
   switchTab("deals"); const go = () => FB.loaded ? openReview(d) : setTimeout(go, 400); go(); return true;
 }
 window.addEventListener("hashchange", () => openDealFromHash());
