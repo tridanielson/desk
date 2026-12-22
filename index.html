@@ -4860,7 +4860,14 @@ function isVintageDeal(d){   // the card's set release year (dashboard yr), or w
   return !!d && d.fair_src === "vintage";
 }
 const learnedOf = d => { const m = /^learned:([\d.]+):(\d+)/.exec((d && d.fair_src) || ""); return m ? {share: +m[1], n: +m[2]} : null; };
-const condTable = (c, d) => { const vin = d && isVintageDeal(d), v = parseFloat(((vin ? S.ini.conditions_vintage : S.ini.conditions) || {})[c]); return v > 0 ? v : (vin ? DEF_MULT_V : DEF_MULT)[c]; };
+// played vintage keeps more of its value the more the card is worth (deals.py vintage_by_price): the table up to $50 of Near Mint, VINTAGE_HIGH from $500, sliding between
+const VINTAGE_HIGH = {LP: .84, MP: .72, HP: .66, DMG: .45};
+function vintageByPrice(c, base, d){
+  const top = VINTAGE_HIGH[c], nm = +((floorCard(d) || {}).p ?? 0) || +d.market || 0, V = S.ini.conditions_vintage || {}, lo = +V.scale_from || 50, hi = +V.scale_to || 500;
+  if (!top || top <= base || !(nm > lo) || hi <= lo) return base;
+  return +(base + Math.min(1, Math.log(nm / lo) / Math.log(hi / lo)) * (top - base)).toFixed(4);
+}
+const condTable = (c, d) => { const vin = d && isVintageDeal(d), v = parseFloat(((vin ? S.ini.conditions_vintage : S.ini.conditions) || {})[c]), base = v > 0 ? v : (vin ? DEF_MULT_V : DEF_MULT)[c]; return vin ? vintageByPrice(c, base, d) : base; };
 const condMult = (c, d) => { const L = learnedOf(d);
   if (L && c === condCode(d.condition)){ const i = COND_LIST.indexOf(c), up = i > 0 ? condTable(COND_LIST[i - 1], d) : null, dn = i >= 0 && i < COND_LIST.length - 1 ? condTable(COND_LIST[i + 1], d) : null;
     return Math.max(dn || 0, Math.min(up || 9, L.share)); }   // this card's own share, learned from eBay listings - kept between its neighbours (MP never above LP)
@@ -9646,8 +9653,15 @@ const LOOKALIKE_SETS = ["2ED", "LEA", "LEB", "ARN", "ATQ", "LEG", "DRK", "3ED", 
   "4ED", "CHR", "ICE", "HML", "ALL", "MIR", "VIS", "5ED", "WTH", "TMP", "STH", "EXO", "USG", "ULG", "6ED", "UDS", "MMQ", "NEM", "PCY", "INV", "PLS", "7ED", "APC", "ODY", "TOR", "JUD", "ONS", "LGN", "SCG", "8ED", "MRD", "DST", "5DN", "POR", "P02", "PTK"];
 // FLIP: a deal on an Auto List card you don't need - what you'd clear reselling it fast ([flip] / [fees] in settings.ini)
 const flipOn = () => !/^(no|false|0)$/i.test(String((S.ini.flip || {}).enabled ?? "yes"));
+// Alpha / Beta / Unlimited cards worth $50+ are bought to keep even when owned (trade stock): judged at the deal %, never as flips
+function isKeeper(d){
+  const F = S.ini.flip || {}, sets = String(F.keep_sets || "lea, leb, 2ed").toLowerCase().split(",").map(x => x.trim()), m = /\[([A-Za-z0-9]+)\]/.exec(d.card || "");
+  const nm = +((floorCard(d) || {}).p ?? 0) || +d.market || 0;
+  return !!m && sets.includes(m[1].toLowerCase()) && nm >= (+F.keep_from || 50);
+}
 function isFlipDeal(d){
   if (!flipOn() || d.need || /^Need: /.test(d.group || "")) return false;
+  if (isKeeper(d)) return false;
   if (d.flip !== undefined && d.flip !== "") return true;
   const g = String(d.group || "").trim(); return !!g && (S.rules || []).some(r => String(r.label || "").trim() === g);
 }
