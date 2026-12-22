@@ -2365,7 +2365,7 @@ function snipe(d){   // EZ sniper's Snapper: opens with the item number and eBay
   const id = itemId(d), amt = (+d.max_bid).toFixed(2);
   const url = "https://www.ezsniper.com/snapper.php3?url=" + encodeURIComponent("https://www.ebay.com/itm/" + id);
   try{ navigator.clipboard && navigator.clipboard.writeText(amt).catch(() => {}); }catch(e){}
-  const w = window.open(url, "_blank");   // a full browser tab (Josh, Dec 22 2026), not a small pop-up window
+  const w = window.open(url, "Snapper", "width=520,height=420,resizable=yes,scrollbars=yes");   // the small window (Josh tried a full tab Dec 22 2026 and wanted this back)
   if (!w) location.href = url;   // pop-ups blocked: open it here instead
   setSnipe(d, amt);
   toast(`EZ sniper: item ${id} is filled in. Max bid $${amt} is copied - paste it into Max Bid and press Snipe! Marked 🎯 on the deal (tap ✕ if you didn't set it).`, 10000);
