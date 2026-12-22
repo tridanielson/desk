@@ -2819,6 +2819,12 @@ const stockWhy = d => notStockByYou(d) ? "" : d.stock || (d.photo_kind === "stoc
 const isStock = d => !!stockWhy(d);
 const stockPct = () => +((S.ini.deals || {}).stock_cheap_pct ?? 50);
 const stockCheap = d => isStock(d) && +d.discount_pct >= stockPct();
+// the "last N days" window is for deals that are over: one eBay confirmed still for sale in the last 7 days stays on the page however old it is
+function stillForSale(d){
+  if (isEnded(d) || !d.status_at) return false;
+  const t = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(d.status_at) ? d.status_at : d.status_at + "Z");
+  return t >= Date.now() - 7 * 86400000;
+}
 function renderDeals_(){
   fillSetFilter();
   const days = +$("#dDays").value, min = +$("#dMin").value || 0, onlyBuy = $("#dBuy").checked, hideSus = $("#dSus").checked, q = $("#dSearch").value.trim().toLowerCase();
@@ -2828,7 +2834,7 @@ function renderDeals_(){
   const removed = d => d.ai_verdict === "reject" || !!d.hidden;
   const why = view && $("#dWhy") ? $("#dWhy").value : "", byF = view && $("#dBy") ? $("#dBy").value : "";
   if ($("#dWhy")){ $("#dWhy").hidden = !view; $("#dBy").hidden = !view; }
-  const rows = S.deals.filter(d => (view === "all" || (view === "only" ? removed(d) : !removed(d))) && (!why || (whyKind(d) || {}).cat === why) && (!byF || (whyKind(d) || {}).by === byF) && (!sg || (sg === "hide" ? !isSigned(d) : isSigned(d))) && (!stk || (stk === "only" ? isStock(d) : !isStock(d))) && (when(d) >= cutoff || (q && !isEnded(d))) && (+d.discount_pct >= min || d._adj) && (!onlyBuy || d.below_buylist) && (!hideSus || !d.suspicious) && (!q || d.card.toLowerCase().includes(q)) && dealExtraOK(d))
+  const rows = S.deals.filter(d => (view === "all" || (view === "only" ? removed(d) : !removed(d))) && (!why || (whyKind(d) || {}).cat === why) && (!byF || (whyKind(d) || {}).by === byF) && (!sg || (sg === "hide" ? !isSigned(d) : isSigned(d))) && (!stk || (stk === "only" ? isStock(d) : !isStock(d))) && (when(d) >= cutoff || (q && !isEnded(d)) || stillForSale(d)) && (+d.discount_pct >= min || d._adj) && (!onlyBuy || d.below_buylist) && (!hideSus || !d.suspicious) && (!q || d.card.toLowerCase().includes(q)) && dealExtraOK(d))
     .sort((a, b) => (DSORT.k ? 0 : isNewDeal(b) - isNewDeal(a)) || dealCompare(a, b) || (!DSORT.k && $("#dType") && /auction|sniped/.test($("#dType").value) ? (endAt(a) ?? 9e15) - (endAt(b) ?? 9e15) : 0) || (prefOK(b) - prefOK(a)) || b.found_at.localeCompare(a.found_at));
   if (DFREEZE.order){   // hold the order you were looking at
     const O = DFREEZE.order, inRows = new Set(rows), byUrl = new Map(S.deals.map(d => [d.url, d]));
