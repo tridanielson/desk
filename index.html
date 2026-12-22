@@ -1916,7 +1916,7 @@ const SETTINGS = [
     ["min_return_pct", "Flip: And at Least This % Return", "num", 40, "Profit as a % of what you pay - keeps big, thin flips (risky to hold) quiet."],
     ["quick_sale_pct", "Flip: Resell Price (% of Fair Value)", "num", 90, "Profit is worked out at a price that sells fast, not at full fair value - cash back quickly matters more than the last dollar."],
     ["ship_out", "Flip: Your Shipping Cost to Resell ($)", "num", 5, "Bubble mailer, tracking, top loader."],
-    ["buy_tax_pct", "Flip: Sales Tax You Pay When Buying (%)", "num", 8.6, "eBay adds your local sales tax to what you buy (Phoenix is about 8.6%). 0 if you buy tax-exempt for resale."],
+    ["buy_tax_pct", "Flip: Sales Tax You Pay When Buying (%)", "num", 9.1, "eBay adds your local sales tax to what you buy (Phoenix is 9.1% of the item price - shipping is not taxed). 0 if you buy tax-exempt for resale."],
     ["income_tax_pct", "Flip: Income Tax on Profit (%)", "num", 0, "Taken off the profit before it's compared with the bar. 0 = judge profit before income tax."]]},
   {sec: "alerts", title: "Phone alerts: MUST BUY deals", fields: [
     ["must_buy_saving", "MUST BUY: Save at Least ($)", "num", 30, "Only deals this far under fair value (in dollars) count as MUST BUY - they ring your phone (how loud: the 🔔 menu)."],
@@ -9677,10 +9677,10 @@ function isFlipDeal(d){
 function flipProfit(d){
   const F = S.ini.flip || {}, E = S.ini.fees || {}, num = (v, x) => (v === undefined || v === "" || isNaN(+v)) ? x : +v;
   const sell = (+d.fair || 0) * num(F.quick_sale_pct, 90) / 100;
-  const pre = sell - sell * (1 + num(E.sales_tax_pct, 8) / 100) * num(E.ebay_fee_pct, 13.6) / 100 - num(E.ebay_order_fee, 0.4) - num(F.ship_out, 5) - (+d.total || 0) * (1 + num(F.buy_tax_pct, 8.6) / 100);
+  const pre = sell - sell * (1 + num(E.sales_tax_pct, 8) / 100) * num(E.ebay_fee_pct, 13.6) / 100 - num(E.ebay_order_fee, 0.4) - num(F.ship_out, 5) - (+d.total || 0) * (1 + num(F.buy_tax_pct, 9.1) / 100);
   return pre > 0 ? pre * (1 - num(F.income_tax_pct, 0) / 100) : pre;   // sales tax you pay buying it; income tax only on a profit
 }
-function flipRings(d){ const F = S.ini.flip || {}, p = flipProfit(d), t = (+d.total || 0) * (1 + (F.buy_tax_pct === undefined || F.buy_tax_pct === "" ? 8.6 : +F.buy_tax_pct) / 100);
+function flipRings(d){ const F = S.ini.flip || {}, p = flipProfit(d), t = (+d.total || 0) * (1 + (F.buy_tax_pct === undefined || F.buy_tax_pct === "" ? 9.1 : +F.buy_tax_pct) / 100);
   return p >= (+F.min_profit || 50) && t > 0 && p / t * 100 >= (F.min_return_pct === undefined || F.min_return_pct === "" ? 40 : +F.min_return_pct); }
 function flipChip(d){ if (!isFlipDeal(d)) return ""; const p = flipProfit(d);
   return `<span class="flag${p > 0 ? " buy" : ""}" title="Flip: about ${money(Math.max(p, 0))} profit reselling it fast (${esc(String((S.ini.flip || {}).quick_sale_pct || 90))}% of fair value) after buying tax, eBay fees and shipping">💵 ${p > 0 ? "FLIP +" + money(p) : "no flip profit"}</span> `; }
