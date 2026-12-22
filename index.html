@@ -781,6 +781,7 @@ header{background:var(--bar);border-bottom:0;color:#F4F6F3;--panel:#10263F;--ink
 .bx-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:11px 14px;cursor:pointer;min-height:44px;box-sizing:border-box}.bx-ord.open .bx-head{background:var(--soft)}
 .bx-id{flex:0 0 190px;font-size:15px}.bx-last4{font-size:18px;letter-spacing:.03em;font-variant-numeric:tabular-nums}.bx-what{flex:2 1 240px;min-width:0}.bx-state{flex:0 0 auto;font-size:14px}.bx-charge{flex:1 0 100%;font-size:14px;padding-left:206px;box-sizing:border-box}@media (max-width:640px){.bx-charge{padding-left:0}}
 .bx-meta{padding:9px 14px;border-top:1px solid var(--line);font-size:13.5px}.bx-bundle{padding:9px 14px 4px;border-top:1px solid var(--line);font-weight:700;font-size:13.5px}
+.bx-item.inb{margin-left:18px;padding-left:22px;border-left:4px solid var(--accent,#c9a227)}.bx-bundle{border-left:4px solid var(--accent,#c9a227);margin-left:18px}.bx-sep{padding:9px 14px 4px;border-top:1px solid var(--line);font-weight:700;font-size:13.5px}
 .bx-item{display:flex;align-items:center;gap:14px;padding:8px 14px 8px 18px;border-top:1px solid var(--line);min-height:44px;box-sizing:border-box;cursor:pointer;font-size:16px}
 .bx-item input{flex:none;width:26px;height:26px;accent-color:var(--up, #0B7A4B);cursor:pointer}.bx-item .bx-name{flex:1 1 auto;min-width:0;font-weight:700}.bx-item.on .bx-name{font-weight:400;color:var(--muted);text-decoration:line-through}
 .bx-h{font-size:22px;margin:26px 0 2px;padding-bottom:6px;border-bottom:3px solid var(--ink)}.bx-h span{font-weight:400;color:var(--muted)}.bx-warn{color:color-mix(in srgb,#C77700 68%,var(--ink));font-weight:600}.bx-none{margin:4px 2px 16px}
@@ -5965,13 +5966,13 @@ function bxOrders(){
 }
 function bxListHTML(o){
   const ro = READONLY || !COL.loaded, short = n => String(n || "").replace(/^Secret Lair x /i, "");
-  const row = (inner, on, name, qty, note) => `<label class="bx-item${on ? " on" : ""}">${inner}<span class="bx-name">${esc(short(name))}${note ? ` <span class="mut">${note}</span>` : ""}</span><b>×${qty}</b></label>`;
+  const row = (inner, on, name, qty, note, inb) => `<label class="bx-item${on ? " on" : ""}${inb ? " inb" : ""}">${inner}<span class="bx-name">${esc(short(name))}${note ? ` <span class="mut">${note}</span>` : ""}</span><b>×${qty}</b></label>`;
   let last = null;
   return o.rows.map(r => { const l = r.l;
     if (r.c){ const head = last !== l ? `<div class="bx-bundle">${esc(short(l.product))} <span class="mut">· ${l.components.length} drops inside</span></div>` : ""; last = l;
-      return head + row(`<input type="checkbox" data-comp="${esc(l.line_id)}" data-ck="${r.k}"${r.on ? " checked" : ""}${ro ? " disabled" : ""}>`, r.on, r.c.name, (r.c.n || 1) * (+l.qty || 1), ""); }
-    last = null; const got = recQty(l), q = +l.qty || 1;
-    return row(`<input type="checkbox" data-bxmark="${esc(l.line_id)}"${r.on ? " checked" : ""}${ro || (r.on && !canUndo(l)) ? " disabled" : ""}>`, r.on, l.product, q, (/foil/i.test(l.finish || "") && !/foil/i.test(l.product) ? "Foil" : "") + (got && got < q ? ` ${got} of ${q} in` : "")); }).join("");
+      return head + row(`<input type="checkbox" data-comp="${esc(l.line_id)}" data-ck="${r.k}"${r.on ? " checked" : ""}${ro ? " disabled" : ""}>`, r.on, r.c.name, (r.c.n || 1) * (+l.qty || 1), "", true); }
+    const sep = last ? `<div class="bx-sep">Also in This Box <span class="mut">· not part of the bundle</span></div>` : ""; last = null; const got = recQty(l), q = +l.qty || 1;
+    return sep + row(`<input type="checkbox" data-bxmark="${esc(l.line_id)}"${r.on ? " checked" : ""}${ro || (r.on && !canUndo(l)) ? " disabled" : ""}>`, r.on, l.product, q, (/foil/i.test(l.finish || "") && !/foil/i.test(l.product) ? "Foil" : "") + (got && got < q ? ` ${got} of ${q} in` : "")); }).join("");
 }
 function bxChargeHTML(o){   // on the line you see without opening the order: what Wizards has not charged yet, and the button for when your card shows it
   const open = o.lines.filter(l => !isCharged(l)); if (!open.length || o.done) return "";
