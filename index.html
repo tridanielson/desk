@@ -5986,6 +5986,10 @@ function bxFill(){
   const arch = all.filter(o => o.done).sort((a, b) => (b.recd || b.date).localeCompare(a.recd || a.date));
   const hits = q.length >= 2 ? all.filter(o => (o.num && o.num.endsWith(q)) || o.order.endsWith(q)).sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)) : [];
   B.hit = hits.length === 1 ? hits[0].key : "";
+  if (hits.length === 1 && !hits[0].done) B.live = hits[0].key;
+  else if (hits.length === 1 && B.live === hits[0].key){   // the box you were checking in is now all ticked: clear it away, ready for the next box
+    B.live = ""; B.q = ""; const i = $("#bxQ"); if (i) i.value = "";
+    toast(`Order #${hits[0].order} is all checked in. It moved to the Archive.`, 5000); return bxFill(); }
   $("#bxFound").innerHTML = q.length < 2 ? "" : !hits.length ? `<p class="bx-none">No box with a number ending in <b>${esc(q)}</b>. Check the digits on the label again${shipped.length ? ` - the boxes on the way end in ${shipped.map(o => "…" + esc(o.num.slice(-4))).join(", ")}` : ""}.</p>`
     : hits.length === 1 ? bxOrderHTML(hits[0], true, true) : `<p class="bx-none">${hits.length} orders end in ${esc(q)} - type one more digit, or pick it:</p>` + hits.map(o => bxOrderHTML(o, B.open.has(o.key))).join("");
   const notCh = coming.flatMap(o => o.lines).filter(l => !isCharged(l)), due = notCh.map(l => l.charge_due || "").filter(Boolean).sort()[0];
