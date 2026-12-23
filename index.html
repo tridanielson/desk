@@ -3990,19 +3990,20 @@ function openReview(d){
 const SNL = {map: null, fast: {}};
 /* Loupe's answers from the watcher on the home PC (seconds after a sniper find) arrive with the live deals; they fill in
    only where the regular scan's answer isn't there yet. Returns true when a deal on the page gained one. */
-/* A sniper find Loupe calls a different printing comes off the Deals list, the way the 3-hour scan already does it for its
+/* Called from applyMyReview (the one place a deal's hidden state is worked out, on every draw).
+   A sniper find Loupe calls a different printing comes off the Deals list, the way the 3-hour scan already does it for its
    own finds - when Loupe read the card's number, or its match is clear (margin 0.2+). A closer call stays, marked to check.
    Your own answer on the listing (good, or unhide) always wins. */
 function loupeHides(d){
   if (d.hidden || d.photo_says !== "other" || !(d.photo_read || +d.photo_margin >= 0.2)) return;
   const f = typeof lastFB === "function" ? (lastFB(d) || {}).verdict : "";
   if (f === "unhide" || f === "good" || f === "bought") return;
-  d.hidden = "it's a different version of the card"; d.hidden_by = "auto";
+  d.hidden = "it's a different version of the card"; d.hidden_by = "auto"; d.hidden_cat = "edition";
   d.hidden_detail = d.hidden_detail || ("Loupe: the photo shows " + (d.photo_read || d.photo_pick || "another printing"));
 }
 function applyFastLoupe(fast){ fast = fast || {}; SNL.fast = fast; let hit = false;
-  S.deals.forEach(d => { const x = fast[itemId(d)]; if (x && !d.photo_says && !d.photo_read){ Object.assign(d, x); hit = true; } if (d.source === "sniper" && !d.hidden && d.photo_says === "other"){ loupeHides(d); hit = hit || !!d.hidden; } }); return hit; }
-function applySniperLoupe(rows){ if (!SNL.map) return; (rows || S.deals).forEach(d => { const x = SNL.map[itemId(d)]; if (x && !d.photo_says && !d.photo_read) Object.assign(d, x); if (d.source === "sniper") loupeHides(d); }); }
+  S.deals.forEach(d => { const x = fast[itemId(d)]; if (x && !d.photo_says && !d.photo_read){ Object.assign(d, x); hit = true; } }); return hit; }
+function applySniperLoupe(rows){ if (!SNL.map) return; (rows || S.deals).forEach(d => { const x = SNL.map[itemId(d)]; if (x && !d.photo_says && !d.photo_read) Object.assign(d, x); }); }
 function loadSniperLoupe(){
   if (GUESTVIEW() || !GH.readFiles) return;
   GH.readFiles(["data/sniper_loupe.json"]).then(f => { try{ SNL.map = JSON.parse((f["data/sniper_loupe.json"] || {}).text || "{}"); }catch(e){ SNL.map = {}; } applySniperLoupe(); applyFastLoupe(SNL.fast); renderDeals(); }).catch(() => {});
@@ -5084,6 +5085,7 @@ function applyMyReview(d){
       hidden_detail: `${money(+d.total)} for a card worth ${money(+d.fair)} - that cheap is usually a fake or another printing. ${d.ai_reason ? "SlaveAI: " + d.ai_reason : "SlaveAI has not checked the photos - look at the edition and the photos yourself"}`});
   if (d.hidden || READONLY) return;
   const f = FB.loaded ? fbLast(d) : null, o = lastFB(d), unhid = o && o.verdict === "unhide" && (!f || f.at <= o.at);
+  if (d.source === "sniper" && !unhid){ loupeHides(d); if (d.hidden) return; }
   if (FB.loaded && d.seller && sellerBlocked(String(d.seller).split(" (")[0])){ Object.assign(d, {hidden: "seller blocked", hidden_by: "you", hidden_cat: "seller", hidden_detail: "You blocked this seller"}); return; }
   if (f && f.verdict === "bad" && !unhid && !(isWrong(f.reason) && f.reason === "edition" && (DC.map[d.url] || {}).v)){ Object.assign(d, {hidden: "you rated it bad", hidden_by: "you", hidden_cat: f.reason || "other", hidden_detail: `You gave it a thumbs down${f.note ? ': "' + f.note + '"' : ""}`}); return; }
   const need = +((S.ini.deals || {}).default_deal_pct) || 20;
@@ -5150,7 +5152,6 @@ document.addEventListener("click", e => {
   const p = e.target.closest("[data-condpick]"); if (p){ e.preventDefault(); e.stopPropagation(); const d = S.deals.find(x => x.url === p.dataset.condpick); if (d) openCondPick(d); }
 }, true);
 function renderDeals(){
-  S.deals.forEach(d => { if (d.source === "sniper" && !d.hidden && d.photo_says === "other") loupeHides(d); });   // whenever Loupe's answer arrived, before anything is drawn
   S._dealRows = [];
   // tidy every row first so one odd entry can't blank the whole list
   S.deals.forEach(d => { for (const k of ["found_at", "card", "title", "url", "condition", "type", "location", "discount_pct", "total", "fair", "ai_condition", "cond_note"]) if (d[k] == null) d[k] = ""; applyCond(d); applyMyReview(d); });
@@ -5274,8 +5275,7 @@ function mergeLive(r){
     if (!d){ by.set(n.url, n); if (itemId(n)) by.set(itemId(n), n); added.push(n); return; }
     ["status", "status_at", "price_now", "ends_at"].forEach(k => { if (n[k] && n[k] !== d[k]){ d[k] = n[k]; delete d._end; } }); });   // sold / ended / price changes
   if (r.sniper && r.sniper.log){ if (S.sniper) S.sniper.log = r.sniper.log; r.sniper.log.forEach(x => { if (!known(x)){ by.set(x.url, x); if (itemId(x)) by.set(itemId(x), x); added.push(x); } }); applySniperLoupe(added); }
-  if (r.sniper && r.sniper.loupe){ const f = r.sniper.loupe; added.forEach(x => { const a = f[itemId(x)]; if (a && !x.photo_says && !x.photo_read) Object.assign(x, a); }); applyFastLoupe(f); }
-  added.forEach(x => { if (x.source === "sniper") loupeHides(x); });   // a find Loupe already calls a different printing never reaches the list   // drawn by the renderDeals() below
+  if (r.sniper && r.sniper.loupe){ const f = r.sniper.loupe; added.forEach(x => { const a = f[itemId(x)]; if (a && !x.photo_says && !x.photo_read) Object.assign(x, a); }); applyFastLoupe(f); }   // drawn by the renderDeals() below
   if (r.pricesAt){ if (S._pricesAt && r.pricesAt !== S._pricesAt) PRICES_NEW = true; S._pricesAt = r.pricesAt; }
   if (PRICES_NEW && !busyNow()){ PRICES_NEW = false; quietLoad(); return; }   // fresh prices: quiet full reload of the data (no page reload)
   if (r.dealsAt){ const first = !S._dealsAt; S._dealsAt = r.dealsAt; if (first && !r.deals && !added.length) return; }
