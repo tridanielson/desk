@@ -4000,9 +4000,9 @@ function loupeHides(d){
   d.hidden = "it's a different version of the card"; d.hidden_by = "auto";
   d.hidden_detail = d.hidden_detail || ("Loupe: the photo shows " + (d.photo_read || d.photo_pick || "another printing"));
 }
-function applyFastLoupe(fast){ if (!fast) return false; SNL.fast = fast; let hit = false;
-  S.deals.forEach(d => { const x = fast[itemId(d)]; if (x && !d.photo_says && !d.photo_read){ Object.assign(d, x); loupeHides(d); hit = true; } }); return hit; }
-function applySniperLoupe(rows){ if (!SNL.map) return; (rows || S.deals).forEach(d => { const x = SNL.map[itemId(d)]; if (x && !d.photo_says && !d.photo_read){ Object.assign(d, x); loupeHides(d); } }); }
+function applyFastLoupe(fast){ fast = fast || {}; SNL.fast = fast; let hit = false;
+  S.deals.forEach(d => { const x = fast[itemId(d)]; if (x && !d.photo_says && !d.photo_read){ Object.assign(d, x); hit = true; } if (d.source === "sniper" && !d.hidden && d.photo_says === "other"){ loupeHides(d); hit = hit || !!d.hidden; } }); return hit; }
+function applySniperLoupe(rows){ if (!SNL.map) return; (rows || S.deals).forEach(d => { const x = SNL.map[itemId(d)]; if (x && !d.photo_says && !d.photo_read) Object.assign(d, x); if (d.source === "sniper") loupeHides(d); }); }
 function loadSniperLoupe(){
   if (GUESTVIEW() || !GH.readFiles) return;
   GH.readFiles(["data/sniper_loupe.json"]).then(f => { try{ SNL.map = JSON.parse((f["data/sniper_loupe.json"] || {}).text || "{}"); }catch(e){ SNL.map = {}; } applySniperLoupe(); applyFastLoupe(SNL.fast); renderDeals(); }).catch(() => {});
