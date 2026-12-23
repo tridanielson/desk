@@ -3609,16 +3609,23 @@ function dealDetails(d){
 }
 document.addEventListener("click", e => { const b = e.target.closest(".rv-copy, [data-copydeal]"); if (!b) return; e.preventDefault();
   const d = S.deals.find(x => x.url === (b.dataset.copy || b.dataset.copydeal)); if (d) copyText(dealDetails(d), "Copied - paste it into your chat with Claude."); });
+// A phone alert's "Open on Price Desk" link is ...#deal=<eBay item number>. The page's own navigation rewrites the
+// address to the tab's name while it loads, so the number is taken down the moment the page opens (and kept through
+// a sign-in), then used once the deals are in.
+let PENDING_DEAL = "";
+try{ PENDING_DEAL = ((location.hash || "").match(/^#deal=(\d{9,})/) || [])[1] || sessionStorage.getItem("pd_deal") || ""; if (PENDING_DEAL) sessionStorage.setItem("pd_deal", PENDING_DEAL); }catch(e){}
+const dealDone = () => { PENDING_DEAL = ""; try{ sessionStorage.removeItem("pd_deal"); }catch(e){} };
 function openDealFromHash(){
-  const m = (location.hash || "").match(/^#deal=(\d{9,})/); if (!m || READONLY) return false;
+  const hm = (location.hash || "").match(/^#deal=(\d{9,})/); if (hm){ PENDING_DEAL = hm[1]; try{ sessionStorage.setItem("pd_deal", hm[1]); }catch(e){} }
+  const m = PENDING_DEAL ? [0, PENDING_DEAL] : null; if (!m || READONLY) return false;
   const d = S.deals.find(x => itemId(x) === m[1]);
   if (!d){   // opened from a phone alert: the sniper's newest find may not be on the desk yet - fetch the live finds once, then look again
     const n = openDealFromHash._id === m[1] ? openDealFromHash._n || 0 : 0;   // up to 4 looks, a few seconds apart
     if (n < 4){ openDealFromHash._id = m[1]; openDealFromHash._n = n + 1; if (!n) toast("Loading the newest finds…", 12000);
       (async () => { if (n) await new Promise(r => setTimeout(r, 4000)); try{ await pollLive(true); }catch(e){} setTimeout(() => { openDealFromHash(); }, 300); })(); return true; }
-    openDealFromHash._n = 0;
+    openDealFromHash._n = 0; dealDone();
     toastHTML(`That deal isn't on the desk yet. <a href="https://www.ebay.com/itm/${m[1]}?nordt=true" target="_blank" rel="noopener">Open it on eBay</a>`, 10000); return true; }
-  openDealFromHash._n = 0;
+  openDealFromHash._n = 0; dealDone();
   switchTab("deals"); const go = () => FB.loaded ? openReview(d) : setTimeout(go, 400); go(); return true;
 }
 window.addEventListener("hashchange", () => openDealFromHash());
