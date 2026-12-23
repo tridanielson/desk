@@ -5150,6 +5150,7 @@ document.addEventListener("click", e => {
   const p = e.target.closest("[data-condpick]"); if (p){ e.preventDefault(); e.stopPropagation(); const d = S.deals.find(x => x.url === p.dataset.condpick); if (d) openCondPick(d); }
 }, true);
 function renderDeals(){
+  S.deals.forEach(d => { if (d.source === "sniper" && !d.hidden && d.photo_says === "other") loupeHides(d); });   // whenever Loupe's answer arrived, before anything is drawn
   S._dealRows = [];
   // tidy every row first so one odd entry can't blank the whole list
   S.deals.forEach(d => { for (const k of ["found_at", "card", "title", "url", "condition", "type", "location", "discount_pct", "total", "fair", "ai_condition", "cond_note"]) if (d[k] == null) d[k] = ""; applyCond(d); applyMyReview(d); });
@@ -5273,7 +5274,8 @@ function mergeLive(r){
     if (!d){ by.set(n.url, n); if (itemId(n)) by.set(itemId(n), n); added.push(n); return; }
     ["status", "status_at", "price_now", "ends_at"].forEach(k => { if (n[k] && n[k] !== d[k]){ d[k] = n[k]; delete d._end; } }); });   // sold / ended / price changes
   if (r.sniper && r.sniper.log){ if (S.sniper) S.sniper.log = r.sniper.log; r.sniper.log.forEach(x => { if (!known(x)){ by.set(x.url, x); if (itemId(x)) by.set(itemId(x), x); added.push(x); } }); applySniperLoupe(added); }
-  if (r.sniper && r.sniper.loupe){ const f = r.sniper.loupe; added.forEach(x => { const a = f[itemId(x)]; if (a && !x.photo_says && !x.photo_read) Object.assign(x, a); }); applyFastLoupe(f); }   // drawn by the renderDeals() below
+  if (r.sniper && r.sniper.loupe){ const f = r.sniper.loupe; added.forEach(x => { const a = f[itemId(x)]; if (a && !x.photo_says && !x.photo_read) Object.assign(x, a); }); applyFastLoupe(f); }
+  added.forEach(x => { if (x.source === "sniper") loupeHides(x); });   // a find Loupe already calls a different printing never reaches the list   // drawn by the renderDeals() below
   if (r.pricesAt){ if (S._pricesAt && r.pricesAt !== S._pricesAt) PRICES_NEW = true; S._pricesAt = r.pricesAt; }
   if (PRICES_NEW && !busyNow()){ PRICES_NEW = false; quietLoad(); return; }   // fresh prices: quiet full reload of the data (no page reload)
   if (r.dealsAt){ const first = !S._dealsAt; S._dealsAt = r.dealsAt; if (first && !r.deals && !added.length) return; }
