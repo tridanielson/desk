@@ -340,6 +340,7 @@ button,a,.tile{-webkit-tap-highlight-color:transparent}
 .tile .thumb{width:44px;height:61px;flex:none}
 .t-main{flex:1;min-width:0}
 .t-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dealsTiles .tile{align-items:flex-start;cursor:default}#dealsTiles .t-name{cursor:pointer}#dealsTiles .t-right{flex:none;text-align:right}
 .t-sub{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #dealsTiles .t-sub{white-space:normal;overflow:visible;line-height:1.45}   /* deals: price, fair value and auction time wrap instead of being cut off */
 .t-chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
@@ -824,6 +825,7 @@ header .gamesw{display:inline-flex;border:2px solid var(--line);border-radius:99
 header .gamesw a{font-weight:700;font-size:13px;padding:7px 12px;min-height:36px;display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
 header .gamesw a.on{background:var(--hi);color:var(--hi-ink)}
 header .gamesw a:not(.on):hover{background:rgba(255,255,255,.14)}
+@media (max-width:700px){header .brandwrap{order:2;flex:1 1 100%}header .brand{font-size:18px}}   /* phone: the name gets its own line - it ran under the Normal and Sign Out buttons */
 .pk-seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
 .pk-seg button{border:0;background:none;color:var(--ink);padding:8px 13px;font:600 13px/1.1 inherit;font-family:inherit;cursor:pointer;min-height:38px}.pk-seg button.on{background:var(--accent);color:var(--accent-ink)}
 .pk-table{width:100%;border-collapse:collapse}.pk-table td,.pk-table th{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}.pk-table .r{text-align:right}
@@ -5410,6 +5412,9 @@ const stampSeen = () => store.set("pd_lastseen", String(Date.now()));
 document.addEventListener("visibilitychange", () => { if (document.hidden) stampSeen(); }); window.addEventListener("pagehide", stampSeen);
 function showNewDeals(){ switchTab("deals"); setTimeout(() => { const el = document.querySelector("[data-newrow]"); if (!el) return toast("It doesn't match your current filters.");
   const card = el.closest("tr, .tile"); card.scrollIntoView({block: "center", behavior: "smooth"}); card.classList.add("flash"); setTimeout(() => card.classList.remove("flash"), 2500); }, 150); }
+document.addEventListener("click", e => {   // a deal tile's name opens its listing (the tile itself is not a link - see renderDealsTiles)
+  const n = e.target.closest("#dealsTiles .t-name[data-open]"); if (!n || e.target.closest("a, button, [data-sf], [role=button]")) return;
+  window.open(n.dataset.open, "_blank", "noopener"); });
 document.addEventListener("click", e => {
   const t = e.target.closest("#dealsTiles .tile, #dealsTable tr"); if (!t) return;   // tapping / opening a deal counts as seeing it
   if (e.target.closest("a[href^='http'], .tile")) freezeDeals();   // you're working the list: hold it still
@@ -5524,12 +5529,15 @@ function renderDealsTiles(){
   if (!rows.length){ box.innerHTML = `<p class="empty">${S.deals.length ? "No deals match these filters." : "No deals logged yet."}</p>`; return; }
   box.innerHTML = rows.slice(0, 300).map(d => {
     const url = ebayLink(d);
-    return `<a class="tile${isNewDeal(d) ? " isnew" : ""}"${isNewDeal(d) ? ` data-newrow="${esc(d.url)}"` : ""} href="${esc(url)}" target="_blank" rel="noopener"><div class="t-main"><div class="t-name">${dealStarred(d) ? "⭐ " : ""}${prefOK(d) ? '<span style="color:var(--gold)">★</span> ' : ""}${esc(d.card)}&nbsp;${sfBtn(d, true)}</div>${tagRow(d) ? `<div class="t-chips">${tagRow(d)}</div>` : ""}
+    // A tile is a plain box, not a link: it holds links of its own (the fair value, sold prices, tags), and a link inside a
+    // link makes the browser cut the tile into pieces - on the phone each piece drew its own border and green "new" bar and
+    // the hidden More tags spilled out (Josh's screenshot, Dec 24 2026). Tapping the card's name opens the listing.
+    return `<div class="tile${isNewDeal(d) ? " isnew" : ""}"${isNewDeal(d) ? ` data-newrow="${esc(d.url)}"` : ""}><div class="t-main"><div class="t-name" role="link" data-open="${esc(url)}" title="Open the listing on eBay">${dealStarred(d) ? "⭐ " : ""}${prefOK(d) ? '<span style="color:var(--gold)">★</span> ' : ""}${esc(d.card)}&nbsp;${sfBtn(d, true)}</div>${tagRow(d) ? `<div class="t-chips">${tagRow(d)}</div>` : ""}
       <div class="t-sub">${money(d.total)}${+d.ship ? ` (${money(d.price)} + ${money(d.ship)} ship)` : ""} · <span class="condChip${d._adj ? " adj" : ""}" role="button" data-review="${esc(d.url)}" title="The condition read from the listing. Tap to review or change it.">${esc(d._adj ? d.condition : d._c0)}</span> · fair ${tcgLink(d, money(d.fair))}${fairFrom(d)}${d._adj ? ` <span class="mut">(was ${money(d._f0)})</span>` : ""}</div>
       <div class="t-sub">${esc(typeText(d))}${offerHTML(d)}${isAuction(d) || d.ends_in ? ", " + endsHTML(d) : ""}${d.location ? " · " + esc(d.location) : ""} · ${esc(dealWhen(d))}${listedMs(d) != null ? " · " + listedHTML(d, true) : ""}</div>
       ${+d.max_bid ? `<div class="t-chips">${snipeBtnHTML(d, true)}</div>` : ""}
       ${reviewBtnHTML(d, true) ? `<div class="t-chips">${reviewBtnHTML(d, true)}</div>` : ""}</div>
-      <div class="t-right"><div class="t-big"${+d.discount_pct < 0 ? ' style="color:var(--down, #b03a2e)"' : ""}>${(+d.discount_pct).toFixed(0)}%</div><div class="t-sub">${+d.discount_pct < 0 ? "over" : "off"}</div>${bestValue(d) ? `<div class="t-sub" title="Best Value: % off x the square root of the dollars saved">value ${bestValue(d)}</div>` : ""}</div></a>`;
+      <div class="t-right"><div class="t-big"${+d.discount_pct < 0 ? ' style="color:var(--down, #b03a2e)"' : ""}>${(+d.discount_pct).toFixed(0)}%</div><div class="t-sub">${+d.discount_pct < 0 ? "over" : "off"}</div>${bestValue(d) ? `<div class="t-sub" title="Best Value: % off x the square root of the dollars saved">value ${bestValue(d)}</div>` : ""}</div></div>`;
   }).join("");
   box.querySelectorAll("[data-snipe]").forEach(b => b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); snipe(rows.find(x => x.url === b.dataset.snipe)); }));
   box.querySelectorAll("[data-unsnipe]").forEach(b => b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); setSnipe(rows.find(x => x.url === b.dataset.unsnipe), null); }));
