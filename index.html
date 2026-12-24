@@ -911,7 +911,7 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
         <dt>Watchlist</dt><dd>The cards on your Watch List tagged CARD: the ones you track one by one, each with its own alert levels.</dd>
         <dt>★ Top Pick</dt><dd>A deal that passed every check and matches your Top-pick settings (USA, condition, graded). Top picks get their own phone alert; other deals are grouped into one summary alert.</dd>
         <dt>Need</dt><dd>A card you're missing for a set on the Sets tab. These are checked first and can ring during quiet hours.</dd>
-        <dt>Hidden</dt><dd>A deal removed by your ratings, your rules or an automatic check. See them with the "Only hidden &amp; SlaveAI-rejected" view.</dd>
+        <dt>Hidden</dt><dd>A deal removed by your ratings, your rules or an automatic check. See them with the "Only hidden &amp; rejected" view.</dd>
       </dl></details>
   </div>
 </section>
@@ -1016,13 +1016,13 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
     </div>
     <div class="row" id="dMore" hidden style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
     <span class="msel" id="dSetWrap"><button type="button" class="btn ghost" id="dSetBtn" aria-haspopup="true">All Sets ▾</button><div class="msel-pop" id="dSetPop" hidden></div><input type="hidden" id="dSet" value=""></span>
-    <select id="dShow" aria-label="Show"><option value="">Show: Active Deals</option><option value="ended">Show: Ended, Bought &amp; Hidden by You Too</option><option value="hidden" class="owner-only">Show: Only Hidden &amp; SlaveAI-Rejected</option><option value="all">Show: Everything</option></select>
+    <select id="dShow" aria-label="Show"><option value="">Show: Active Deals</option><option value="ended">Show: Ended, Bought &amp; Hidden by You Too</option><option value="hidden" class="owner-only">Show: Only Hidden &amp; Rejected</option><option value="all">Show: Everything</option></select>
     <select id="dOnly" aria-label="Only"><option value="">All Deals</option><option value="top">★ Top Picks Only</option><option value="star">⭐ Starred Sellers Only</option><option value="buy">Below Buylist Only</option><option value="sus">Hide "Too Cheap?" Listings</option><option value="stock">📷 Stock Photos Only</option><option value="nostock">Hide Stock Photos</option></select>
     <select id="dStock" hidden aria-hidden="true"><option value=""></option><option value="only"></option><option value="hide"></option></select>
     <span hidden><input type="checkbox" id="dBuy" aria-label="Below Buylist Only"><input type="checkbox" id="dSus" aria-label="Hide Too Cheap? Listings"><input type="checkbox" id="dStar" aria-label="Starred Sellers Only"></span>
-    <select id="dRej" class="owner-only" hidden title="Audit what your rules, ratings and SlaveAI removed"><option value="">Active Deals</option><option value="only">Only Hidden &amp; SlaveAI-Rejected (Audit)</option><option value="all">Everything</option></select>
+    <select id="dRej" class="owner-only" hidden title="Audit what your rules, ratings and SlaveAI removed"><option value="">Active Deals</option><option value="only">Only Hidden &amp; Rejected (Audit)</option><option value="all">Everything</option></select>
     <select id="dWhy" class="owner-only" title="Filter hidden deals by reason" hidden><option value="">All Reasons</option></select>
-    <select id="dBy" class="owner-only" title="Filter hidden deals by who caught them" hidden><option value="">Caught by Anyone</option><option value="you">👎 You</option><option value="rule">📋 Your Rules</option><option value="ai">🤖 SlaveAI</option><option value="auto">🔎 Automatic Checks</option></select>
+    <select id="dBy" class="owner-only" title="Filter hidden deals by who caught them" hidden><option value="">Caught by Anyone</option><option value="you">👎 You</option><option value="rule">📋 Your Rules</option><option value="ai">🤖 Photo Check</option><option value="auto">🔎 Automatic Checks</option></select>
     <select id="dSigned" title="Signed / autographed cards"><option value="">Signed + Unsigned</option><option value="hide">Hide Signed</option><option value="only">Signed Only</option></select>
     <span hidden><input type="checkbox" id="dPref" aria-label="Top Picks Only"><input type="checkbox" id="dEnded" aria-label="Include Ended, Bought & Hidden by You"></span>
     <select id="dLang" aria-label="Language" title="From the listing's item details, or words like Japanese / German / FBB in the title"><option value="">All Languages</option><option value="en">English Only</option><option value="foreign">Non-English Only</option></select>
@@ -2553,7 +2553,7 @@ const DEFAULT_REASONS = [["wrongcard","🔀","Wrong card","#1d5fa8"],["language"
 const RS = {list: DEFAULT_REASONS, sha: null};
 const REASON_COLS = ["key", "icon", "label", "color", "keywords"];
 const reason = k => RS.list.find(r => r.key === k) || RS.list.find(r => r.key === "other") || {key: "other", icon: "❔", label: "Other", color: "#6f6a5f"};
-const BY = {you: ["👎", "You (thumbs down)"], rule: ["📋", "Your rule"], ai: ["🤖", "SlaveAI"], auto: ["🔎", "Automatic check"]};
+const BY = {you: ["👎", "You (thumbs down)"], rule: ["📋", "Your rule"], ai: ["🤖", "Photo check"], auto: ["🔎", "Automatic check"]};
 function guessCat(text){
   const t = " " + String(text || "").toLowerCase().replace(/'/g, "").replace(/\s+/g, " ") + " ";
   for (const r of RS.list) for (const w of String(r.keywords || "").split("|").map(x => x.trim().toLowerCase()).filter(Boolean)) if (t.includes(w)) return r.key;
@@ -2618,12 +2618,12 @@ function qualityHTML(d){
     if (cheap) h += `<span class="flag buy" title="${Math.round(+d.discount_pct)}% under fair value - at or past your ${stockPct()}% line, cheap enough to be worth a look even sight-unseen">💰 Cheap Even Blind</span> `; }
   { const bk = (audOf(d) || {}).back, n = String(d.images || "").split(/\s+/).filter(u => /^https?:/.test(u)).length;
     if (bk === "missing" || bk === "unclear") h += `<span class="flag" title="You checked the photos: the back of the card isn't shown (or can't be made out) - the condition was judged from the front only.">no back photo</span> `;
-    else if (!bk && backSays(d) === "no") h += `<span class="flag" title="${d.photo_back === "no" ? "Loupe" : "SlaveAI"} looked at every photo and none shows the back of the card - the condition is from the front only.">no back photo</span> `;
+    else if (!bk && backSays(d) === "no") h += `<span class="flag" title="${d.photo_back === "no" ? "Loupe" : "The photo check"} looked at every photo and none shows the back of the card - the condition is from the front only.">no back photo</span> `;
     else if (!bk && n === 1 && backSays(d) !== "yes") h += `<span class="flag" title="This listing has a single photo, so the back of the card probably isn't shown - the condition is from the front only.">1 photo · probably no back</span> `; }
   if (d.qty && d.qty !== "1" && !isEnded(d)) h += `<span class="flag" title="The seller has ${esc(d.qty)} of these for sale in one listing, so the photo may not be the actual copy you'd get. Condition and price aren't changed - ask the seller or check the listing.">${esc(d.qty)} available · photo may not be the copy</span> `;
   if (d.multi === true || d.multi === "yes" || d.multi === "True") h += `<span class="flag" title="This listing has a drop-down of conditions. This deal is for the ${esc(d.condition)} option at its own price - pick that option on eBay.">1 of several conditions</span> `;
   if (d.below_min) h += `<span class="flag" title="Below your minimum condition (Settings → Loud Alerts Only at or Above). Still listed in case it's worth it - just no loud alert.">below your ${esc(d.below_min)}+ minimum</span> `;
-  h += d.upside ? `<span class="flag buy" style="font-weight:700" title="${esc((d.cond_note || "Listed as " + d.upside) + ". SlaveAI says it's the original - look closely before buying.")}">💎 mislabeled bargain</span> ` : "";
+  h += d.upside ? `<span class="flag buy" style="font-weight:700" title="${esc((d.cond_note || "Listed as " + d.upside) + ". The photo check says it's the original - look closely before buying.")}">💎 mislabeled bargain</span> ` : "";
   if (d.loupe_fast && /^(same|other)$/.test(d.photo_says || "")){ const nc = /different card altogether/.test(d.photo_pick || ""), tie = !d.photo_read && +d.photo_margin < 0.02 && +d.photo_margin !== 1;
     const when = `Loupe checked this listing's photos ${d.loupe_wait ? d.loupe_wait + " seconds after" : "right after"} the sniper found it.`;
     h += tie ? `<span class="flag" title="${when} It couldn't tell which printing this is from the photos.">Loupe: can't tell the printing</span> `
@@ -2632,7 +2632,7 @@ function qualityHTML(d){
   h += whyHTML(d);
   h += isSigned(d) ? '<span class="flag buy" title="Signed / autographed">✍ signed</span> ' : "";
   // SlaveAI's "checked" and "worried" tags are no longer shown on a deal (Josh, Dec 23 2026: moving off SlaveAI; Loupe's own tags say what it found). A deal it rejected still says so where hidden deals are listed.
-  if (d.ai_verdict === "reject" && d.hidden) h += `<span class="flag sus" title="${esc(d.ai_reason || "")}">✕ SlaveAI rejected</span> `;
+  if (d.ai_verdict === "reject" && d.hidden) h += `<span class="flag sus" title="${esc(d.ai_reason || "")}">✕ Rejected by the photo check</span> `;
   if (d.damage) h += `<span class="flag sus" title="Listing mentions '${esc(d.damage)}' - valued as Damaged">${esc(d.damage)}</span> `;
   if (d.reprint && !reviewedByMe(d)) h += /^#/.test(d.reprint)
     ? `<span class="flag sus" title="The listing doesn't say which version this is. It's valued as the one you track - if it's the ${esc(d.reprint)} instead, it isn't a deal. Check the photos.">which version? could be ${esc(d.reprint)}</span> `
@@ -2886,10 +2886,10 @@ function renderDeals_(){
   } else S.deals.forEach(d => { d._held = false; });
   $("#dCount").innerHTML = `${rows.length} deals` + (DFREEZE.order ? ` <button type="button" class="btn ghost small" id="dResort" style="margin-left:8px" title="The list holds still while you look, so nothing jumps under your finger. This puts it back in order${DFREEZE.changed ? " - " + DFREEZE.changed + " deal" + (DFREEZE.changed === 1 ? "" : "s") + " changed since" : ""}.">↻ Update List${DFREEZE.changed ? ` (${DFREEZE.changed} new or changed)` : ""}</button>` : ""); S._dealRows = rows; showActiveFilters();
   const t = $("#dealsTable");
-  if (!rows.length){ t.innerHTML = `<tr><td class="empty">${$("#dRej") && $("#dRej").value === "only" ? "Nothing hidden or SlaveAI-rejected in this time range." : S.deals.length ? "No deals match these filters." : "No deals logged yet. They'll appear after the eBay scanner finds some."}</td></tr>`; return; }
+  if (!rows.length){ t.innerHTML = `<tr><td class="empty">${$("#dRej") && $("#dRej").value === "only" ? "Nothing hidden or rejected in this time range." : S.deals.length ? "No deals match these filters." : "No deals logged yet. They'll appear after the eBay scanner finds some."}</td></tr>`; return; }
   t.innerHTML = `<thead><tr><th class="nosort" title="When the desk found it - and underneath, when the seller listed it">Found</th><th class="nosort">Card</th><th class="r nosort">% Off</th><th class="r nosort" title="Best Value: % off x the square root of the dollars saved - big savings rank above the same % on a cheap card">Best Value</th><th class="r nosort">Price + Ship</th><th class="nosort">Condition</th><th class="r nosort">Fair Value</th><th class="nosort hide-sm">Type / Ends</th><th class="nosort">Listing</th><th class="nosort owner-only">Review</th></tr></thead><tbody>` +
     rows.slice(0, 500).map(d => { const k = whyKind(d); return `<tr${k ? ` class="removed${d._held ? " held" : ""}" style="--why-c:${esc(k.r.color || "#6f6a5f")}"` : d._held ? ' class="held"' : ""}><td class="mut" style="white-space:nowrap" data-sort="${Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(d.found_at) ? d.found_at : d.found_at + "Z") || 0}">${esc(dealWhen(d))}${listedMs(d) != null ? `<br><span style="font-size:11px">${listedHTML(d, "lag")}</span>` : ""}</td>
-      <td><div class="cname">${dealStarred(d) ? '<span title="From a seller you starred">⭐</span> ' : ""}${isIgnored(d) ? '<span class="badge b-out" title="You hid this listing">HIDDEN BY YOU</span> ' : ""}${thinPrice(d) ? `<a class="badge" href="${esc(priceChartingLink(d.card))}" target="_blank" rel="noopener" style="text-decoration:none" title="Few copies of this card sell, so the fair value is a rough number, not a market price. Tap for its sold prices on PriceCharting.">FEW SALES ↗</a> ` : ""}${loupeOnlyCheap(d) ? '<span class="badge" title="Far under value, and only Loupe checked the photos (SlaveAI did not look). Check the printing and the photos yourself.">LOUPE ONLY</span> ' : ""}${d._held ? `<span class="badge b-out" title="Changed since you started looking (sold, ended, re-priced or now filtered out) - it leaves the list when you re-sort">${d.status === "ended" || d._gone ? "GONE" : "CHANGED"}</span> ` : ""}${isNewDeal(d) ? '<span class="flag must newtag" title="New since you last looked - tap the deal (or ✕ here) to clear" data-seen="' + esc(d.url) + '">NEW ✕</span> ' : ""}${prefOK(d) ? '<span title="Top pick - matches your Top-pick settings, gets its own phone alert" style="color:var(--gold)">★</span> ' : ""}${(dealCard(d) || {}).k ? `<a href="#" class="cchart" data-ck="${esc(dealCard(d).k)}" title="Price chart and history">${esc(d.card)}</a>` : esc(d.card)}&nbsp;${sfBtn(d)}</div>${srcHTML(d.group, d.card)}${isMustBuy(d) ? (isFlipDeal(d) ? '<span class="flag must" title="FLIP: enough resale profit after fees to be worth it - these ring your phone">🚨 FLIP</span> ' : '<span class="flag must" title="MUST BUY: a big saving in dollars and percent, on something you can buy now - these ring your phone">🚨 MUST BUY</span> ') : ""}${flipChip(d)}${d.source === "sniper" ? `<span class="flag buy" title="Caught by the every-minute sniper right after it was listed">⚡ ${sniperAge(d)}</span> ` : ""}${d.need ? `<span class="flag buy" title="You need this for ${esc(d.need)}">NEED · ${esc(d.need)}</span> ` : ""}${d.below_buylist ? `<span class="flag buy" title="${esc(buylistText(d))}">below buylist</span> ` : ""}${offerDeal(d) ? `<span class="flag" style="border-color:var(--gold);color:var(--gold)" title="Not a deal at the asking price. The seller takes offers: ${money(offerDeal(d))} plus ${money(+d.ship || 0)} shipping would make it a deal.">💬 Offer ${money(offerDeal(d))}</span> ` : ""}${d.suspicious ? '<span class="flag sus" title="Priced suspiciously far under value - often a fake, proxy or the wrong card. Check carefully.">too cheap?</span>' : ""}${condWarn(d) && !reviewedByMe(d) ? `<span class="flag sus" title="${esc(condWarn(d))}">${condFlag(d)}</span> ` : ""}${qualityHTML(d)}</td>
+      <td><div class="cname">${dealStarred(d) ? '<span title="From a seller you starred">⭐</span> ' : ""}${isIgnored(d) ? '<span class="badge b-out" title="You hid this listing">HIDDEN BY YOU</span> ' : ""}${thinPrice(d) ? `<a class="badge" href="${esc(priceChartingLink(d.card))}" target="_blank" rel="noopener" style="text-decoration:none" title="Few copies of this card sell, so the fair value is a rough number, not a market price. Tap for its sold prices on PriceCharting.">FEW SALES ↗</a> ` : ""}${loupeOnlyCheap(d) ? '<span class="badge" title="Far under value, and only Loupe checked the photos. Check the printing and the photos yourself.">LOUPE ONLY</span> ' : ""}${d._held ? `<span class="badge b-out" title="Changed since you started looking (sold, ended, re-priced or now filtered out) - it leaves the list when you re-sort">${d.status === "ended" || d._gone ? "GONE" : "CHANGED"}</span> ` : ""}${isNewDeal(d) ? '<span class="flag must newtag" title="New since you last looked - tap the deal (or ✕ here) to clear" data-seen="' + esc(d.url) + '">NEW ✕</span> ' : ""}${prefOK(d) ? '<span title="Top pick - matches your Top-pick settings, gets its own phone alert" style="color:var(--gold)">★</span> ' : ""}${(dealCard(d) || {}).k ? `<a href="#" class="cchart" data-ck="${esc(dealCard(d).k)}" title="Price chart and history">${esc(d.card)}</a>` : esc(d.card)}&nbsp;${sfBtn(d)}</div>${srcHTML(d.group, d.card)}${isMustBuy(d) ? (isFlipDeal(d) ? '<span class="flag must" title="FLIP: enough resale profit after fees to be worth it - these ring your phone">🚨 FLIP</span> ' : '<span class="flag must" title="MUST BUY: a big saving in dollars and percent, on something you can buy now - these ring your phone">🚨 MUST BUY</span> ') : ""}${flipChip(d)}${d.source === "sniper" ? `<span class="flag buy" title="Caught by the every-minute sniper right after it was listed">⚡ ${sniperAge(d)}</span> ` : ""}${d.need ? `<span class="flag buy" title="You need this for ${esc(d.need)}">NEED · ${esc(d.need)}</span> ` : ""}${d.below_buylist ? `<span class="flag buy" title="${esc(buylistText(d))}">below buylist</span> ` : ""}${offerDeal(d) ? `<span class="flag" style="border-color:var(--gold);color:var(--gold)" title="Not a deal at the asking price. The seller takes offers: ${money(offerDeal(d))} plus ${money(+d.ship || 0)} shipping would make it a deal.">💬 Offer ${money(offerDeal(d))}</span> ` : ""}${d.suspicious ? '<span class="flag sus" title="Priced suspiciously far under value - often a fake, proxy or the wrong card. Check carefully.">too cheap?</span>' : ""}${condWarn(d) && !reviewedByMe(d) ? `<span class="flag sus" title="${esc(condWarn(d))}">${condFlag(d)}</span> ` : ""}${qualityHTML(d)}</td>
       <td class="r ${+d.discount_pct < 0 ? "down" : "up"}" style="font-weight:600"${+d.discount_pct < 0 ? ' title="Costs more than fair value at this condition - not a deal"' : ""}>${(+d.discount_pct).toFixed(0)}%</td><td class="r" style="font-weight:600" title="% off x the square root of the dollars saved">${bestValue(d) || '<span class="mut">-</span>'}</td><td class="r">${money(d.total)}${d._was && +d._was > +d.total ? `<div class="up" style="font-size:11px;white-space:nowrap" title="The seller lowered the price - found again">↓ was ${money(d._was)}</div>` : ""}${+d.ship ? `<div class="mut" style="font-size:11px;white-space:nowrap"${d.ship_est === "yes" ? ' title="eBay didn\'t quote shipping to you - this is your default guess"' : ""}>${money(d.price)} + ${d.ship_est === "yes" ? "~" : ""}${money(d.ship)} ship${d.ship_est === "yes" ? " (guess)" : ""}</div>` : ""}${d.location && d.location !== "US" ? `<div class="down" style="font-size:11px;white-space:nowrap" title="Ships from outside the US - shipping and import fees on top">from ${esc({CA: "Canada", GB: "the UK", JP: "Japan", DE: "Germany", AU: "Australia", FR: "France", IT: "Italy", NL: "the Netherlands"}[d.location] || d.location)} + import fees</div>` : ""}</td><td>${condText(d)}</td><td class="r">${tcgLink(d, money(d.fair))}${vinTag(d)}${pcTag(d)}${d._adj ? `<div class="mut" style="font-size:11px;white-space:nowrap" title="Fair value at the listing condition">was ${money(d._f0)}</div>` : ""}</td>
       <td class="hide-sm mut">${esc(typeText(d))}${offerHTML(d)}${isAuction(d) || d.ends_in ? "<br>" + endsHTML(d) : ""}${d.location ? " · " + esc(d.location) : ""}</td>
       <td><a href="${esc(ebayLink(d))}" target="_blank" rel="noopener">${esc(d.title.slice(0, 60))}</a>${+d.max_bid ? `<div>${snipeBtnHTML(d)}</div>` : ""}</td><td class="owner-only mk">${reviewBtnHTML(d)}</td></tr>`; }).join("") + "</tbody>";
@@ -3025,7 +3025,7 @@ function ewTag(r){
 }
 function ewReasonKey(r){
   const t = (r.reason || r.note || "").toLowerCase();
-  if (r.status === "caught") return r.note ? (/ai checker/.test(t) ? "Caught, but SlaveAI rejected it" : "Caught, but hidden by a rule/rating") : "";
+  if (r.status === "caught") return r.note ? (/ai checker/.test(t) ? "Caught, but the photo check rejected it" : "Caught, but hidden by a rule/rating") : "";
   if (/not a card we track|different card/.test(t)) return "Card not tracked / name mismatch";
   if (/edition|filtered word/.test(t)) return "Title filter (edition / word)";
   if (/not enough of a deal/.test(t)) return "Our fair value says not a deal";
@@ -3331,7 +3331,7 @@ function ignoreBtnHTML(d, tile){
   if (READONLY || !IGN.loaded || !itemId(d)) return "";
   const tag = tile ? 'span role="button"' : 'button type="button"', end = tile ? "span" : "button";
   return isIgnored(d) ? ` <${tag} class="btn ghost small" data-ign="undo" data-u="${esc(d.url)}" title="Put this listing back on your Deals page">↩ Show Again</${end}>`
-    : ` <${tag} class="btn ghost small" data-ign="yes" data-u="${esc(d.url)}" title="Hide this listing for good - teaches nothing (Loupe and SlaveAI don't learn from it; use Review for that)">🙈 Hide</${end}>`;
+    : ` <${tag} class="btn ghost small" data-ign="yes" data-u="${esc(d.url)}" title="Hide this listing for good - teaches nothing (Loupe doesn't learn from it; use Review for that)">🙈 Hide</${end}>`;
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-ign]"); if (!b) return; e.preventDefault(); e.stopPropagation();
   const d = S.deals.find(x => x.url === b.dataset.u); if (!d) return; const id = itemId(d); if (!id) return;
@@ -3588,7 +3588,7 @@ function reviewHTML(d, mode){
     </div>
 
     <textarea id="rvNote" rows="2" maxlength="300" placeholder="${s.cfault === "under" ? "Optional - better than listed needs no reason" : "Optional note · Needed only when you change the condition (say why) · Or a rule, e.g. 'skip signed copies'"}">${esc((DC.map[d.url] || {}).note || (audOf(d) || {}).note || "")}</textarea>
-    ${S.ini && !READONLY ? `<div class="rv-always" style="display:flex;gap:8px;align-items:center;font-size:13px;margin-top:6px"><input type="checkbox" id="rvAlways" aria-label="Always tell SlaveAI this note" style="width:18px;height:18px;margin:0;padding:0;flex:none;cursor:pointer"><span>📌 Always tell SlaveAI this <span class="mut" style="font-size:12px">- every future check follows this note (remove it in Settings → SlaveAI)</span></span></div>` : ""}
+    ${S.ini && !READONLY ? `<div class="rv-always" style="display:none;gap:8px;align-items:center;font-size:13px;margin-top:6px"><input type="checkbox" id="rvAlways" aria-label="Always tell SlaveAI this note" style="width:18px;height:18px;margin:0;padding:0;flex:none;cursor:pointer"><span>📌 Always tell SlaveAI this <span class="mut" style="font-size:12px">- every future check follows this note (remove it in Settings → SlaveAI)</span></span></div>` : ""}
     ${condGuideHTML()}</div></div>`;
 }
 // Troubleshooting: everything about a deal in one block to paste to Claude, plus a link that opens it on the desk
@@ -3930,7 +3930,7 @@ function saveReview(d, sel, note, done, agreeAI){
   const keepMarks = !!sel.quickGrade && myMarks.length > 0 && COND_LIST.includes(sel.condition) && !d._graded;   // Quick Review: highlighted, and your grade is the listing's grade - the marks are still worth keeping
   if ((condChanged || keepMarks) && !note && myMarks.length) note = "Marked on the photos: " + markSummary(myMarks);   // the boxes are the why
   if (condChanged && !note && sel.quickGrade) note = "Quick Grade from the photos";   // Condition mode: the grade itself is the lesson
-  if (condChanged && sel.condition !== (DC.map[d.url] || {}).c && !note && !agreeAI){ const n = $("#rvNote"); if (n){ n.focus(); n.placeholder = `Why is it ${sel.condition}? (required when you change the condition)`; } return toast("Say why you changed the condition - that's what teaches SlaveAI.", 4500); }
+  if (condChanged && sel.condition !== (DC.map[d.url] || {}).c && !note && !agreeAI){ const n = $("#rvNote"); if (n){ n.focus(); n.placeholder = `Why is it ${sel.condition}? (required when you change the condition)`; } return toast("Say why you changed the condition - that's what teaches Loupe.", 4500); }
   if (sel.good === "down" && !sel.reason) sel.reason = condChanged ? "condition" : "other";
   const at = new Date().toISOString().slice(0, 16), seller = String(d.seller || "").split(" (")[0];
   // 1. rating (hide / block seller / comment -> rule). A condition 'why' stays with the condition, not as a rule.
@@ -3969,7 +3969,7 @@ function saveReview(d, sel, note, done, agreeAI){
     v1 ? `re-priced as ${(printing(v1) || {}).s || ""} #${(printing(v1) || {}).num || "?"}` : "", condChanged ? `re-priced at ${sel.condition}` : "", fbNote ? "your note becomes a rule in about a minute" : ""].filter(Boolean).join(" · ");
   renderDeals();
   const nd = S.deals.find(x => x.url === d.url);
-  if (always) msg = (msg ? msg + " · " : "") + "📌 SlaveAI will always follow your note";
+  if (always) msg = (msg ? msg + " · " : "") + "📌 Your note will always be followed";
   toast("Saved" + (msg ? " - " + msg : "") + (nd && nd._notDeal ? ` · at ${nd.condition} it's worth about ${money(nd.fair)}, so it's not a deal any more - moved to Hidden` : "") + ".", 5000);
   if (done && done.after) done.after();
   if (bought) setTimeout(() => openBought(d), 150);
@@ -5030,7 +5030,7 @@ async function fillEditions(root, d){
     const all = (await printsOf(nm[1])).filter(c => !(myNum && c.s === nm[2] && c.num === myNum));   // version we track unknown (e.g. its set was paused): show every version in its set too
     if (!all.length){ box.innerHTML = `<span class="mut" style="font-size:13px">${esc(nm[1] || "This card")} was only ever printed in ${esc(nm[2] || "this set")} (in paper), so there's no other edition to pick. If it's a fake or proxy, choose that under "Is It the Card You Want?"; if it's foreign or something else, say so in the note.</span>`; return; }
     const guess = !RV.sel.variant && aiEd(d) === "wrong" ? aiNamedPrinting(all, d) : null;
-    if (guess){ RV.sel.variant = guess.k; const h = root.querySelector("#rvEdHint"); if (h) h.insertAdjacentHTML("afterbegin", `<b>Picked from SlaveAI's answer: ${esc(guess.sn || guess.s)} #${esc(guess.num)}</b> - tap another if it's wrong. `); }
+    if (guess){ RV.sel.variant = guess.k; const h = root.querySelector("#rvEdHint"); if (h) h.insertAdjacentHTML("afterbegin", `<b>Picked for you: ${esc(guess.sn || guess.s)} #${esc(guess.num)}</b> - tap another if it's wrong. `); }
     const foilDeal = /\((foil|etched)\)/i.test(d.card || "") || /\bfoil\b/i.test(d.title || "");   // show the foil version and its price, not the non-foil one
     box.innerHTML = all.map(v => `<button type="button" class="btn small${RV.sel.variant === v.k ? "" : " ghost"}" data-v="${esc(v.k)}" data-f="${esc(`${v.s} ${v.sn || ""} ${v.yr || ""} #${v.num}`.toLowerCase())}" title="${esc(v.sn || v.s)} ${esc(v.yr || "")} #${esc(v.num)}">${v.img ? `<img src="${esc(v.img)}" alt="" loading="lazy">` : ""}<span>${esc(v.s)} #${esc(v.num)}${v.yr ? " · " + esc(v.yr) : ""}</span><span>${foilDeal ? `${v.surge ? "Surge Foil" : "Foil"} · ${v.hf ? money(+v.pf) : "no price yet"}` : (v.p ? money(+v.p) : "no price yet")}</span></button>`).join("");
     box.classList.toggle("rv-edmany", all.length > 12);   // many printings (a basic land): they sit in their own short scrolling box, not down the whole page
@@ -5114,7 +5114,7 @@ function applyMyReview(d){
   // priced far under value and nobody confirmed the edition: filed under Too Cheap To Trust (never dropped) until SlaveAI or you say it's right
   if (!d.hidden && tooCheapUnconfirmed(d) && (lastFB(d) || {}).verdict !== "unhide" && !(FB.loaded && fbLast(d) && fbLast(d).verdict === "good"))
     Object.assign(d, {hidden: "too cheap to trust - not confirmed", hidden_by: "auto", hidden_cat: "toocheap",
-      hidden_detail: `${money(+d.total)} for a card worth ${money(+d.fair)} - that cheap is usually a fake or another printing. ${d.ai_reason ? "SlaveAI: " + d.ai_reason : "SlaveAI has not checked the photos - look at the edition and the photos yourself"}`});
+      hidden_detail: `${money(+d.total)} for a card worth ${money(+d.fair)} - that cheap is usually a fake or another printing. ${d.ai_reason ? d.ai_reason : "Look at the edition and the photos yourself"}`});
   if (d.hidden || READONLY) return;
   const f = FB.loaded ? fbLast(d) : null, o = lastFB(d), unhid = o && o.verdict === "unhide" && (!f || f.at <= o.at);
   if (d.source === "sniper" && !unhid){ loupeHides(d); if (d.hidden) return; }
@@ -5148,7 +5148,7 @@ function condText(d){
 }
 function condCell(d){
   const cur = condCode(d.condition), tip = d._adj ? `You changed this from the listing's “${d._c0}”. Fair value and % off use your condition.` : `Listing says “${d._c0}”. Change it if the photos show a different condition - fair value and % off recalculate.`;
-  return aiGuess(d) + `<select class="condSel${d._adj ? " adj" : ""}" data-cond="${esc(d.url)}" title="${esc(tip)}" aria-label="Condition">${COND_LIST.map(c => `<option value="${c}"${c === cur ? " selected" : ""}>${c}</option>`).join("")}</select>${d._adj ? `<div class="mut" style="font-size:11px;white-space:nowrap">listing: ${esc(d._c0)} <a href="#" data-condreset="${esc(d.url)}" title="Go back to the listing's condition">undo</a> · <a href="#" data-condpick="${esc(d.url)}" title="Say what you saw - it teaches SlaveAI">edit</a></div>` : !/^(NM|LP|MP|HP|DMG)$/i.test(d._c0 || "") ? `<div class="mut" style="font-size:11px">${esc(d._c0)}</div>` : ""}`;
+  return aiGuess(d) + `<select class="condSel${d._adj ? " adj" : ""}" data-cond="${esc(d.url)}" title="${esc(tip)}" aria-label="Condition">${COND_LIST.map(c => `<option value="${c}"${c === cur ? " selected" : ""}>${c}</option>`).join("")}</select>${d._adj ? `<div class="mut" style="font-size:11px;white-space:nowrap">listing: ${esc(d._c0)} <a href="#" data-condreset="${esc(d.url)}" title="Go back to the listing's condition">undo</a> · <a href="#" data-condpick="${esc(d.url)}" title="Say what you saw - it teaches Loupe">edit</a></div>` : !/^(NM|LP|MP|HP|DMG)$/i.test(d._c0 || "") ? `<div class="mut" style="font-size:11px">${esc(d._c0)}</div>` : ""}`;
 }
 function aiGuess(d, tile){
   return "";   // SlaveAI's condition guess is no longer offered on a deal (Josh, Dec 23 2026: moving off SlaveAI)
@@ -5162,7 +5162,7 @@ function openCondPick(d, preset){
   openModal(`<h3>Condition</h3><div class="mut" style="font-size:13px">${esc(d.card)} · ${money(d.total)} · listing says “${esc(d._c0)}”</div>
     <p class="mut" style="font-size:13px">Pick what the photos really show, say why, then tap <b>Save</b>. Fair value and % off recalculate.${COND_LIST.includes(String(d.ai_condition || "").toUpperCase()) ? ` SlaveAI said <b>${esc(d.ai_condition)}</b>.` : ""}</p>
     <div class="seg" id="cpSeg" style="margin:8px 0">${COND_LIST.map(c => `<button class="btn${c === sel ? "" : " ghost"}" data-pick="${c}" type="button">${c} · ${money(fairAt(d, c, d._var).v)}</button>`).join("")}</div>
-    <label for="cpNote" style="font-size:13px"><b>Why?</b> (required - e.g. "whitening on back corners", "crease top left". This is what teaches SlaveAI.)</label>
+    <label for="cpNote" style="font-size:13px"><b>Why?</b> (required - e.g. "whitening on back corners", "crease top left". This is what teaches Loupe.)</label>
     <input id="cpNote" value="${esc((DC.map[d.url] || {}).note || "")}" maxlength="200" placeholder="What did you see in the photos?" style="width:100%">
     ${condGuideHTML()}
     <div class="acts">${d._adj ? `<button class="btn ghost" id="cpReset" type="button">Use Listing's Condition</button>` : ""}<button class="btn ghost" id="cpClose" type="button">Cancel</button><button class="btn" id="cpSave" type="button">Save</button></div>`);
@@ -5171,7 +5171,7 @@ function openCondPick(d, preset){
   const check = () => { const ok = !needWhy() || $("#cpNote").value.trim().length >= 3; $("#cpSave").disabled = !ok; $("#cpSave").title = ok ? "" : "Say why first"; };
   $("#cpSeg").addEventListener("click", e => { const b = e.target.closest("[data-pick]"); if (!b) return; sel = b.dataset.pick; $("#cpSeg").querySelectorAll("[data-pick]").forEach(x => x.classList.toggle("ghost", x !== b)); check(); });
   $("#cpNote").addEventListener("input", check); check();
-  const save = () => { if ($("#cpSave").disabled){ $("#cpNote").focus(); return toast("Say why first - that's what teaches SlaveAI."); } const note = $("#cpNote").value; closeModal(); setDealCond(d.url, sel, needWhy() ? note : ""); };
+  const save = () => { if ($("#cpSave").disabled){ $("#cpNote").focus(); return toast("Say why first - that's what teaches Loupe."); } const note = $("#cpNote").value; closeModal(); setDealCond(d.url, sel, needWhy() ? note : ""); };
   $("#cpSave").addEventListener("click", save);
   $("#cpNote").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); save(); } });
   $("#cpClose").addEventListener("click", () => { closeModal(); renderDeals(); });   // put the dropdown back if it was changed
@@ -5205,7 +5205,7 @@ async function loadNear(force){
 }
 const nearKey = r => { const t = (r.reason || "").toLowerCase();
   return /feedback/.test(t) ? "Seller feedback" : /us seller|ships from/.test(t) ? "Location" : /edition|filtered word|different card|title/.test(t) ? "Title filter (edition / word)"
-    : /rule|muted|blocked|requires/.test(t) ? "Your comment rules" : /grade|graded|ungraded/.test(t) ? "Graded filter" : /cheap/.test(t) ? "Too cheap - SlaveAI didn't pass it"
+    : /rule|muted|blocked|requires/.test(t) ? "Your comment rules" : /grade|graded|ungraded/.test(t) ? "Graded filter" : /cheap/.test(t) ? "Too cheap - not confirmed from the photos"
     : /mislabel/.test(t) ? "Seller mislabels editions" : /several conditions/.test(t) ? "Multi-condition listing" : /damage|damaged/.test(t) ? "Damage in description" : "Other"; };
 function renderNear(){
   const box = $("#dNear"); if (!box || GUESTVIEW()) return;
@@ -5378,7 +5378,7 @@ async function loadLearned(force){
 }
 const ruleText = r => Object.entries(r || {}).map(([k, v]) => ({min_condition: `${v} or better`, deal_pct: `only ${v}%+ off`, max_total: `max ${money(v)}`,
   exclude_words: `skip "${[].concat(v).join('", "')}"`, require_words: `must say "${[].concat(v).join('" or "')}"`, usa_only: "US sellers only",
-  graded: v === "raw" ? "ungraded only" : "graded only", require_ai: "needs SlaveAI check", ai_note: `SlaveAI note: ${v}`, mute: "muted"}[k] || `${k}: ${v}`)).join(" · ");
+  graded: v === "raw" ? "ungraded only" : "graded only", require_ai: "needs a photo check", ai_note: `photo-check note: ${v}`, mute: "muted"}[k] || `${k}: ${v}`)).join(" · ");
 function teachHTML(){
   const T = LR.teach, mine = Object.keys(DC.map).length; if (!T && !mine) return "";
   const st = (T && T.stats) || {}, os = Object.entries((T && T.overstate) || {}), tr = (S.runs || {}).training;
@@ -7396,7 +7396,7 @@ async function openReceiveCheck(r){
       if (AUD.loaded) markDirty("audit");
     }
     closeModal();
-    try{ await saveCollectionNow("Marked received (Price Desk)"); renderCOL(); toast(withCheck ? `${r.name} received - verified in hand, SlaveAI learns from it.` : `${r.name} marked received.`, 4500); }
+    try{ await saveCollectionNow("Marked received (Price Desk)"); renderCOL(); toast(withCheck ? `${r.name} received - verified in hand, saved as a confirmed example.` : `${r.name} marked received.`, 4500); }
     catch(e){ r.status = "ordered"; toast("Couldn't save: " + e.message, 6000); }
   };
   $("#rcSkip").addEventListener("click", () => finish(false));
