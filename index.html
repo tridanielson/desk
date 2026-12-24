@@ -415,6 +415,8 @@ body.peek [data-got],body.peek [data-bought],body.peek [data-srem],body.peek [da
 @media (max-width:700px){header{padding:10px 12px;gap:8px}main{padding:14px 12px 60px}.hide-sm{display:none}nav{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}nav button{white-space:nowrap}.brand{font-size:16px}.btn{padding:7px 10px}.chartbox{height:260px}.detail-head img{width:64px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}#mineTable td:nth-child(2),#allTable td:nth-child(3){min-width:150px}}
 .flag.must{background:#b3261e;color:#fff;font-weight:700}
 .flag.must.newtag{background:#1f7a3a;cursor:pointer}
+.flag.morebtn{cursor:pointer;border-style:dashed;color:var(--muted);user-select:none}.tagmore[hidden]{display:none}
+tr.isnew > td:first-child{box-shadow:inset 3px 0 0 #1f7a3a}.tile.isnew{box-shadow:inset 3px 0 0 #1f7a3a}
 .flash{animation:flashRow 2.5s ease-out}@keyframes flashRow{0%,40%{background:rgba(31,122,58,.22)}100%{background:transparent}}
 .var-pick .btn{display:inline-flex;flex-direction:column;align-items:center;gap:3px;padding:4px}.var-pick img{width:62px;border-radius:4px}
 .aud-q.need{outline:2px solid var(--down);outline-offset:4px;border-radius:6px}
@@ -2605,12 +2607,12 @@ function buylistText(d){
   return `Below Card Kingdom's cash buylist: Card Kingdom pays about ${adj ? money(adj) : "more"} for a copy in this condition${ck ? ` (${money(ck)} Near Mint)` : ""}, and this costs ${money(d.total)} with shipping - you could resell it to them right away for a profit.`;
 }
 // tap any tag (phones can't hover) to read what it means
-document.addEventListener("click", e => { const f = e.target.closest(".flag[title], .t-chips [title], .unk[title]"); if (!f || f.closest("[data-why]") || f.matches(".btn, [data-seen]")) return;
+document.addEventListener("click", e => { const f = e.target.closest(".flag[title], .t-chips [title], .unk[title]"); if (!f || f.closest("[data-why]") || f.matches(".btn, [data-seen], [data-tagmore]")) return;
   if (matchMedia("(hover: none)").matches){ e.preventDefault(); e.stopPropagation(); toast(f.title, 9000); } }, true);
 function qualityHTML(d){
   let h = isEnded(d) ? `<span class="flag sus" title="This listing has ended or sold${d.status_at ? " (checked " + esc(dealWhen({found_at: d.status_at})) + ")" : ""}. The link may open a 'similar items' page.">ended / sold</span> ` : "";
   const p0 = +d.price;
-  if (d._priceMoved) h += `<span class="flag ${d._priceMoved === "up" ? "sus" : "buy"}" title="The seller changed the price since we found it (was ${money(p0)}). Price + ship, fair value and % off use the new price.">price ${d._priceMoved === "up" ? "raised" : "cut"} from ${money(p0)}</span> `;
+  if (d._priceMoved) h += `<span class="flag ${d._priceMoved === "up" ? "sus" : "buy"}" data-quiet="1" title="The seller changed the price since we found it (was ${money(p0)}). Price + ship, fair value and % off use the new price.">price ${d._priceMoved === "up" ? "raised" : "cut"} from ${money(p0)}</span> `;
   if (langOf(d)) h += `<span class="flag sus" title="${d.language ? "Language from the listing's item details" : "The title mentions a language other than English"}">🌐 ${esc(langOf(d))}</span> `;
   if (d.cond_upside) h += `<span class="flag buy" title="Condition upside: ${esc(d.cond_upside)}. eBay's condition box says less - if the photos back it up, it's a much bigger deal.">⬆ ${esc(d.cond_upside.split(" (")[0])} upside</span> `;
   if (isStock(d)){ const why = stockWhy(d), cheap = stockCheap(d);
@@ -2862,7 +2864,7 @@ function pcRaw(d){
   const m = /^(.*?)\s*\[([A-Za-z0-9]+)\]\s*(\(foil\))?/.exec((d && d.card) || ""); if (!m || m[3]) return 0;
   return +(((PCH.cards[pcKey(m[1], m[2])] || {}).g || {}).u) || 0;
 }
-const pcTag = d => { const u = pcRaw(d); return u ? ` · <a class="mut" href="${esc(priceChartingLink(d.card))}" target="_blank" rel="noopener" title="PriceCharting: what ungraded copies of this card have been selling for on average - played and damaged ones included, so a clean copy is worth more. Tap for the sales.">raw sold avg ${money(u)}</a>` : ""; };
+const pcTag = d => { const u = d._fsrc === "pcavg" ? 0 : pcRaw(d); return u ? ` · <a class="mut" href="${esc(priceChartingLink(d.card))}" target="_blank" rel="noopener" title="PriceCharting: what ungraded copies of this card have been selling for on average - played and damaged ones included, so a clean copy is worth more. Tap for the sales.">raw sold avg ${money(u)}</a>` : ""; };
 function renderDeals_(){
   loadPCH();
   fillSetFilter();
@@ -2874,23 +2876,23 @@ function renderDeals_(){
   const why = view && $("#dWhy") ? $("#dWhy").value : "", byF = view && $("#dBy") ? $("#dBy").value : "";
   if ($("#dWhy")){ $("#dWhy").hidden = !view; $("#dBy").hidden = !view; }
   const rows = S.deals.filter(d => (view === "all" || (view === "only" ? removed(d) : !removed(d))) && (!why || (whyKind(d) || {}).cat === why) && (!byF || (whyKind(d) || {}).by === byF) && (!sg || (sg === "hide" ? !isSigned(d) : isSigned(d))) && (!stk || (stk === "only" ? isStock(d) : !isStock(d))) && (when(d) >= cutoff || (q && !isEnded(d)) || stillForSale(d)) && (+d.discount_pct >= min || d._adj) && (!onlyBuy || d.below_buylist) && (!hideSus || !d.suspicious) && (!q || d.card.toLowerCase().includes(q)) && dealExtraOK(d))
-    .sort((a, b) => (DSORT.k ? 0 : isNewDeal(b) - isNewDeal(a)) || dealCompare(a, b) || (!DSORT.k && $("#dType") && /auction|sniped/.test($("#dType").value) ? (endAt(a) ?? 9e15) - (endAt(b) ?? 9e15) : 0) || (prefOK(b) - prefOK(a)) || b.found_at.localeCompare(a.found_at));
+    .sort((a, b) => (isNewDeal(b) - isNewDeal(a)) || dealCompare(a, b) || (!DSORT.k && $("#dType") && /auction|sniped/.test($("#dType").value) ? (endAt(a) ?? 9e15) - (endAt(b) ?? 9e15) : 0) || (prefOK(b) - prefOK(a)) || b.found_at.localeCompare(a.found_at));
   if (DFREEZE.order){   // hold the order you were looking at
     const O = DFREEZE.order, inRows = new Set(rows), byUrl = new Map(S.deals.map(d => [d.url, d]));
-    const kept = [...O.keys()].map(u => byUrl.get(u)).filter(d => d && (inRows.has(d) || !(d.hidden || d.ai_verdict === "reject" || GONE.rows[itemId(d)] || (FB.loaded && boughtFor(d)) || isIgnored(d))));   // what you hid / marked gone / bought / ignored leaves right away
+    const kept = [...O.keys()].map(u => byUrl.get(u)).filter(d => d && inRows.has(d));   // sold, ended, re-priced out of a deal, hidden: it just leaves (no GONE / CHANGED tag - Josh, Dec 24 2026); a price change is judged at the new price
     const fresh = rows.filter(d => !O.has(d.url));
-    kept.forEach(d => { d._held = !inRows.has(d); });
-    const n = fresh.length + kept.filter(d => d._held).length;
+    S.deals.forEach(d => { d._held = false; });
+    const n = fresh.length;
     if (n !== DFREEZE.changed) DFREEZE.changed = n;
     rows.length = 0; rows.push(...fresh, ...kept);
   } else S.deals.forEach(d => { d._held = false; });
-  $("#dCount").innerHTML = `${rows.length} deals` + (DFREEZE.order ? ` <button type="button" class="btn ghost small" id="dResort" style="margin-left:8px" title="The list holds still while you look, so nothing jumps under your finger. This puts it back in order${DFREEZE.changed ? " - " + DFREEZE.changed + " deal" + (DFREEZE.changed === 1 ? "" : "s") + " changed since" : ""}.">↻ Update List${DFREEZE.changed ? ` (${DFREEZE.changed} new or changed)` : ""}</button>` : ""); S._dealRows = rows; showActiveFilters();
+  $("#dCount").innerHTML = `${rows.length} deals` + (DFREEZE.order ? ` <button type="button" class="btn ghost small" id="dResort" style="margin-left:8px" title="The list holds still while you look, so nothing jumps under your finger. This puts it back in order${DFREEZE.changed ? " - " + DFREEZE.changed + " new deal" + (DFREEZE.changed === 1 ? "" : "s") + " since" : ""}.">↻ Update List${DFREEZE.changed ? ` (${DFREEZE.changed} new)` : ""}</button>` : ""); S._dealRows = rows; showActiveFilters();
   const t = $("#dealsTable");
   if (!rows.length){ t.innerHTML = `<tr><td class="empty">${$("#dRej") && $("#dRej").value === "only" ? "Nothing hidden or rejected in this time range." : S.deals.length ? "No deals match these filters." : "No deals logged yet. They'll appear after the eBay scanner finds some."}</td></tr>`; return; }
   t.innerHTML = `<thead><tr><th class="nosort" title="When the desk found it - and underneath, when the seller listed it">Found</th><th class="nosort">Card</th><th class="r nosort">% Off</th><th class="r nosort" title="Best Value: % off x the square root of the dollars saved - big savings rank above the same % on a cheap card">Best Value</th><th class="r nosort">Price + Ship</th><th class="nosort">Condition</th><th class="r nosort">Fair Value</th><th class="nosort hide-sm">Type / Ends</th><th class="nosort">Listing</th><th class="nosort owner-only">Review</th></tr></thead><tbody>` +
-    rows.slice(0, 500).map(d => { const k = whyKind(d); return `<tr${k ? ` class="removed${d._held ? " held" : ""}" style="--why-c:${esc(k.r.color || "#6f6a5f")}"` : d._held ? ' class="held"' : ""}><td class="mut" style="white-space:nowrap" data-sort="${Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(d.found_at) ? d.found_at : d.found_at + "Z") || 0}">${esc(dealWhen(d))}${listedMs(d) != null ? `<br><span style="font-size:11px">${listedHTML(d, "lag")}</span>` : ""}</td>
-      <td><div class="cname">${dealStarred(d) ? '<span title="From a seller you starred">⭐</span> ' : ""}${isIgnored(d) ? '<span class="badge b-out" title="You hid this listing">HIDDEN BY YOU</span> ' : ""}${thinPrice(d) ? `<a class="badge" href="${esc(priceChartingLink(d.card))}" target="_blank" rel="noopener" style="text-decoration:none" title="Few copies of this card sell, so the fair value is a rough number, not a market price. Tap for its sold prices on PriceCharting.">FEW SALES ↗</a> ` : ""}${loupeOnlyCheap(d) ? '<span class="badge" title="Far under value, and only Loupe checked the photos. Check the printing and the photos yourself.">LOUPE ONLY</span> ' : ""}${d._held ? `<span class="badge b-out" title="Changed since you started looking (sold, ended, re-priced or now filtered out) - it leaves the list when you re-sort">${d.status === "ended" || d._gone ? "GONE" : "CHANGED"}</span> ` : ""}${isNewDeal(d) ? '<span class="flag must newtag" title="New since you last looked - tap the deal (or ✕ here) to clear" data-seen="' + esc(d.url) + '">NEW ✕</span> ' : ""}${prefOK(d) ? '<span title="Top pick - matches your Top-pick settings, gets its own phone alert" style="color:var(--gold)">★</span> ' : ""}${(dealCard(d) || {}).k ? `<a href="#" class="cchart" data-ck="${esc(dealCard(d).k)}" title="Price chart and history">${esc(d.card)}</a>` : esc(d.card)}&nbsp;${sfBtn(d)}</div>${srcHTML(d.group, d.card)}${isMustBuy(d) ? (isFlipDeal(d) ? '<span class="flag must" title="FLIP: enough resale profit after fees to be worth it - these ring your phone">🚨 FLIP</span> ' : '<span class="flag must" title="MUST BUY: a big saving in dollars and percent, on something you can buy now - these ring your phone">🚨 MUST BUY</span> ') : ""}${flipChip(d)}${d.source === "sniper" ? `<span class="flag buy" title="Caught by the every-minute sniper right after it was listed">⚡ ${sniperAge(d)}</span> ` : ""}${d.need ? `<span class="flag buy" title="You need this for ${esc(d.need)}">NEED · ${esc(d.need)}</span> ` : ""}${d.below_buylist ? `<span class="flag buy" title="${esc(buylistText(d))}">below buylist</span> ` : ""}${offerDeal(d) ? `<span class="flag" style="border-color:var(--gold);color:var(--gold)" title="Not a deal at the asking price. The seller takes offers: ${money(offerDeal(d))} plus ${money(+d.ship || 0)} shipping would make it a deal.">💬 Offer ${money(offerDeal(d))}</span> ` : ""}${d.suspicious ? '<span class="flag sus" title="Priced suspiciously far under value - often a fake, proxy or the wrong card. Check carefully.">too cheap?</span>' : ""}${condWarn(d) && !reviewedByMe(d) ? `<span class="flag sus" title="${esc(condWarn(d))}">${condFlag(d)}</span> ` : ""}${qualityHTML(d)}</td>
-      <td class="r ${+d.discount_pct < 0 ? "down" : "up"}" style="font-weight:600"${+d.discount_pct < 0 ? ' title="Costs more than fair value at this condition - not a deal"' : ""}>${(+d.discount_pct).toFixed(0)}%</td><td class="r" style="font-weight:600" title="% off x the square root of the dollars saved">${bestValue(d) || '<span class="mut">-</span>'}</td><td class="r">${money(d.total)}${d._was && +d._was > +d.total ? `<div class="up" style="font-size:11px;white-space:nowrap" title="The seller lowered the price - found again">↓ was ${money(d._was)}</div>` : ""}${+d.ship ? `<div class="mut" style="font-size:11px;white-space:nowrap"${d.ship_est === "yes" ? ' title="eBay didn\'t quote shipping to you - this is your default guess"' : ""}>${money(d.price)} + ${d.ship_est === "yes" ? "~" : ""}${money(d.ship)} ship${d.ship_est === "yes" ? " (guess)" : ""}</div>` : ""}${d.location && d.location !== "US" ? `<div class="down" style="font-size:11px;white-space:nowrap" title="Ships from outside the US - shipping and import fees on top">from ${esc({CA: "Canada", GB: "the UK", JP: "Japan", DE: "Germany", AU: "Australia", FR: "France", IT: "Italy", NL: "the Netherlands"}[d.location] || d.location)} + import fees</div>` : ""}</td><td>${condText(d)}</td><td class="r">${tcgLink(d, money(d.fair))}${vinTag(d)}${pcTag(d)}${d._adj ? `<div class="mut" style="font-size:11px;white-space:nowrap" title="Fair value at the listing condition">was ${money(d._f0)}</div>` : ""}</td>
+    rows.slice(0, 500).map(d => { const k = whyKind(d); return `<tr${k ? ` class="removed${isNewDeal(d) ? " isnew" : ""}" style="--why-c:${esc(k.r.color || "#6f6a5f")}"` : isNewDeal(d) ? ' class="isnew"' : ""}${isNewDeal(d) ? ` data-newrow="${esc(d.url)}"` : ""}><td class="mut" style="white-space:nowrap" data-sort="${Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(d.found_at) ? d.found_at : d.found_at + "Z") || 0}">${esc(dealWhen(d))}${listedMs(d) != null ? `<br><span style="font-size:11px">${listedHTML(d, "lag")}</span>` : ""}</td>
+      <td><div class="cname">${dealStarred(d) ? '<span title="From a seller you starred">⭐</span> ' : ""}${isIgnored(d) ? '<span class="badge b-out" title="You hid this listing">HIDDEN BY YOU</span> ' : ""}${prefOK(d) ? '<span title="Top pick - matches your Top-pick settings, gets its own phone alert" style="color:var(--gold)">★</span> ' : ""}${(dealCard(d) || {}).k ? `<a href="#" class="cchart" data-ck="${esc(dealCard(d).k)}" title="Price chart and history">${esc(d.card)}</a>` : esc(d.card)}&nbsp;${sfBtn(d)}</div>${tagRow(d)}</td>
+      <td class="r ${+d.discount_pct < 0 ? "down" : "up"}" style="font-weight:600"${+d.discount_pct < 0 ? ' title="Costs more than fair value at this condition - not a deal"' : ""}>${(+d.discount_pct).toFixed(0)}%</td><td class="r" style="font-weight:600" title="% off x the square root of the dollars saved">${bestValue(d) || '<span class="mut">-</span>'}</td><td class="r">${money(d.total)}${d._was && +d._was > +d.total ? `<div class="up" style="font-size:11px;white-space:nowrap" title="The seller lowered the price - found again">↓ was ${money(d._was)}</div>` : ""}${+d.ship ? `<div class="mut" style="font-size:11px;white-space:nowrap"${d.ship_est === "yes" ? ' title="eBay didn\'t quote shipping to you - this is your default guess"' : ""}>${money(d.price)} + ${d.ship_est === "yes" ? "~" : ""}${money(d.ship)} ship${d.ship_est === "yes" ? " (guess)" : ""}</div>` : ""}${d.location && d.location !== "US" ? `<div class="down" style="font-size:11px;white-space:nowrap" title="Ships from outside the US - shipping and import fees on top">from ${esc({CA: "Canada", GB: "the UK", JP: "Japan", DE: "Germany", AU: "Australia", FR: "France", IT: "Italy", NL: "the Netherlands"}[d.location] || d.location)} + import fees</div>` : ""}</td><td>${condText(d)}</td><td class="r">${tcgLink(d, money(d.fair))}${fairFrom(d)}${d._adj ? `<div class="mut" style="font-size:11px;white-space:nowrap" title="Fair value at the listing condition">was ${money(d._f0)}</div>` : ""}</td>
       <td class="hide-sm mut">${esc(typeText(d))}${offerHTML(d)}${isAuction(d) || d.ends_in ? "<br>" + endsHTML(d) : ""}${d.location ? " · " + esc(d.location) : ""}</td>
       <td><a href="${esc(ebayLink(d))}" target="_blank" rel="noopener">${esc(d.title.slice(0, 60))}</a>${+d.max_bid ? `<div>${snipeBtnHTML(d)}</div>` : ""}</td><td class="owner-only mk">${reviewBtnHTML(d)}</td></tr>`; }).join("") + "</tbody>";
   t.querySelectorAll("[data-snipe]").forEach(b => b.addEventListener("click", () => snipe(rows.find(x => x.url === b.dataset.snipe))));
@@ -3546,7 +3548,7 @@ function reviewHTML(d, mode){
   if (s.eng === undefined){ s.eng = s.lang && s.lang !== "EN" ? "no" : "yes"; s.langpick = s.lang && !["EN", "OTHER"].includes(s.lang) ? s.lang : (s.lang === "OTHER" ? "OTHER" : ""); }
   const seg = (k, opts) => `<div class="seg" data-k="${k}">${opts.map(([v, l]) => `<button type="button" class="btn small${s[k] === v ? "" : " ghost"}" data-v="${v}">${l}</button>`).join("")}</div>`;
   const vlabel = {ok: "✓ OK", warn: "⚠ Check it", reject: "✕ Reject"};
-  const f0 = (d._f0 * (d._artX || 1)) || +d.fair, cm = condMult(condCode(d._c0 || d.condition), d) || 1;
+  const f0 = ((d._ft0 || d._f0) * (d._artX || 1)) || +d.fair, cm = condMult(condCode(d._c0 || d.condition), d) || 1;
   const nm = (String(d.card || "").match(/^(.*) \[([A-Z0-9]+)\]$/) || []), vars = nm[1] ? (S.cards || []).filter(c => c.n === nm[1] && c.s === nm[2] && (c.f || "nonfoil") === "nonfoil") : [];
   const others = nm[1] ? (S.cards || []).filter(c => c.n === nm[1] && c.s !== nm[2] && (c.f || "nonfoil") === "nonfoil").sort((a, b) => (+a.p || 0) - (+b.p || 0)).slice(0, 16) : [];
   const pickBtn = v => `<button type="button" class="btn small${s.variant === v.k ? "" : " ghost"}" data-v="${esc(v.k)}" title="${esc(v.n)} ${esc(v.sn || v.s)} #${esc(v.num)}">${v.img ? `<img src="${esc(v.img)}" alt="" loading="lazy">` : ""}<span>${v.s !== nm[2] ? esc(v.s) + " " : ""}#${esc(v.num)} · ${v.p ? money(+v.p) : "no price"}</span></button>`;
@@ -3601,7 +3603,7 @@ function dealDetails(d){
     snipeOf(d) ? `My snipe: set ${snipeOf(d).at} UTC, max $${snipeOf(d).max_bid}` : "",
     offerOf(d) ? `My offer: $${offerOf(d).amount} sent ${offerOf(d).at} UTC${offerOf(d).result ? " · " + offerOf(d).result : " · waiting (" + offerLeft(offerOf(d)) + ")"}` : "",
     `Price + ship now: ${money(+d.total)}${d._t0 && +d.total !== d._t0 ? " (found at " + money(d._t0) + ")" : ""}${d.price ? " · price " + d.price + " + ship " + (d.ship || "?") : ""}${d.price_now ? " · price now " + d.price_now : ""}`,
-    `Condition: listed ${d._c0 || d.condition}${e.c ? " · you said " + e.c : ""}${e.v ? " · you said it's " + e.v : ""} · fair ${money(+d.fair)} (${d._graded ? "graded slab - counts as raw " + gradeCondOf(d._c0 || d.condition) + ", no graded price data" : `NM x ${isVintageDeal(d) ? "vintage" : "standard"} ${condCode(d.condition)} ${Math.round(condMult(condCode(d.condition), d) * 100)}%`}; found at ${money(d._f0)}) · ${Math.round(+d.discount_pct)}% off`,
+    `Condition: listed ${d._c0 || d.condition}${e.c ? " · you said " + e.c : ""}${e.v ? " · you said it's " + e.v : ""} · fair ${money(+d.fair)} (${d._pc ? "PC" : "TCG"}) (${d._fsrc === "pcavg" ? "PriceCharting's ungraded sold average" : d._graded ? "graded slab - counts as raw " + gradeCondOf(d._c0 || d.condition) + ", no graded price data" : `NM x ${isVintageDeal(d) ? "vintage" : "standard"} ${condCode(d.condition)} ${Math.round(condMult(condCode(d.condition), d) * 100)}%`}; found at ${money(d._f0)}) · ${Math.round(+d.discount_pct)}% off`,
     `Phone alert: ${d.alert || (d.source === "sniper" ? "none recorded (alerts are recorded from Nov 8 on)" : "-")}`,
     `Seller says: ${(() => { try{ const o = JSON.parse(d.seller_says || "null"); return o ? Object.entries(o).map(([k, v]) => k + ": " + v).join(" · ") : "not saved"; }catch(e){ return "not saved"; } })()}`,
     `Status: ${d.status || "?"}${d.status_at ? " (checked " + d.status_at + ")" : ""} · ${d.hidden ? "HIDDEN: " + d.hidden + (d.hidden_detail ? " - " + d.hidden_detail : "") : "shown"}${isMustBuy(d) ? " · MUST BUY" : ""}${d.preferred ? " · top pick" : ""}`,
@@ -3914,7 +3916,8 @@ function saveReview(d, sel, note, done, agreeAI){
   if (condBetter){ if (!note) note = `Better than listed (${listed} → ${sel.condition})`; if (sel.cfault !== "app") sel.cfault = "under"; }   // the grade is the lesson - no reason to write, nothing to mark
   if (!isWrong(sel.edition) && !agreeAI){   // no thumbs question any more: the facts decide
     const cm0 = condMult(condCode(d._c0 || d.condition), d) || 1, vv = (sel.edition === "variant" || sel.edition === "edition") && sel.variant ? printing(sel.variant) : null;
-    const f1 = (vv && +vv.p ? +vv.p : ((d._f0 * (d._artX || 1)) || +d.fair) / cm0) * condMult(COND_LIST.includes(sel.condition) ? sel.condition : condCode(d._c0 || d.condition), d);
+    const c1 = COND_LIST.includes(sel.condition) ? sel.condition : condCode(d._c0 || d.condition);
+    const f1 = vv && +vv.p ? +vv.p * condMult(c1, d) : pcFair(d, c1, (((d._ft0 || d._f0) * (d._artX || 1)) || +d.fair) / cm0 * condMult(c1, d)).v;
     const disc1 = f1 > 0 ? (f1 - (+d.total || 0)) / f1 * 100 : 0, need = +((S.ini.deals || {}).default_deal_pct) || 20;
     sel.good = sel.reason ? "down" : (sel.edition === "unclear" || sel.condition === "unclear" || ((condChanged || vv) && disc1 < need)) ? "" : "up";
   }
@@ -5045,10 +5048,26 @@ async function fillEditions(root, d){
         box.querySelectorAll("button[data-f]").forEach(b => { b.hidden = !ws.every(w => b.dataset.f.includes(w)) && !b.classList.contains("on") && b.classList.contains("ghost"); }); }); }
   }catch(e){ box.innerHTML = `<span class="mut" style="font-size:13px">Couldn't load the printings (${esc(e.message)}).</span>`; }
 }
+// Alpha / Beta / Unlimited (Josh, Dec 24 2026; the same rule as deals.py fair_value): Near Mint and Lightly Played are judged
+// against TCGplayer; a raw copy that is Moderately Played or worse against PriceCharting's ungraded sold average when
+// that is lower. Owner only - PriceCharting's numbers are never loaded or shown for a guest.
+const PC_CONDS = ["MP", "HP", "DMG"];
+const pcSets = () => new Set(String((S.ini.flip || {}).keep_sets || "lea, leb, 2ed").split(",").map(x => x.trim().toLowerCase()).filter(Boolean));
+function pcFair(d, cond, v){
+  if (ROLE !== "owner" || READONLY || d._graded || !PC_CONDS.includes(cond)) return {v, pc: false};
+  const m = /\[([A-Za-z0-9]+)\]/.exec(d.card || ""); if (!m || !pcSets().has(m[1].toLowerCase())) return {v, pc: false};
+  const u = pcRaw(d); return u && u < v - 0.005 ? {v: u, pc: true} : {v, pc: false};
+}
 function fairAt(d, cond, vc){
   const card = vc || floorCard(d), foil = /\((foil|etched)\)/i.test(d.card || ""), cp = card ? +(foil && card.pf ? card.pf : card.p) : 0;
-  const nm = cp ? cp : ((d._f0 * (d._artX || 1)) || +d.fair) / (condMult(condCode(d._c0 || d.condition), d) || 1);
-  return {v: nm * condMult(cond, d), src: isVintageDeal(d) ? "vintage" : "standard"};
+  const nm = cp ? cp : (((d._ft0 || d._f0) * (d._artX || 1)) || +d.fair) / (condMult(condCode(d._c0 || d.condition), d) || 1);   // _ft0: the TCGplayer value when the logged one is PriceCharting's
+  const r = vc ? {v: nm * condMult(cond, d), pc: false} : pcFair(d, cond, nm * condMult(cond, d));   // another printing: its own TCGplayer price
+  return {v: r.v, src: r.pc ? "pcavg" : isVintageDeal(d) ? "vintage" : "standard", pc: r.pc};
+}
+// "(TCG)" or "(PC)" after every fair value: which price the % off is figured against. PC opens the card's sold prices.
+function fairFrom(d){
+  if (d._pc) return ` <a class="mut" style="font-size:11px" href="${esc(priceChartingLink(d.card))}" target="_blank" rel="noopener" title="${esc(d._fsrc === "pcavg" ? "PriceCharting: the average of what ungraded copies sold for. Played Alpha / Beta / Unlimited copies are judged against it, not TCGplayer's price. Tap for the sales." : "TCGplayer's price, lowered to what PriceCharting's sales support. Tap for the sales.")}">(PC)</a>`;
+  return ` <span class="mut" style="font-size:11px" title="TCGplayer's price for this condition">(TCG)</span>`;
 }
 function tcgFor(d){   // this deal's printing on TCGplayer, at the deal's own condition
   const c = floorCard(d), foil = /\((foil|etched)\)/i.test(d.card || "");
@@ -5066,16 +5085,53 @@ function tcgLink(d, txt){   // Fair Value opens this card's live listings on TCG
   const tip = `${money(d.fair)} is the fair value for a ${name} copy${code !== "NM" && nm ? ` (a Near Mint one is ${money(nm)})` : ""}. Opens the ${name} copies for sale on TCGplayer right now.`;
   return `<a class="tcgl" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(tip)}">${txt}</a>`;
 }
+// ---- the tags under a deal's name (Josh, Dec 24 2026): "Must buy or flip. Need with set code. Warnings and offer price.
+// New ones float to the top. Gone ones drop off, and everything else sits behind the tap." On the row, in that order:
+// MUST BUY / FLIP, Need <set code>, the warnings, the offer that makes it a deal. Everything else - Few Sales, the
+// condition-table note, the sold average, below buylist, the Sniper's time, Loupe Only, where it came from, the
+// plain notes - opens in place from one "More" tag. A row with nothing more shows no More.
+const TAG_OPEN = new Set(), _tagBox = document.createElement("div");
+function tagParts(d){
+  const vis = [], more = [];
+  if (isMustBuy(d)) vis.push(isFlipDeal(d) ? '<span class="flag must" title="FLIP: enough resale profit after fees to be worth it - these ring your phone">🚨 FLIP</span> ' : '<span class="flag must" title="MUST BUY: a big saving in dollars and percent, on something you can buy now - these ring your phone">🚨 MUST BUY</span> ');
+  const fc = flipChip(d); if (fc) (/FLIP \+/.test(fc) ? vis : more).push(fc);
+  if (d.need) vis.push(`<span class="flag buy" title="You need this for ${esc(d.need)}">Need ${esc(setOf(d) || d.need)}</span> `);
+  if (d.suspicious) vis.push('<span class="flag sus" title="Priced suspiciously far under value - often a fake, proxy or the wrong card. Check carefully.">too cheap?</span> ');
+  if (condWarn(d) && !reviewedByMe(d)) vis.push(`<span class="flag sus" title="${esc(condWarn(d))}">${condFlag(d)}</span> `);
+  _tagBox.innerHTML = qualityHTML(d);   // its warnings (the red ones, and why a hidden deal is hidden) stay on the row; its notes go behind More
+  [..._tagBox.children].forEach(el => ((el.classList.contains("why") || (el.classList.contains("sus") && !el.dataset.quiet)) ? vis : more).push(el.outerHTML + " "));
+  if (offerDeal(d)) vis.push(`<span class="flag" style="border-color:var(--gold);color:var(--gold)" title="Not a deal at the asking price. The seller takes offers: ${money(offerDeal(d))} plus ${money(+d.ship || 0)} shipping would make it a deal.">💬 Offer ${money(offerDeal(d))} = Deal</span> `);
+  if (thinPrice(d)) more.push(`<a class="badge" href="${esc(priceChartingLink(d.card))}" target="_blank" rel="noopener" style="text-decoration:none" title="Few copies of this card sell, so the fair value is a rough number, not a market price. Tap for its sold prices on PriceCharting.">FEW SALES ↗</a> `);
+  if (loupeOnlyCheap(d)) more.push('<span class="badge" title="Far under value, and only Loupe checked the photos. Check the printing and the photos yourself.">LOUPE ONLY</span> ');
+  more.push(vinTag(d).trim() + " ");
+  const pt = pcTag(d).replace(/^ · /, ""); if (pt) more.push(pt + " ");
+  if (d.below_buylist) more.push(`<span class="flag buy" title="${esc(buylistText(d))}">below buylist</span> `);
+  if (d.source === "sniper") more.push(`<span class="flag buy" title="Caught by the every-minute sniper right after it was listed">⚡ ${sniperAge(d)}</span> `);
+  const src = srcHTML(d.group, d.card); if (src) more.push(src + " ");
+  return {vis: vis.join(""), more: more.filter(x => x.trim()).join("")};
+}
+function tagRow(d){
+  const t = tagParts(d), open = TAG_OPEN.has(d.url);
+  return t.vis + (t.more ? `<span class="flag morebtn" role="button" data-tagmore="${esc(d.url)}">${open ? "Less ▴" : "More ▾"}</span><span class="tagmore"${open ? "" : " hidden"}> ${t.more}</span>` : "");
+}
+document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-tagmore]"); if (!b) return;
+  e.preventDefault(); e.stopPropagation();   // not a tap on the deal: no review, no eBay page
+  const u = b.dataset.tagmore, open = !TAG_OPEN.has(u); open ? TAG_OPEN.add(u) : TAG_OPEN.delete(u);
+  const m = b.nextElementSibling; if (m && m.classList.contains("tagmore")) m.hidden = !open; b.textContent = open ? "Less ▴" : "More ▾"; }, true);
 function vinTag(d){   // which condition table priced this deal - tap for the math
   if (d._graded){ const gc = gradeCondOf(d._c0 || d.condition), m = condMult(gc, d), vin = isVintageDeal(d);
     return ` <span class="vin${vin ? " on" : ""}" title="${esc(`Graded slab ${d._c0 || d.condition} counts as raw ${gc} (Settings → Condition Value - Graded Slabs): ${money((+d.fair || 0) / (m || 1))} NM x ${Math.round(m * 100)}% (${vin ? "vintage" : "standard"} ${gc}) = ${money(+d.fair)}. No graded price data, so a top grade can sell for more.`)}">graded = ${gc}</span>`; }
+  if (d._pc && d._fsrc === "pcavg"){ let t = 0; try{ const fc = floorCard(d); t = fc && +fc.p ? +fc.p * condMult(condCode(d.condition), d) : (+d._ft0 || 0); }catch(e){}
+    return ` <span class="vin on" title="${esc(`${money(+d.fair)} is what ungraded copies of this card sold for on average (PriceCharting)${t ? `. TCGplayer x ${condCode(d.condition)} would be ${money(t)}` : ""}. Alpha / Beta / Unlimited copies that are Moderately Played or worse are judged against sold prices.`)}">sold avg</span>`; }
   const c = condCode(d.condition), m = condMult(c, d), vin = isVintageDeal(d), nm = (+d.fair || 0) / (m || 1), L = learnedOf(d);
   if (L) return ` <span class="vin on" title="${esc(`${money(nm)} NM x ${Math.round(m * 100)}% = ${money(+d.fair)}. ${Math.round(m * 100)}% is what ${c} copies of this card are listed for on eBay, as a share of NM - learned from ${L.n} listings (asking prices). Cards without enough listings use your condition values in Settings.`)}">learned %</span>`;
   return ` <span class="vin${vin ? " on" : ""}" title="${esc(`${money(nm)} NM x ${Math.round(m * 100)}% (${vin ? "vintage" : "standard"} ${c}) = ${money(+d.fair)}${vin ? ` - sets released before ${vintageYear()} use the vintage condition values (Settings)` : ""}`)}">${vin ? "vintage %" : "standard %"}</span>`;
 }
 function applyCond(d){
   if (READONLY && !DC.guest){ DC.guest = true; try{ DC.map = JSON.parse(store.get("dealCond") || "{}"); }catch(e){} }
-  if (!("_f0" in d)){ d._graded = /psa|bgs|cgc|sgc|beckett|ace|tag|grade/i.test(d.condition || "") && !/^not graded/i.test((DC.map[d.url] || {}).note || ""); d._f0 = +d.fair || 0; d._p0 = d.discount_pct; d._c0 = d.condition; d._b0 = d.below_buylist; d._t0 = +d.total || 0; }
+  if (!("_f0" in d) && (READONLY || ROLE !== "owner") && +d.fair_tcg > 0){   // a guest never sees a PriceCharting number: the TCGplayer value, and % off against it (the server sends it this way too)
+    d.fair = d.fair_tcg; d.discount_pct = (((+d.fair_tcg) - (+d.total || 0)) / (+d.fair_tcg) * 100).toFixed(1); d.fair_src = "vintage"; d.fair_tcg = ""; }
+  if (!("_f0" in d)){ d._ft0 = +d.fair_tcg || 0; d._graded = /psa|bgs|cgc|sgc|beckett|ace|tag|grade/i.test(d.condition || "") && !/^not graded/i.test((DC.map[d.url] || {}).note || ""); d._f0 = +d.fair || 0; d._p0 = d.discount_pct; d._c0 = d.condition; d._b0 = d.below_buylist; d._t0 = +d.total || 0; }
   // the price now: the seller changed a Buy It Now price since we found it -> use it (shipping stays what it was)
   // older log rows don't record the item price apart from shipping - can't tell a price change from shipping there, so leave them alone
   const pn = +d.price_now, p0 = +d.price, ship0 = p0 ? Math.max(0, d._t0 - p0) : 0;
@@ -5085,6 +5141,7 @@ function applyCond(d){
   const e = DC.map[d.url] || {}, o = e.c, vc = e.v && S.byKey ? printing(e.v, e) : null;
   d._var = vc ? vc : null;
   let fair = d._f0; d._fsrc = d.fair_src || ""; d._artAdj = false;
+  d._pc = ROLE === "owner" && !READONLY && (d._ft0 > 0 || /^pc/.test(d.fair_src || ""));
   // several arts in the set (Beta Plains #288-#290): the scan prices every listing as the cheapest art - once the title or
   // Loupe says which art it is, price it as that one
   let artX = 1;
@@ -5093,22 +5150,27 @@ function applyCond(d){
       if (+dc.p && lo < Infinity && Math.abs(+dc.p - lo) > 0.5){ artX = +dc.p / lo; d._artAdj = true; } } }
   if ((o || vc) && d._f0){
     const cNow = o || condCode(d._c0), f = d._graded ? fairAt(d, gradeCondOf(d._c0), vc) : fairAt(d, cNow, vc);   // a different art/version: that printing's price
-    fair = f.v; d._fsrc = f.src;
+    fair = f.v; d._fsrc = f.src; d._pc = !!f.pc;
     d.condition = o || d._c0; d._adj = true;
   } else if (d._graded && d._f0){   // slabs: value by grade (also fixes older rows priced at the NM price)
     const card = floorCard(d), f = card && +card.p ? card.p * condMult(gradeCondOf(d._c0), d) : d._f0;
-    d.condition = d._c0; d._adj = false; if (Math.abs(f - d._f0) > 0.5){ fair = f; d._regrade = true; } }
-  else { d.condition = d._c0; d._adj = false; }
+    d.condition = d._c0; d._adj = false; if (Math.abs(f - d._f0) > 0.5 && !/^pc:/.test(d.fair_src || "")){ fair = f; d._regrade = true; d._pc = false; } }   // a slab valued at what its grade sells for (PriceCharting) keeps that value
+  else { d.condition = d._c0; d._adj = false; d._pcNow = false;
+    // a row logged before the sold-average rule (or by a sniper that doesn't know it yet): judged the same way here, right away
+    if (d._f0 && d._fsrc !== "pcavg"){ const r = pcFair(d, condCode(d._c0), d._f0);
+      if (r.pc){ fair = r.v; d._fsrc = "pcavg"; d._pc = true; d._pcNow = true; d._ft0 = d._ft0 || d._f0; } } }
   fair *= artX; d._artX = artX;
   d.fair = Math.round(fair * 100) / 100;
-  d.discount_pct = d._adj || repriced || d._regrade || d._artAdj ? (fair > 0 ? Math.round((1 - tot / fair) * 1000) / 10 : 0) : d._p0;
+  d.discount_pct = d._adj || repriced || d._regrade || d._artAdj || d._pcNow ? (fair > 0 ? Math.round((1 - tot / fair) * 1000) / 10 : 0) : d._p0;
   const ck = +d.ck_buylist, cm = condMult(condCode(d.condition), d) || 1;
   d.below_buylist = d._adj || repriced ? (ck ? (tot > 0 && tot <= ck * cm ? "True" : "") : d._b0) : d._b0;
 }
 // Your review takes effect right away (the next scan / Apply My Ratings makes it permanent):
 // thumbs down or wrong edition -> hidden; a condition change that leaves it short of your deal % -> hidden as "not a deal".
 // a Best Offer listing a little short of a deal: the offer (before shipping) that makes it one - or 0
-const offerDeal = d => { if (!/Best Offer/.test(d.type || "") || /Auction/.test(d.type || "")) return 0; const need = +((S.ini.deals || {}).default_deal_pct) || 20, fair = +d.fair || 0;
+const offerDeal = d => { if (!/Best Offer/.test(d.type || "") || /Auction/.test(d.type || "")) return 0;
+  const sc = !d._adj && !d._priceMoved && Math.abs((+d.fair || 0) - (d._f0 || 0)) < 0.01 ? /Takes offers: \$([\d,]+\.?\d*)/.exec(d.cond_note || "") : null; if (sc) return +sc[1].replace(/,/g, "") || 0;
+  const need = +((S.ini.deals || {}).default_deal_pct) || 20, fair = +d.fair || 0;
   if (!fair || !(+d.discount_pct < need)) return 0; const o = fair * (1 - need / 100) - (+d.ship || 0); return o > 0 ? Math.round(o * 100) / 100 : 0; };
 const tooCheapUnconfirmed = d => d.suspicious && !(d.ai_verdict === "ok" && d.ai_edition === "matches") && d.ai_verdict !== "reject" && String((S.ini.deals || {}).skip_suspicious ?? "yes") !== "no";
 function applyMyReview(d){
@@ -5326,7 +5388,7 @@ function mergeLive(r){
   if (shown.length) tabAlert(shown.length, shown.length === 1 ? shown[0].card.split(" [")[0] + " " + (+shown[0].discount_pct).toFixed(0) + "% off" : "new deals");
 }
 // ---- NEW deals: anything that showed up while the page was open, or since your last visit. They sit at the top of the
-// list (whatever the sort) with a green NEW tag until you tap the deal, review it, or tap the tag's ✕. Kept for a day.
+// list (whatever the sort) with a green edge and no tag (Josh, Dec 24 2026) until you tap the deal or review it. Kept for a day.
 const NEWD = (() => { try{ const o = JSON.parse(store.get("pd_newdeals") || "{}"), cut = Date.now() - 86400000; Object.keys(o).forEach(k => { if (o[k] < cut) delete o[k]; }); return o; }catch(e){ return {}; } })();
 const LAST_SEEN = +store.get("pd_lastseen") || 0;
 const saveNew = () => store.set("pd_newdeals", JSON.stringify(NEWD));
@@ -5340,13 +5402,13 @@ function markNewSinceLastVisit(){   // deals found after you last had the page o
 }
 const stampSeen = () => store.set("pd_lastseen", String(Date.now()));
 document.addEventListener("visibilitychange", () => { if (document.hidden) stampSeen(); }); window.addEventListener("pagehide", stampSeen);
-function showNewDeals(){ switchTab("deals"); setTimeout(() => { const el = document.querySelector(".newtag"); if (!el) return toast("It doesn't match your current filters.");
+function showNewDeals(){ switchTab("deals"); setTimeout(() => { const el = document.querySelector("[data-newrow]"); if (!el) return toast("It doesn't match your current filters.");
   const card = el.closest("tr, .tile"); card.scrollIntoView({block: "center", behavior: "smooth"}); card.classList.add("flash"); setTimeout(() => card.classList.remove("flash"), 2500); }, 150); }
 document.addEventListener("click", e => {
-  const x = e.target.closest("[data-seen]"); if (x){ e.preventDefault(); e.stopPropagation(); seenDeal(x.dataset.seen); renderDeals(); return; }
   const t = e.target.closest("#dealsTiles .tile, #dealsTable tr"); if (!t) return;   // tapping / opening a deal counts as seeing it
   if (e.target.closest("a[href^='http'], .tile")) freezeDeals();   // you're working the list: hold it still
-  const u = (t.querySelector("[data-seen]") || {}).dataset; if (u && u.seen && seenDeal(u.seen)) setTimeout(renderDeals, 400); }, true);
+  if (e.target.closest("[data-tagmore]")) return;   // opening More is not looking at the deal
+  const u = t.dataset.newrow; if (u && seenDeal(u)){ t.classList.remove("isnew"); t.removeAttribute("data-newrow"); } }, true);   // no jump: it takes its place in the sort the next time the list is drawn
 // ---- browser tab warning while you're looking at something else: "(2) 🆕 Sinkhole 38% off" flashing in the tab + a red count on the icon
 const TABA = {n: 0, base: "Havoth Price Desk", flip: null, href: null, img: null};
 const tabAway = () => document.hidden || !document.hasFocus();
@@ -5456,14 +5518,11 @@ function renderDealsTiles(){
   if (!rows.length){ box.innerHTML = `<p class="empty">${S.deals.length ? "No deals match these filters." : "No deals logged yet."}</p>`; return; }
   box.innerHTML = rows.slice(0, 300).map(d => {
     const url = ebayLink(d);
-    return `<a class="tile${d._held ? " held" : ""}" href="${esc(url)}" target="_blank" rel="noopener"><div class="t-main"><div class="t-name">${dealStarred(d) ? "⭐ " : ""}${d._held ? `<span class="badge b-out">${d.status === "ended" || d._gone ? "GONE" : "CHANGED"}</span> ` : ""}${isNewDeal(d) ? '<span class="flag must newtag" data-seen="' + esc(d.url) + '">NEW ✕</span> ' : ""}${prefOK(d) ? '<span style="color:var(--gold)">★</span> ' : ""}${esc(d.card)}&nbsp;${sfBtn(d, true)}</div><div class="t-sub">${srcHTML(d.group, d.card)}</div>${d.need ? `<div class="t-sub"><b>NEED</b> · ${esc(d.need)}</div>` : ""}
-      <div class="t-sub">${money(d.total)}${+d.ship ? ` (${money(d.price)} + ${money(d.ship)} ship)` : ""} · <span class="condChip${d._adj ? " adj" : ""}" role="button" data-review="${esc(d.url)}" title="The condition read from the listing. Tap to review or change it.">${esc(d._adj ? d.condition : d._c0)}</span> · fair ${tcgLink(d, money(d.fair))}${vinTag(d)}${pcTag(d)}${d._adj ? ` <span class="mut">(was ${money(d._f0)})</span>` : ""}</div>
+    return `<a class="tile${isNewDeal(d) ? " isnew" : ""}"${isNewDeal(d) ? ` data-newrow="${esc(d.url)}"` : ""} href="${esc(url)}" target="_blank" rel="noopener"><div class="t-main"><div class="t-name">${dealStarred(d) ? "⭐ " : ""}${prefOK(d) ? '<span style="color:var(--gold)">★</span> ' : ""}${esc(d.card)}&nbsp;${sfBtn(d, true)}</div>${tagRow(d) ? `<div class="t-chips">${tagRow(d)}</div>` : ""}
+      <div class="t-sub">${money(d.total)}${+d.ship ? ` (${money(d.price)} + ${money(d.ship)} ship)` : ""} · <span class="condChip${d._adj ? " adj" : ""}" role="button" data-review="${esc(d.url)}" title="The condition read from the listing. Tap to review or change it.">${esc(d._adj ? d.condition : d._c0)}</span> · fair ${tcgLink(d, money(d.fair))}${fairFrom(d)}${d._adj ? ` <span class="mut">(was ${money(d._f0)})</span>` : ""}</div>
       <div class="t-sub">${esc(typeText(d))}${offerHTML(d)}${isAuction(d) || d.ends_in ? ", " + endsHTML(d) : ""}${d.location ? " · " + esc(d.location) : ""} · ${esc(dealWhen(d))}${listedMs(d) != null ? " · " + listedHTML(d, true) : ""}</div>
-      ${isMustBuy(d) || isFlipDeal(d) ? `<div class="t-chips">${isMustBuy(d) ? `<span class="flag must" title="${isFlipDeal(d) ? "FLIP: enough resale profit after fees to be worth it" : "MUST BUY: a big saving in dollars and percent, on something you can buy now"}">🚨 ${isFlipDeal(d) ? "FLIP" : "MUST BUY"}</span> ` : ""}${flipChip(d)}</div>` : ""}
-      ${condWarn(d) && !reviewedByMe(d) ? `<div class="t-chips"><span class="flag sus" title="${esc(condWarn(d))}">${condFlag(d)}</span></div>` : ""}
-      ${d.below_buylist || d.suspicious || offerDeal(d) ? `<div class="t-chips">${d.below_buylist ? `<span class="flag buy" title="${esc(buylistText(d))}">below buylist</span>` : ""}${offerDeal(d) ? `<span class="flag" style="border-color:var(--gold);color:var(--gold)" title="The seller takes offers: ${money(offerDeal(d))} plus shipping would make it a deal.">💬 Offer ${money(offerDeal(d))}</span>` : ""}${d.suspicious ? '<span class="flag sus" title="Priced suspiciously far under value - often a fake, proxy or the wrong card. Check carefully.">too cheap?</span>' : ""}</div>` : ""}
       ${+d.max_bid ? `<div class="t-chips">${snipeBtnHTML(d, true)}</div>` : ""}
-      ${qualityHTML(d) ? `<div class="t-chips">${qualityHTML(d)}</div>` : ""}${reviewBtnHTML(d, true) ? `<div class="t-chips">${reviewBtnHTML(d, true)}</div>` : ""}</div>
+      ${reviewBtnHTML(d, true) ? `<div class="t-chips">${reviewBtnHTML(d, true)}</div>` : ""}</div>
       <div class="t-right"><div class="t-big"${+d.discount_pct < 0 ? ' style="color:var(--down, #b03a2e)"' : ""}>${(+d.discount_pct).toFixed(0)}%</div><div class="t-sub">${+d.discount_pct < 0 ? "over" : "off"}</div>${bestValue(d) ? `<div class="t-sub" title="Best Value: % off x the square root of the dollars saved">value ${bestValue(d)}</div>` : ""}</div></a>`;
   }).join("");
   box.querySelectorAll("[data-snipe]").forEach(b => b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); snipe(rows.find(x => x.url === b.dataset.snipe)); }));
