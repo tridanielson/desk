@@ -3450,6 +3450,16 @@ function trackLinks(t){
       : ["your email", "https://mail.google.com/mail/u/0/#search/" + e];
     return `<a href="${url}" target="_blank" rel="noopener" title="${c === "your email" ? "Opens Wizards' shipping email for this number - its tracking link is in it" : "Track it on " + c}">📦 ${esc(u)}</a>`; }).join(" ");
 }
+/* The seller's description on a review screen: the start of it, and a tap opens the rest (Josh, Dec 23 2026: it ended
+   in "..." and tapping did nothing). Listings saved before that day kept only the first 160-400 characters, so when the
+   saved text itself was cut short the opened text ends with a link to the listing for the remainder. */
+function saysDescHTML(desc, url){
+  const SHOW = 160, cut = (desc.length >= 155 && desc.length <= 160) || (desc.length >= 395 && desc.length <= 400) || desc.length >= 990;   // stored text that was itself cut off at save time
+  const rest = cut ? ` <a href="${esc(url)}" target="_blank" rel="noopener">Open the listing for the rest</a>` : "";
+  if (desc.length <= SHOW) return `<div class="rv-says-d">“${esc(desc)}${cut ? "…" : ""}”${rest}</div>`;
+  return `<div class="rv-says-d" role="button" tabindex="0" style="cursor:pointer" title="Tap to read the whole description" onclick="saysMore(this)" onkeydown="if(event.key==='Enter')saysMore(this)"><span class="sd-a">“${esc(desc.slice(0, SHOW))}… <u>more</u></span><span class="sd-b" hidden>“${esc(desc)}${cut ? "…" : ""}”${rest}</span></div>`;
+}
+function saysMore(el){ const a = el.querySelector(".sd-a"), b = el.querySelector(".sd-b"); if (!a || !b || event.target.tagName === "A") return; b.hidden = !b.hidden; a.hidden = !b.hidden; }
 function sellerSaysHTML(d, url){
   let o = null; try{ o = d.seller_says ? JSON.parse(d.seller_says) : null; }catch(e){}
   const listed = String(d._c0 || d.condition || "").replace("?", "");
@@ -3457,7 +3467,7 @@ function sellerSaysHTML(d, url){
   if (!o) return `<div class="rv-says"><div class="rv-says-h">Seller says</div><div class="mut" style="font-size:12.5px">Only the title above was saved for this deal (found before Nov 10). <a href="${esc(url)}" target="_blank" rel="noopener">Open the listing</a> to see the seller's condition and details.</div></div>`;
   return `<div class="rv-says"><div class="rv-says-h">Seller says</div>
     ${row("Set", o.set)}${row("Edition", o.edition)}${row("Condition", o.cond || "not stated")}${row("Graded", o.grade)}${row("Language", o.lang)}
-    ${(o.desc = String(o.desc || "").replace(/&(?:amp;)+/g, "&").replace(/^&\s*|&a?m?p?$/g, "").trim()) ? `<div class="rv-says-d">“${esc(o.desc)}${o.desc.length >= 155 ? "…" : ""}”</div>` : ""}
+    ${(o.desc = String(o.desc || "").replace(/&(?:amp;)+/g, "&").replace(/^&\s*|&a?m?p?$/g, "").trim()) ? saysDescHTML(o.desc, url) : ""}
     ${listed && !o.cond ? `<div class="mut" style="font-size:12px">The desk valued it as ${esc(listed)}${/\?/.test(d.condition || "") ? " (a guess - the seller didn't say)" : ""}.</div>` : ""}</div>`;
 }
 // Back of the card shown? Loupe answers first (53 of 53 right against your reviews; it sorts up to 10 photos, the pool's first 4),
