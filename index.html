@@ -9715,7 +9715,8 @@ $("#updated").addEventListener("click", () => { if (!READONLY && S.runs) switchT
 // ---------------------------------------------------------------- tabs
 
 // the parts of the listing note that are real warnings - "condition read from the listing: LP" is just information
-const condWarn = d => String(d.cond_note || "").split(/\.\s+/).map(x => x.trim()).filter(x => x && !/^condition read from the listing/i.test(x)).join(". ");
+const condWarn = d => String(d.cond_note || "").split(/\.\s+/).map(x => x.trim()).filter(x => x && !/^condition read from the listing/i.test(x)
+  && !(/far under value/i.test(x) && /^Auction \(current/.test(d.type || ""))).join(". ");   // an auction's current bid isn't "far under value" - it's just where bidding stands
 const condFlag = d => /as this edition before/.test(d.cond_note || "") ? "⚠ seller mislabels editions" : /overstates/.test(d.cond_note || "") ? "⬇ seller overstates" : "⚠ check";
 // MUST BUY (same rule as the phone alerts: [alerts] must_buy_*)
 const LOOKALIKE_SETS = ["2ED", "LEA", "LEB", "ARN", "ATQ", "LEG", "DRK", "3ED", "CED", "CEI",
