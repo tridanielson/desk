@@ -5076,6 +5076,7 @@ const offerDeal = d => { if (!/Best Offer/.test(d.type || "") || /Auction/.test(
   if (!fair || !(+d.discount_pct < need)) return 0; const o = fair * (1 - need / 100) - (+d.ship || 0); return o > 0 ? Math.round(o * 100) / 100 : 0; };
 const tooCheapUnconfirmed = d => d.suspicious && !(d.ai_verdict === "ok" && d.ai_edition === "matches") && d.ai_verdict !== "reject" && String((S.ini.deals || {}).skip_suspicious ?? "yes") !== "no";
 function applyMyReview(d){
+  if (d.suspicious && /^Auction \(current/.test(d.type || "")) d.suspicious = "";   // an auction's current bid is not a price: low because bidding isn't over, not "too cheap to trust"
   if (!("_h0" in d)) d._h0 = {hidden: d.hidden || "", cat: d.hidden_cat || "", by: d.hidden_by || "", detail: d.hidden_detail || ""};
   Object.assign(d, {hidden: d._h0.hidden, hidden_cat: d._h0.cat, hidden_by: d._h0.by, hidden_detail: d._h0.detail});
   d._notDeal = false;
