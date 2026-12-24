@@ -23,9 +23,9 @@
     <a id="back" href="./">Back to the Desk</a>
     <div id="start"><h2 style="margin:0">Scan Test</h2><p class="mut" style="max-width:340px;margin:0">Test screen: reads a card's name on this phone and adds nothing to your cards. Tap a counted line to mark it wrong, Missed One when a card didn't count, Send Run when done. The first load takes a moment (about 25 MB).</p>
       <button id="go" type="button">Try Again</button><p class="mut" id="load">Starting the camera…</p><p class="mut" id="ver0" style="margin:0"></p></div></div>
-  <div id="out"><div id="bar" hidden><button id="stop" type="button">Stop</button><button id="newrun" type="button" class="alt">New Run</button><button id="missed" type="button" class="alt">Missed One</button><button id="sendrun" type="button" class="alt">Send Run</button><button id="reload" type="button" class="alt">Reload</button><span class="mut" id="ver"></span></div><div class="mut" id="note"></div><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
+  <div id="out"><div id="bar" hidden><button id="stop" type="button">Stop</button><button id="newrun" type="button" class="alt">New Run</button><button id="missed" type="button" class="alt">Missed One</button><button id="undo" type="button" class="alt" title="Takes the newest counted card back off the count">Remove Last</button><button id="sendrun" type="button" class="alt">Send Run</button><button id="reload" type="button" class="alt">Reload</button><span class="mut" id="ver"></span></div><div class="mut" id="note"></div><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
 </div>
-<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=36"></script>
+<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=37"></script>
 <script>
 const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0, prev = "", swapped = true, AC = null, same = 0, stuck = 0, gone = true, held = null, votes = {};
 addEventListener("touchstart", () => { try{ if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== "running") AC.resume(); }catch(e){} }, {passive: true});   // sound needs a touch first (after the page updates itself, too)
@@ -195,6 +195,10 @@ $("#newrun").addEventListener("click", () => {
   recs.unshift(`${stamp()} ==== RUN ${run.n} ====`); $("#name").className = "no"; $("#name").textContent = "Waiting for a card…"; $("#note").textContent = `Run ${run.n} started.`; });
 $("#missed").addEventListener("click", () => { run.miss.push({at: stamp(), after: last || "nothing", lines: run.log.slice(-34)});   // the looks that led up to it: kept whole, however long the run gets
   mark(`MISSED a card (after ${last || "nothing"})`); $("#log").insertAdjacentHTML("afterbegin", `<div class="miss">✗ Missed one here</div>`); });
+// Remove Last (v37): one tap takes the newest counted card off the count - a double count is quicker to undo than to
+// find in the list. It marks that line wrong, exactly as tapping the line does; tap the line to put it back.
+$("#undo").addEventListener("click", () => { const it = [...run.list].reverse().find(x => !x.wrong); if (!it) return; const d = $("#log").querySelector(`div[data-n="${it.n}"]`);
+  it.wrong = true; if (d) d.classList.add("wrong"); mark(`WRONG (Remove Last): #${it.n} ${it.name}`); });
 $("#log").addEventListener("click", e => { const d = e.target.closest("div[data-n]"); if (!d) return; const it = run.list.find(x => String(x.n) === d.dataset.n); if (!it) return;
   it.wrong = !it.wrong; d.classList.toggle("wrong", it.wrong); mark(`${it.wrong ? "WRONG" : "not wrong after all"}: #${it.n} ${it.name}`); });
 $("#reload").addEventListener("click", () => { try{ sessionStorage.setItem("scanAuto", "1"); }catch(e){} location.replace("scan.html?r=" + Date.now()); });
@@ -248,7 +252,7 @@ async function liveSend(){
 function showLive(){ let el = $("#live"); if (!el){ el = document.createElement("div"); el.id = "live"; el.className = "mut"; $("#out").appendChild(el); } el.textContent = liveMsg; }
 setInterval(liveSend, 6000);
 // ---- updates itself: when a newer version of this page is published, it reloads and starts the camera again by itself
-const VERSION = "36"; $("#ver").textContent = "v" + VERSION; if ($("#ver0")) $("#ver0").textContent = "Version " + VERSION;
+const VERSION = "37"; $("#ver").textContent = "v" + VERSION; if ($("#ver0")) $("#ver0").textContent = "Version " + VERSION;
 setInterval(async () => { try{ const j = await (await fetch("scan/version.json?t=" + Date.now(), {cache: "no-store"})).json();
   if (j.v && j.v !== VERSION){ try{ sessionStorage.setItem("scanAuto", "1"); }catch(e){} location.replace("scan.html?v=" + encodeURIComponent(j.v)); } }catch(e){} }, 12000);
 // The camera starts by itself when the page opens (no button to press). The button stays only as "try again" when something fails.
