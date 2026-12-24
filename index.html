@@ -5185,6 +5185,12 @@ function applyMyReview(d){
   if (d.hidden || READONLY) return;
   const f = FB.loaded ? fbLast(d) : null, o = lastFB(d), unhid = o && o.verdict === "unhide" && (!f || f.at <= o.at);
   if (d.source === "sniper" && !unhid){ loupeHides(d); if (d.hidden) return; }
+  // A copy you answered "not English" on, or that Loupe read as another language: the value shown is the English card's and
+  // there is no price feed for the foreign one, so it is not a deal to compare (Josh, Dec 24 2026: an Italian Legends Nicol
+  // Bolas at $117 sat on the list against the English $164). Only his answer or Loupe's read - never the title.
+  const lgF = FB.loaded && fbRows(d).find(r => r.verdict === "fact" && r.reason === "language"), lgP = d.photo_lang && !/^english$/i.test(d.photo_lang) ? d.photo_lang : "";
+  if ((lgF || lgP) && !unhid){ const L = lgF ? (lgF.note ? langName(lgF.note) : "foreign-language") : lgP;
+    Object.assign(d, {hidden: "it's a foreign-language copy", hidden_by: lgF ? "you" : "auto", hidden_cat: "language", hidden_detail: `${L} copy - the value shown is the English card's, and there is no price for the ${L} one`}); return; }
   if (FB.loaded && d.seller && sellerBlocked(String(d.seller).split(" (")[0])){ Object.assign(d, {hidden: "seller blocked", hidden_by: "you", hidden_cat: "seller", hidden_detail: "You blocked this seller"}); return; }
   if (f && f.verdict === "bad" && !unhid && !(isWrong(f.reason) && f.reason === "edition" && (DC.map[d.url] || {}).v)){ Object.assign(d, {hidden: "you rated it bad", hidden_by: "you", hidden_cat: f.reason || "other", hidden_detail: `You gave it a thumbs down${f.note ? ': "' + f.note + '"' : ""}`}); return; }
   const need = +((S.ini.deals || {}).default_deal_pct) || 20;
