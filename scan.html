@@ -25,7 +25,7 @@
       <button id="go" type="button">Try Again</button><p class="mut" id="load">Starting the camera…</p><p class="mut" id="ver0" style="margin:0"></p></div></div>
   <div id="out"><div id="bar" hidden><button id="stop" type="button">Stop</button><button id="newrun" type="button" class="alt">New Run</button><button id="missed" type="button" class="alt">Missed One</button><button id="sendrun" type="button" class="alt">Send Run</button><button id="reload" type="button" class="alt">Reload</button><span class="mut" id="ver"></span></div><div class="mut" id="note"></div><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
 </div>
-<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=31"></script>
+<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=33"></script>
 <script>
 const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0, prev = "", swapped = true, AC = null, same = 0, stuck = 0, gone = true, held = null, votes = {};
 addEventListener("touchstart", () => { try{ if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== "running") AC.resume(); }catch(e){} }, {passive: true});   // sound needs a touch first (after the page updates itself, too)
@@ -93,7 +93,12 @@ async function tick(){
         const l = `${stamp()} ..  patch still ${Math.round(nowC - arm.at)}ms after the count`; run.log.push(l); recs.unshift(l); } }
     else if (restCard && !gone && pc){ dc = cdiff(pc, restCard.th); over = dc > 16 ? over + 1 : 0;
       if (over >= 2 || dc > 30){ gone = true; votes = {}; over = 0; const l = `${stamp()} ..  swap seen (patch differs by ${dc.toFixed(0)})`; run.log.push(l); recs.unshift(l); } }   // twice running, or plainly: one odd frame is not a swap
-    if (last && restCard && !gone && !arm){ busy = false; return setTimeout(tick, 70); }   // the counted card is lying there untouched: nothing to read
+    if (last && restCard && !gone && !arm){   // the counted card is lying there untouched: nothing to read -
+      if (!restCard.foot){ restCard.foot = 1;   // - except, once, the small print at its foot: the set code and number (v33). It was only ever read for a card whose name would not settle, so no normally read card got its set.
+        try{ const f = await R.readFoot(v, restCard.c), it = run.list[run.list.length - 1];
+          const l = `${stamp()} ..  foot ${f.ms}ms: ${String(f.foot).slice(0, 60)} => ${f.hint.nums.join(",") || "-"} ${f.hint.sets.join(",") || "-"}`; run.log.push(l); recs.unshift(l);
+          if (it && it.name === last && !it.num && f.hint.nums.length) addFoot(f); }catch(e){} }
+      busy = false; return setTimeout(tick, 70); }
     if (idle > 12 && !arm){ busy = false; return setTimeout(tick, 120); }   // nothing moving: just watch (cheap), so the next card is seen the moment it arrives
     const t0 = performance.now(), r = await R.read(v, seenArea(), {quickOnly: !!P && !stillC, still: stillC || mv < 4}), g = $("#guide"), still = mv < 12;
     g.hidden = !r.card; if (r.card){ const s = onScreen(r.card); Object.assign(g.style, {left: s.left + "px", top: s.top + "px", width: s.width + "px", height: s.height + "px"}); }
@@ -220,7 +225,7 @@ async function liveSend(){
 function showLive(){ let el = $("#live"); if (!el){ el = document.createElement("div"); el.id = "live"; el.className = "mut"; $("#out").appendChild(el); } el.textContent = liveMsg; }
 setInterval(liveSend, 6000);
 // ---- updates itself: when a newer version of this page is published, it reloads and starts the camera again by itself
-const VERSION = "32"; $("#ver").textContent = "v" + VERSION; if ($("#ver0")) $("#ver0").textContent = "Version " + VERSION;
+const VERSION = "33"; $("#ver").textContent = "v" + VERSION; if ($("#ver0")) $("#ver0").textContent = "Version " + VERSION;
 setInterval(async () => { try{ const j = await (await fetch("scan/version.json?t=" + Date.now(), {cache: "no-store"})).json();
   if (j.v && j.v !== VERSION){ try{ sessionStorage.setItem("scanAuto", "1"); }catch(e){} location.replace("scan.html?v=" + encodeURIComponent(j.v)); } }catch(e){} }, 12000);
 // The camera starts by itself when the page opens (no button to press). The button stays only as "try again" when something fails.

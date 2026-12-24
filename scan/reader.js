@@ -48,7 +48,7 @@
   }
   function footHint(text){   // the small print at the foot: "004/361" or "R 0112" is the collector number, "CLB • EN" the set
     const nums = [], sets = []; let m;
-    const a = /(?<!\d)(\d{1,4})\s*\/\s*\d{2,4}(?!\d)/g, b = /(?<![A-Za-z0-9])[CURMSLTPV]\s?(0\d{3})(?!\d)/g, c = /(?<![A-Za-z0-9])([A-Z0-9]{3,5})\s*[•·.*-]\s*EN/g, d = /(?<![A-Za-z0-9])([A-Z][A-Z0-9]{2,3})EN[A-Z]{0,7}(?![a-z])/g;
+    const a = /(?<!\d)(\d{1,4})\s*\/\s*\d{2,4}(?!\d)/g, b = /(?<![A-Za-z0-9])[CURMSLTPV]\s?(0\d{3})(?!\d)/g, c = /(?<![A-Za-z0-9])([A-Z0-9]{3,5})\s*[•·.*+:-]\s*EN/g, d = /(?<![A-Za-z0-9])([A-Z][A-Z0-9]{2,3})EN[A-Z]{0,7}(?![a-z])/g;
     while ((m = a.exec(text))) nums.push(String(parseInt(m[1], 10))); while ((m = b.exec(text))) nums.push(String(parseInt(m[1], 10))); while ((m = c.exec(text))) sets.push(m[1].toLowerCase());
     if (!sets.length) while ((m = d.exec(text))) sets.push(m[1].toLowerCase());   // the dot between set code and language not read ("SLZEN...")
     return {nums: [...new Set(nums)], sets: [...new Set(sets)]};
