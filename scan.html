@@ -84,6 +84,11 @@ async function tick(){
     if (P){ pc = cardThumb(P); let old = null; for (const e of cardHist) if (nowC - e.t >= 200) old = e;   // the newest picture at least a fifth of a second old
       if (old){ sc = cdiff(pc, old.th); stillC = sc < 8; }
       cardHist.push({t: nowC, th: pc}); while (cardHist.length && nowC - cardHist[0].t > 700) cardHist.shift(); }
+    // A quick swap can fit inside the wait for the counted card to lie still: copy one rests for a moment, a hand takes it
+    // and sets down copy two, and the patch that finally lies still is copy two - which was then taken for copy one at
+    // rest, so the second copy never counted (the stack that came up 2-3 short). So while waiting: once the patch has
+    // been still at all, a plain change after that (the same sizes as a swap seen later) is a swap.
+    if (arm && sc >= 0 && !arm.ready){ if (stillC) arm.was = true; else if (arm.was){ arm.big = sc > 16 ? (arm.big || 0) + 1 : 0; if (arm.big >= 2 || sc > 30) arm.swap = Math.max(arm.swap || 0, sc); } }
     if (arm){ arm.calm = stillC ? arm.calm + 1 : 0; if (arm.calm >= 2 && !arm.ready){ arm.ready = true; arm.th = pc;
         const l = `${stamp()} ..  patch still ${Math.round(nowC - arm.at)}ms after the count`; run.log.push(l); recs.unshift(l); } }
     else if (restCard && !gone && pc){ dc = cdiff(pc, restCard.th); over = dc > 16 ? over + 1 : 0;
@@ -109,6 +114,8 @@ async function tick(){
     let foot = null, how = "";
     if (arm && arm.ready){   // the patch has come to rest after the count: what is lying there?
       if (diff) arm = null;   // already the next card: it counts below
+      else if (arm.swap){ const l = `${stamp()} ..  swap seen while settling (patch changed by ${arm.swap.toFixed(0)})`; run.log.push(l); recs.unshift(l);
+        gone = true; votes = {}; restCard = null; arm = null; over = 0; }   // the card lying there now is another copy: it counts once its name is read again
       else { restCard = {c: P, th: arm.th}; arm = null; over = 0; how = "RST"; } }   // the counted card at rest (or its spot, already empty): the picture to compare with from now on. (Nothing is read here: reading is blind time, and a quick swap fits inside it.)
     // An exact name on a real card that isn't the card just counted is right whether or not a hand is still there: it
     // counts there and then. A less sure reading waits until the card lies still. The same name again waits for both:
@@ -213,7 +220,7 @@ async function liveSend(){
 function showLive(){ let el = $("#live"); if (!el){ el = document.createElement("div"); el.id = "live"; el.className = "mut"; $("#out").appendChild(el); } el.textContent = liveMsg; }
 setInterval(liveSend, 6000);
 // ---- updates itself: when a newer version of this page is published, it reloads and starts the camera again by itself
-const VERSION = "31"; $("#ver").textContent = "v" + VERSION; if ($("#ver0")) $("#ver0").textContent = "Version " + VERSION;
+const VERSION = "32"; $("#ver").textContent = "v" + VERSION; if ($("#ver0")) $("#ver0").textContent = "Version " + VERSION;
 setInterval(async () => { try{ const j = await (await fetch("scan/version.json?t=" + Date.now(), {cache: "no-store"})).json();
   if (j.v && j.v !== VERSION){ try{ sessionStorage.setItem("scanAuto", "1"); }catch(e){} location.replace("scan.html?v=" + encodeURIComponent(j.v)); } }catch(e){} }, 12000);
 // The camera starts by itself when the page opens (no button to press). The button stays only as "try again" when something fails.
