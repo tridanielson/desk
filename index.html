@@ -2857,7 +2857,7 @@ function loadPCH(){
   if (ROLE !== "owner" || READONLY || PCH.cards || PCH.loading) return;
   PCH.loading = true;
   GH.readFiles(["data/pc_prices.json"]).then(f => { try{ PCH.cards = JSON.parse((f["data/pc_prices.json"] || {}).text || "{}").cards || {}; }catch(e){ PCH.cards = {}; }
-    PCH.loading = false; if (Object.keys(PCH.cards).length && S.deals) renderDeals_(); }).catch(() => { PCH.loading = false; PCH.cards = {}; });
+    PCH.loading = false; if (Object.keys(PCH.cards).length && S.deals) renderDeals(); })   // renderDeals, not renderDeals_: the fair values are judged again now that the sold averages are here.catch(() => { PCH.loading = false; PCH.cards = {}; });
 }
 function pcRaw(d){
   if (!PCH.cards || ROLE !== "owner") return 0;
