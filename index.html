@@ -3541,7 +3541,8 @@ function reviewHTML(d, mode){
   const c0 = String(d._c0 || d.condition || ""), listed = /\?$/.test(c0) ? `not stated (assumed ${c0.replace("?", "")})` : c0;
   // each question: its name and one bullet line saying what the answers mean
   const Q = (label, hint) => `<span class="rq-l"><b>${label}</b>${hint ? `<small>• ${hint}</small>` : ""}</span>`;
-  s.stockq = s.stock ? "yes" : s.stock === null ? "" : "no";
+  if (s.pile === undefined && (s.reasons || []).includes("lot") && s.edition !== "lot"){ s.pile = true; s.stock = true; }   // saved earlier as Several Cards
+  s.stockq = s.stock ? (s.pile ? "pile" : "yes") : s.stock === null ? "" : "no";
   if (s.eng === undefined){ s.eng = s.lang && s.lang !== "EN" ? "no" : "yes"; s.langpick = s.lang && !["EN", "OTHER"].includes(s.lang) ? s.lang : (s.lang === "OTHER" ? "OTHER" : ""); }
   const seg = (k, opts) => `<div class="seg" data-k="${k}">${opts.map(([v, l]) => `<button type="button" class="btn small${s[k] === v ? "" : " ghost"}" data-v="${v}">${l}</button>`).join("")}</div>`;
   const vlabel = {ok: "✓ OK", warn: "⚠ Check it", reject: "✕ Reject"};
@@ -3566,8 +3567,8 @@ function reviewHTML(d, mode){
     ${sellerSaysHTML(d, url)}
     ${rvLoupeHTML(d, c)}
     </div><div class="rv-right">
-    ${READONLY ? "" : `<div class="aud-q" id="rvStockRow">${Q("Stock photo?", s.stock === null ? "Loupe's photo check thinks so - your call" : "")}${seg("stockq", [["yes", "Yes"], ["no", "No"]])}</div>`}
-    <div class="rv-stocknote mut"${s.stock ? "" : " hidden"}>Saved as: card <b>Can't Tell</b> · condition <b>Can't Tell</b> · back <b>not recorded</b> · problem <b>Stock Photo</b>. Tap No if the photos are real.</div>
+    ${READONLY ? "" : `<div class="aud-q" id="rvStockRow">${Q("What do the photos show?", s.stock === null ? "Loupe thinks it's a stock photo - your call" : "")}${seg("stockq", [["no", "The Actual Card"], ["yes", "Stock Photo"], ["pile", "Several Cards"]])}</div>`}
+    <div class="rv-stocknote mut"${s.stock ? "" : " hidden"}>Saved as: card <b>Can't Tell</b> · condition <b>Can't Tell</b> · back <b>not recorded</b> · problem <b id="rvStockKind">${s.pile ? "Several Cards" : "Stock Photo"}</b>. Tap The Actual Card if the photos show the one card you'd get.</div>
     <div class="rv-qs"${s.stock ? " hidden" : ""}>
     <div class="aud-q">${Q("Is it the card you're tracking?", "")}${seg("edition", [["matches", "Yes"]].concat(vars.length > 1 ? [["variant", "Different Art / Version"]] : []).concat([["edition", "Wrong Edition"], ["wrongcard", "Wrong Card"], ["fake", "Fake / Proxy"], ["lot", "Not a Single Card"], ["unclear", "Can't Tell"]]))}</div>
     ${vars.length > 1 ? `<div class="aud-q" id="rvVarRow"${s.edition === "variant" ? "" : " hidden"}>${Q("Which one is in the photos?", "")}<div class="seg var-pick" data-k="variant">${vars.map(pickBtn).join("")}</div></div>
@@ -3634,8 +3635,8 @@ function openDealFromHash(){
 window.addEventListener("hashchange", () => openDealFromHash());
 function wireReview(root, d, done){
   const sq = root.querySelector('[data-k="stockq"]');
-  if (sq) sq.addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b) return; const st = b.dataset.v === "yes"; RV.sel.stock = st;
-    root.querySelector(".rv-qs").hidden = st; root.querySelector(".rv-stocknote").hidden = !st; });
+  if (sq) sq.addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b) return; const st = b.dataset.v === "yes" || b.dataset.v === "pile"; RV.sel.stock = st; RV.sel.pile = b.dataset.v === "pile";   // a pile of copies with one for sale: the photo isn't the card you'd get, same as a stock photo
+    root.querySelector(".rv-qs").hidden = st; root.querySelector(".rv-stocknote").hidden = !st; const k = root.querySelector("#rvStockKind"); if (k) k.textContent = RV.sel.pile ? "Several Cards" : "Stock Photo"; });
   const en = root.querySelector('[data-k="eng"]');
   if (en) en.addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b) return; const lr = root.querySelector("#rvLangRow"); if (lr) lr.hidden = b.dataset.v !== "no"; });
   // no photos saved with this deal (found before photos were kept): load them from eBay once (1 call, counted against the
@@ -3884,8 +3885,8 @@ function saveReview(d, sel, note, done, agreeAI){
   if (sel.stock === false && (d.stock || d.photo_kind === "stock") && !fbRows(d).some(r => r.verdict === "fact" && r.reason === "notstock")){   // "Stock photo? No": a fact - the tag goes
     FB.rows.push({at: new Date().toISOString().slice(0, 16), url: d.url, card: d.card, key: d.key || "", seller: String(d.seller || "").split(" (")[0], verdict: "fact", reason: "notstock", note: "real photo of the card", title: (d.title || "").slice(0, 150), fault: "app"});
     markDirty("feedback"); }
-  if (sel.stock) sel = Object.assign(sel, {edition: "", condition: "unclear", back: "skip", reason: "stock", reasons: ["stock"], good: "down", cfault: "", fault: "", variant: "",
-    factNote: "photo problem: stock"});
+  if (sel.stock) sel = Object.assign(sel, {edition: "", condition: "unclear", back: "skip", reason: sel.pile ? "lot" : "stock", reasons: [sel.pile ? "lot" : "stock"], good: "down", cfault: "", fault: "", variant: "",
+    factNote: "photo problem: " + (sel.pile ? "lot" : "stock")});   // the same record Quick Review's Stock Photo / Several Cards buttons save - it teaches Loupe's photo check
   const lgPick = sel.stock ? "" : sel.eng === "no" ? (sel.langpick || "OTHER") : sel.eng === "yes" ? "EN" : "";   // "Is it in English?" (a fact, like condition)
   if (lgPick && lgPick !== "EN" && !sel.reasons.includes("language")) sel.reasons.push("language");
   if (sel.edition === "lot"){   // Not a Single Card: a lot / sealed / accessory - nothing to rate, the listing is hidden
