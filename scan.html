@@ -25,7 +25,7 @@
       <button id="go" type="button">Try Again</button><p class="mut" id="load">Starting the camera…</p><p class="mut" id="ver0" style="margin:0"></p></div></div>
   <div id="out"><div id="bar" hidden><button id="stop" type="button">Stop</button><button id="newrun" type="button" class="alt">New Run</button><button id="missed" type="button" class="alt">Missed One</button><button id="sendrun" type="button" class="alt">Send Run</button><button id="reload" type="button" class="alt">Reload</button><span class="mut" id="ver"></span></div><div class="mut" id="note"></div><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
 </div>
-<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=34"></script>
+<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=35"></script>
 <script>
 const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0, prev = "", swapped = true, AC = null, same = 0, stuck = 0, gone = true, held = null, votes = {};
 addEventListener("touchstart", () => { try{ if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== "running") AC.resume(); }catch(e){} }, {passive: true});   // sound needs a touch first (after the page updates itself, too)
@@ -99,7 +99,10 @@ async function tick(){
     // and sets down copy two, and the patch that finally lies still is copy two - which was then taken for copy one at
     // rest, so the second copy never counted (the stack that came up 2-3 short). So while waiting: once the patch has
     // been still at all, a plain change after that (the same sizes as a swap seen later) is a swap.
-    if (arm && sc >= 0 && !arm.ready){ if (stillC){ if (!arm.was && P) arm.ts0 = titleStrip(P); arm.was = true; } else if (arm.was){ arm.big = sc > 16 ? (arm.big || 0) + 1 : 0; if (arm.big >= 2 || sc > 30) arm.swap = Math.max(arm.swap || 0, sc); } }
+    // (v35) Right after a count the patch's own stillness is sometimes not known yet (sc < 0: the first card of a run, or the
+    // spot was just learned). The whole view lying still (mv < 4) says the same thing, so the card's name strip is kept
+    // from that look - otherwise a second copy set down straight away was taken for the first one coming to rest.
+    if (arm && !arm.ready){ if (stillC || (sc < 0 && mv < 4)){ if (!arm.was && P) arm.ts0 = titleStrip(P); arm.was = true; } else if (arm.was && sc >= 0){ arm.big = sc > 16 ? (arm.big || 0) + 1 : 0; if (arm.big >= 2 || sc > 30) arm.swap = Math.max(arm.swap || 0, sc); } }
     if (arm){ arm.calm = stillC ? arm.calm + 1 : 0; if (arm.calm >= 2 && !arm.ready){ arm.ready = true; arm.th = pc;
         const l = `${stamp()} ..  patch still ${Math.round(nowC - arm.at)}ms after the count`; run.log.push(l); recs.unshift(l); } }
     else if (restCard && !gone && pc){ dc = cdiff(pc, restCard.th); over = dc > 16 ? over + 1 : 0;
@@ -109,7 +112,7 @@ async function tick(){
       if (!restCard.foot){ restCard.foot = 1;   // - except, once, the small print at its foot: the set code and number (v33). It was only ever read for a card whose name would not settle, so no normally read card got its set.
         try{ const f = await R.readFoot(v, restCard.c), it = run.list[run.list.length - 1];
           const l = `${stamp()} ..  foot ${f.ms}ms: ${String(f.foot).slice(0, 60)} => ${f.hint.nums.join(",") || "-"} ${f.hint.sets.join(",") || "-"}`; run.log.push(l); recs.unshift(l);
-          if (it && it.name === last && !it.num && f.hint.nums.length) addFoot(f); }catch(e){} }
+          if (it && it.name === last && !it.num && f.hint.nums.length && f.hint.sets.length) addFoot(f); }catch(e){} }   // a number only with its set code beside it: "2/2" on a Bear Cub is its power and toughness, not card 2
       busy = false; return setTimeout(tick, 70); }
     if (idle > 12 && !arm){ busy = false; return setTimeout(tick, 120); }   // nothing moving: just watch (cheap), so the next card is seen the moment it arrives
     const t0 = performance.now(), r = await R.read(v, seenArea(), {quickOnly: !!P && !stillC, still: stillC || mv < 4}), g = $("#guide"), still = mv < 12;
@@ -240,7 +243,7 @@ async function liveSend(){
 function showLive(){ let el = $("#live"); if (!el){ el = document.createElement("div"); el.id = "live"; el.className = "mut"; $("#out").appendChild(el); } el.textContent = liveMsg; }
 setInterval(liveSend, 6000);
 // ---- updates itself: when a newer version of this page is published, it reloads and starts the camera again by itself
-const VERSION = "34"; $("#ver").textContent = "v" + VERSION; if ($("#ver0")) $("#ver0").textContent = "Version " + VERSION;
+const VERSION = "35"; $("#ver").textContent = "v" + VERSION; if ($("#ver0")) $("#ver0").textContent = "Version " + VERSION;
 setInterval(async () => { try{ const j = await (await fetch("scan/version.json?t=" + Date.now(), {cache: "no-store"})).json();
   if (j.v && j.v !== VERSION){ try{ sessionStorage.setItem("scanAuto", "1"); }catch(e){} location.replace("scan.html?v=" + encodeURIComponent(j.v)); } }catch(e){} }, 12000);
 // The camera starts by itself when the page opens (no button to press). The button stays only as "try again" when something fails.
