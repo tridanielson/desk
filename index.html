@@ -2631,7 +2631,8 @@ function qualityHTML(d){
       : `<span class="flag sus" title="${when} ${nc ? "The photos show a different card, not this one." : "The photos look like another printing, so the price comparison may be wrong."}">✗ Loupe: ${nc ? "not this card" : "looks like " + esc(d.photo_pick)}</span> `; }
   h += whyHTML(d);
   h += isSigned(d) ? '<span class="flag buy" title="Signed / autographed">✍ signed</span> ' : "";
-  if (d.ai_verdict && !(d.ai_verdict === "reject" && !d.hidden) && !(d.ai_verdict === "warn" && reviewedByMe(d))) h += `<span class="flag ${d.ai_verdict === "ok" ? "buy" : "sus"}" title="${esc(d.ai_reason || "")}">${d.ai_verdict === "ok" ? "✓ SlaveAI checked" : d.ai_verdict === "warn" ? "⚠ SlaveAI: " + aiWorry(d) : "✕ SlaveAI rejected"}</span> `;
+  // SlaveAI's "checked" and "worried" tags are no longer shown on a deal (Josh, Dec 23 2026: moving off SlaveAI; Loupe's own tags say what it found). A deal it rejected still says so where hidden deals are listed.
+  if (d.ai_verdict === "reject" && d.hidden) h += `<span class="flag sus" title="${esc(d.ai_reason || "")}">✕ SlaveAI rejected</span> `;
   if (d.damage) h += `<span class="flag sus" title="Listing mentions '${esc(d.damage)}' - valued as Damaged">${esc(d.damage)}</span> `;
   if (d.reprint && !reviewedByMe(d)) h += /^#/.test(d.reprint)
     ? `<span class="flag sus" title="The listing doesn't say which version this is. It's valued as the one you track - if it's the ${esc(d.reprint)} instead, it isn't a deal. Check the photos.">which version? could be ${esc(d.reprint)}</span> `
@@ -4059,7 +4060,7 @@ function openPhotoBig(d, i){
   const go = n => { i = (i + n + imgs.length) % imgs.length; draw(); };
   const draw = () => {
     const sp = spots.filter(p => p.photo === i + 1);
-    v.innerHTML = `<div class="phb-top"><b>Photo ${i + 1} of ${imgs.length}</b>${sp.length ? `<span class="phb-ai">📍 SlaveAI: ${sp.map(p => esc(p.what || "this")).join(" · ")}</span>` : ""}<span class="grow"></span>
+    v.innerHTML = `<div class="phb-top"><b>Photo ${i + 1} of ${imgs.length}</b><span class="grow"></span>
         <a class="btn ghost small" href="${esc(ebayLink(d))}" target="_blank" rel="noopener">Open on eBay</a><button class="btn small" type="button" id="phbClose">Close</button></div>
       <div class="phb-stage">${imgs.length > 1 ? '<button class="phb-nav l" type="button" id="phbPrev" aria-label="Previous photo">‹</button>' : ""}
         <div class="phb-wrap"><img src="${esc(imgs[i].replace(/\/s-l\d+\./, "/s-l1600."))}" alt=""></div>
@@ -5150,6 +5151,7 @@ function condCell(d){
   return aiGuess(d) + `<select class="condSel${d._adj ? " adj" : ""}" data-cond="${esc(d.url)}" title="${esc(tip)}" aria-label="Condition">${COND_LIST.map(c => `<option value="${c}"${c === cur ? " selected" : ""}>${c}</option>`).join("")}</select>${d._adj ? `<div class="mut" style="font-size:11px;white-space:nowrap">listing: ${esc(d._c0)} <a href="#" data-condreset="${esc(d.url)}" title="Go back to the listing's condition">undo</a> · <a href="#" data-condpick="${esc(d.url)}" title="Say what you saw - it teaches SlaveAI">edit</a></div>` : !/^(NM|LP|MP|HP|DMG)$/i.test(d._c0 || "") ? `<div class="mut" style="font-size:11px">${esc(d._c0)}</div>` : ""}`;
 }
 function aiGuess(d, tile){
+  return "";   // SlaveAI's condition guess is no longer offered on a deal (Josh, Dec 23 2026: moving off SlaveAI)
   const g = String(d.ai_condition || "").toUpperCase(); if (!COND_LIST.includes(g) || d._graded) return "";
   if (g === condCode(d.condition)) return `<span class="aiG ok" title="SlaveAI agrees: ${g}">🤖✓</span> `;
   return `<${tile ? "span role=\"button\"" : "button type=\"button\""} class="aiG" data-aicond="${esc(d.url)}" data-c="${g}" title="SlaveAI thinks this is ${g}. Tap to use it - agreeing also teaches it.">🤖 ${g}</${tile ? "span" : "button"}> `;
