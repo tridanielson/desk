@@ -9032,9 +9032,12 @@ async function loadLOTS(again){
     LOTS.loading = false; }
   renderLOTS();
 }
+// An auction's price is only a bid until it is nearly over, so it is not a winner yet (Josh, Dec 24 2026): with more
+// than an hour left it shows the most to bid instead - the same hour single-card auctions wait for before they alert.
+const lotBidding = l => !!(l.auction && l.ends && new Date(l.ends) - Date.now() > 60 * 60000);
 function lotHTML(l){
-  const open = LOTS.open.has(l.id), up = l.profit >= 0;
-  const how = l.winner ? `<span class="badge b-on">CLEAR WINNER</span>`
+  const open = LOTS.open.has(l.id), up = l.profit >= 0, bidding = lotBidding(l);
+  const how = l.winner && !bidding ? `<span class="badge b-on">CLEAR WINNER</span>`
     : l.max_price > 0 && l.auction ? `<span class="badge">BID UP TO ${money(l.max_price)}</span>`
     : l.max_price > 0 && l.offer ? `<span class="badge">OFFER ${money(l.max_price)} OR LESS</span>`
     : l.max_price > 0 ? `<span class="badge">A WINNER AT ${money(l.max_price)}</span>` : "";
@@ -9045,7 +9048,7 @@ function lotHTML(l){
   return `<div class="panel" style="margin:0 0 10px;padding:10px 12px"><div style="display:flex;gap:10px;align-items:flex-start">
     ${l.img ? `<a href="${esc(l.url)}" target="_blank" rel="noopener"><img src="${esc(l.img)}" alt="" loading="lazy" style="width:72px;height:72px;object-fit:cover;border-radius:6px"></a>` : ""}
     <div style="flex:1;min-width:0"><div><a href="${esc(l.url)}" target="_blank" rel="noopener"><b>${esc(l.title)}</b></a> ${how}</div>
-      <div style="margin-top:3px">Costs <b>${money(l.cost)}</b> with tax · cards worth counting <b>${money(l.counted)}</b> · <b class="${up ? "up" : "down"}">${up ? "+" : "−"}${money(Math.abs(l.profit))}${l.cost ? ` (${l.pct > 0 ? "+" : ""}${l.pct}%)` : ""}</b></div>
+      <div style="margin-top:3px">Costs <b>${money(l.cost)}</b> with tax · cards worth counting <b>${money(l.counted)}</b> · <b class="${up ? "up" : "down"}">${up ? "+" : "−"}${money(Math.abs(l.profit))}${l.cost ? ` (${l.pct > 0 ? "+" : ""}${l.pct}%)` : ""}</b>${bidding ? ` <span class="mut">at the bid so far</span>` : ""}</div>
       <div class="mut" style="font-size:12.5px;margin-top:2px">${l.auction ? "Auction, now " : ""}${money(l.price)}${l.ship == null ? " + shipping not shown" : l.ship ? " + " + money(l.ship) + " shipping" : " · free shipping"}${l.offer ? " · takes offers" : ""}${end} · ${l.n_counted} of ${l.n} listed cards counted · ${esc(l.seller || "")}${l.fb != null ? " (" + l.fb + ")" : ""}${l.returns ? "" : " · no returns"}</div>
       <div style="margin-top:6px"><span class="btn ghost small" role="button" data-lot="${esc(l.id)}">${open ? "Hide Cards" : "Show Cards"}</span></div>${cards}</div></div></div>`;
 }
@@ -9054,10 +9057,12 @@ function renderLOTS(){
   if (LOTS.error){ box.innerHTML = `<p class="empty">${esc(LOTS.error)}</p>`; return; }
   if (!LOTS.loaded){ box.innerHTML = `<p class="empty loadmsg">Loading…</p>`; return; }
   const d = LOTS.d || {}, all = d.lots || [], b = d.bar || {};
-  const win = all.filter(l => l.winner), near = all.filter(l => !l.winner && l.profit >= 0), rest = all.filter(l => !l.winner && l.profit < 0);
+  const win = all.filter(l => l.winner && !lotBidding(l)), bids = all.filter(l => l.winner && lotBidding(l)).sort((a, b) => new Date(a.ends) - new Date(b.ends)),
+    near = all.filter(l => !l.winner && l.profit >= 0), rest = all.filter(l => !l.winner && l.profit < 0);
   const sec = (t, sub, arr, empty) => `<h3 style="margin:16px 0 4px">${t} (${arr.length})</h3><p class="mut" style="margin:0 0 8px;font-size:13px">${sub}</p>${arr.map(lotHTML).join("") || `<p class="empty">${empty}</p>`}`;
   box.innerHTML = `<p class="mut" style="margin:0 0 4px">eBay lots where the seller typed out what is inside. Each card is priced, and only cards worth ${money(b.count_from ?? 5)} or more count - bulk counts as nothing. Older cards count at ${b.old_share ?? 70}% of Near Mint, newer at ${b.new_share ?? 85}%: condition is not checked here, so look at the photos.${d.at ? ` Last scan ${ago(d.at)}: ${d.read || 0} listings read, ${d.typed || 0} had a list.` : " No scan yet."}</p>
     ${sec("Clear Winners", `The counted cards are worth at least ${b.return_pct ?? 40}% and ${money(b.profit ?? 50)} more than the lot costs.`, win, "None right now.")}
+    ${sec("Auctions Still Being Bid On", "The bid is low so far and will rise. Each is a winner only if it ends at or under the price on its badge. Soonest to end first.", bids, "None right now.")}
     ${sec("Worth More Than They Cost", "Not a clear winner at this price. The badge shows the price that would make it one.", near, "None right now.")}
     <h3 style="margin:16px 0 4px">Everything Else Read (${rest.length})</h3><p style="margin:0 0 8px"><span class="btn ghost small" role="button" id="lotsRest">${LOTS.rest ? "Hide" : "Show"}</span></p>${LOTS.rest ? rest.map(lotHTML).join("") : ""}`;
   box.querySelectorAll("[data-lot]").forEach(x => x.addEventListener("click", () => { const id = x.dataset.lot; LOTS.open.has(id) ? LOTS.open.delete(id) : LOTS.open.add(id); renderLOTS(); }));
