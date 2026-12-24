@@ -4211,6 +4211,21 @@ if (matchMedia("(hover:hover) and (pointer:fine)").matches){
   }, {passive: false});
   document.addEventListener("mouseleave", hide); addEventListener("scroll", () => { if (L.on) place(); }, {passive: true}); document.addEventListener("click", hide, true);
 }
+/* One plain sentence on Quick Review: what Loupe thinks the card in the photo IS, against the printing you track
+   ("Loupe thinks this is Chronicles #3 (white border), not Legends #4"). It replaced two boxes that said the same thing
+   twice in different words (Josh, Dec 23 2026: "it needs to be more clear"). */
+function qkLoupeLine(d, c, want){
+  const names = SETNAMES(), mine = (c.sn || names[setOf(d)] || setOf(d) || "the one you track") + (want ? " #" + want : "");
+  const nice = t => String(t || "").split(",")[0].trim().replace(/^B(?=[A-Z0-9]{3} #)/, "").replace(/^([A-Z0-9]{2,5}) #(\w+)(.*)$/, (m, set, num, rest) => (names[set] || set) + " #" + num + (rest.trim() ? " (" + rest.trim() + ")" : ""));
+  const close = +d.photo_margin < 0.2 && !d.photo_read ? ` <span class="mut">It's a close call.</span>` : "";
+  if (d.photo_says === "other"){
+    const what = nice(d.photo_read || d.photo_pick || d.photo_looks_like);
+    return `<div class="qk-loupe">Loupe thinks this is ${what ? `<b>${esc(what)}</b>` : "<b>a different printing</b>"}, not ${esc(mine)}.${close}</div>`;
+  }
+  if (d.photo_says === "same") return `<div class="qk-loupe">Loupe thinks this is <b>${esc(mine)}</b>.${close}</div>`;
+  if (d.photo_says) return `<div class="qk-loupe mut">Loupe can't tell which printing this is.</div>`;
+  return `<div class="qk-loupe mut">Loupe hasn't looked at this one.</div>`;
+}
 function quickHTML(d, q){
   const c = dealCard(d) || {}, ref = c.img ? c.img.replace("/small/", "/normal/") : sfImgFor(d);
   const all = String(d.images || "").split(/\s+/).filter(u => /^https:\/\/i\.ebayimg\.com\//.test(u)), ro = d.photo_roles || "";
@@ -4230,9 +4245,8 @@ function quickHTML(d, q){
         <div><div class="qk-name">${esc(name0)}</div><div>${esc(c.sn || setOf(d) || "")}${want ? " #" + esc(want) : ""}<span id="qkRefTr"></span>${c.p ? ` · <b>${money(+c.p)}</b>` : ""}</div>
         ${d._artHow ? `<div class="mut" style="font-size:12px">${{title: "Art: the number in the title", loupe: "Art: the one Loupe sees in the photos", guess: "Art: Loupe couldn't tell which - check it"}[d._artHow]}</div>` : ""}</div></div>
       ${sellerSaysHTML(d, ebayLink(d))}
-    ${photoCheckLine(d)}${d.photo_kind && d.photo_kind !== "card" ? `<div class="mut" style="font-size:12px">🔍 Loupe also thinks the photos are: <b>${esc({stock: "a stock photo", lot: "several cards", verify: "too blurry to tell"}[d.photo_kind] || d.photo_kind)}</b> - tap that button below if it's right</div>` : ""}
-    ${d.photo_says === "other" || d.photo_says === "same" ? `<div class="qk-loupe ${d.photo_says === "same" ? "up" : "down"}">Loupe thinks: <b>${d.photo_says === "same" ? "yes, this is it" : "no, a different printing"}</b>${d.photo_says === "other" && d.photo_looks_like ? ` <span class="mut">(looks like ${esc(String(d.photo_looks_like).split(",")[0])})</span>` : ""}</div>` : ""}
-    <div class="qk-q2">${d.photo_says === "other" || d.photo_says === "same" ? "Is Loupe right? " : ""}Is it ${esc(name0)} - ${esc(c.sn || setOf(d) || "")}${want ? " #" + esc(want) : ""}?</div>
+    ${qkLoupeLine(d, c, want)}${d.photo_kind && d.photo_kind !== "card" ? `<div class="mut" style="font-size:12px">🔍 Loupe also thinks the photos are: <b>${esc({stock: "a stock photo", lot: "several cards", verify: "too blurry to tell"}[d.photo_kind] || d.photo_kind)}</b> - tap that button below if it's right</div>` : ""}
+    <div class="qk-q2">Is it ${esc(c.sn || setOf(d) || "")}${want ? " #" + esc(want) : ""}?</div>
     <div class="qk-ans"><button class="btn qk-yes" id="qkYes" type="button">✓ Yes, That's It</button>
       <button class="btn ghost" id="qkNo" type="button">↔ Different Printing / Art</button><button class="btn ghost" id="qkLangB" type="button">🌐 Another Language</button></div>
     <div class="qg-more"><button class="btn ghost" type="button" data-pp="stock" title="Not the actual card being sold">🖼️ Stock Photo</button><button class="btn ghost" type="button" data-pp="lot" title="More than one card sold together">🃏 Several Cards</button><button class="btn ghost qk-skip" id="qkSkip" type="button" title="Too blurry, or you just can't tell which printing. Saved, so it won't come back.">Can't Tell</button><button class="btn ghost" id="qkCard" type="button" title="A different card altogether">Wrong Card</button></div></div></div></div>
