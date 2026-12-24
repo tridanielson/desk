@@ -3567,8 +3567,8 @@ function reviewHTML(d, mode){
     ${sellerSaysHTML(d, url)}
     ${rvLoupeHTML(d, c)}
     </div><div class="rv-right">
-    ${READONLY ? "" : `<div class="aud-q" id="rvStockRow">${Q("What do the photos show?", s.stock === null ? "Loupe thinks it's a stock photo - your call" : "")}${seg("stockq", [["no", "Real Photo"], ["yes", "Stock Photo"], ["pile", "Several Cards"]])}</div>`}
-    <div class="rv-stocknote mut"${s.stock ? "" : " hidden"}>Saved as: card <b>Can't Tell</b> · condition <b>Can't Tell</b> · back <b>not recorded</b> · problem <b id="rvStockKind">${s.pile ? "Several Cards" : "Stock Photo"}</b>. Tap Real Photo if the photos show the one card you'd get.</div>
+    ${READONLY ? "" : `<div class="aud-q" id="rvStockRow">${Q("What do the photos show?", s.stock === null ? "Loupe thinks it's a stock photo - your call" : "")}${seg("stockq", [["no", "One Card"], ["yes", "Stock Photo"], ["pile", "Several Cards"]])}</div>`}
+    <div class="rv-stocknote mut"${s.stock ? "" : " hidden"}>Saved as: card <b>Can't Tell</b> · condition <b>Can't Tell</b> · back <b>not recorded</b> · problem <b id="rvStockKind">${s.pile ? "Several Cards" : "Stock Photo"}</b>. Tap One Card if the photos show the one card you'd get.</div>
     <div class="rv-qs"${s.stock ? " hidden" : ""}>
     <div class="aud-q">${Q("Is it the card you're tracking?", "")}${seg("edition", [["matches", "Yes"]].concat(vars.length > 1 ? [["variant", "Different Art / Version"]] : []).concat([["edition", "Wrong Edition"], ["wrongcard", "Wrong Card"], ["fake", "Fake / Proxy"], ["lot", "Not a Single Card"], ["unclear", "Can't Tell"]]))}</div>
     ${vars.length > 1 ? `<div class="aud-q" id="rvVarRow"${s.edition === "variant" ? "" : " hidden"}>${Q("Which one is in the photos?", "")}<div class="seg var-pick" data-k="variant">${vars.map(pickBtn).join("")}</div></div>
