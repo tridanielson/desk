@@ -25,7 +25,7 @@
       <button id="go" type="button">Try Again</button><p class="mut" id="load">Starting the camera…</p><p class="mut" id="ver0" style="margin:0"></p></div></div>
   <div id="out"><div id="bar" hidden><button id="stop" type="button">Stop</button><button id="newrun" type="button" class="alt">New Run</button><button id="missed" type="button" class="alt">Missed One</button><button id="sendrun" type="button" class="alt">Send Run</button><button id="reload" type="button" class="alt">Reload</button><span class="mut" id="ver"></span></div><div class="mut" id="note"></div><div id="name" class="no">Waiting for a card…</div><div class="mut" id="info"></div><div id="log"></div></div>
 </div>
-<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=33"></script>
+<script src="scan/ort.wasm.min.js"></script><script src="scan/reader.js?v=34"></script>
 <script>
 const $ = s => document.querySelector(s), v = $("#v"); let R = null, busy = false, last = "", seen = 0, prev = "", swapped = true, AC = null, same = 0, stuck = 0, gone = true, held = null, votes = {};
 addEventListener("touchstart", () => { try{ if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== "running") AC.resume(); }catch(e){} }, {passive: true});   // sound needs a touch first (after the page updates itself, too)
@@ -55,6 +55,17 @@ function cardThumb(c){ const g = cth.getContext("2d", {willReadFrequently: true}
   const d = g.getImageData(0, 0, 16, 22).data, t = new Float32Array(352); let m = 0; for (let i = 0; i < 352; i++){ t[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3; m += t[i]; } m /= 352; for (let i = 0; i < 352; i++) t[i] -= m; return t; }
 const cdiff = (a, b) => { let s = 0; for (let i = 0; i < 352; i++) s += Math.abs(a[i] - b[i]); return s / 352; };
 let restCard = null, cardHist = [], dcMax = 0;
+// Is the card lying there the SAME one as before, or a fresh copy set down on it? (v34) The name strip at the top of the
+// card, kept sharp (320 wide - a fifth of a millimetre a dot): a card nobody moved gives the same strip to within camera
+// noise, while a second copy never lands in exactly the same spot. Run 3 counted a card twice whenever the picture changed
+// and its name could still be read - a card stuck halfway over it, or a hand reaching in. So a duplicate now has to show
+// a name strip that differs from the one kept at rest. Levelled for light (average out, spread to one).
+const tsC = document.createElement("canvas"); tsC.width = 320; tsC.height = 44;
+function titleStrip(c){ const g = tsC.getContext("2d", {willReadFrequently: true}); g.drawImage(v, c.x + c.w * 0.04, c.y + c.h * 0.03, c.w * 0.92, c.h * 0.10, 0, 0, 320, 44);
+  const d = g.getImageData(0, 0, 320, 44).data, n = 320 * 44, t = new Float32Array(n); let m = 0, q = 0;
+  for (let i = 0; i < n; i++){ t[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3; m += t[i]; } m /= n;
+  for (let i = 0; i < n; i++){ t[i] -= m; q += t[i] * t[i]; } q = Math.sqrt(q / n) || 1; for (let i = 0; i < n; i++) t[i] /= q; return t; }
+const sdiff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; };
 let unread = null;
 function lowBeep(){ try{ [0, 0.16].forEach(d => { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 330; g.gain.value = 0.18; o.connect(g); g.connect(AC.destination); o.start(AC.currentTime + d); o.stop(AC.currentTime + d + 0.11); }); }catch(e){} }
 function beep(){ try{ const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 1320; g.gain.value = 0.15; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + 0.07); }catch(e){} }
@@ -88,12 +99,13 @@ async function tick(){
     // and sets down copy two, and the patch that finally lies still is copy two - which was then taken for copy one at
     // rest, so the second copy never counted (the stack that came up 2-3 short). So while waiting: once the patch has
     // been still at all, a plain change after that (the same sizes as a swap seen later) is a swap.
-    if (arm && sc >= 0 && !arm.ready){ if (stillC) arm.was = true; else if (arm.was){ arm.big = sc > 16 ? (arm.big || 0) + 1 : 0; if (arm.big >= 2 || sc > 30) arm.swap = Math.max(arm.swap || 0, sc); } }
+    if (arm && sc >= 0 && !arm.ready){ if (stillC){ if (!arm.was && P) arm.ts0 = titleStrip(P); arm.was = true; } else if (arm.was){ arm.big = sc > 16 ? (arm.big || 0) + 1 : 0; if (arm.big >= 2 || sc > 30) arm.swap = Math.max(arm.swap || 0, sc); } }
     if (arm){ arm.calm = stillC ? arm.calm + 1 : 0; if (arm.calm >= 2 && !arm.ready){ arm.ready = true; arm.th = pc;
         const l = `${stamp()} ..  patch still ${Math.round(nowC - arm.at)}ms after the count`; run.log.push(l); recs.unshift(l); } }
     else if (restCard && !gone && pc){ dc = cdiff(pc, restCard.th); over = dc > 16 ? over + 1 : 0;
       if (over >= 2 || dc > 30){ gone = true; votes = {}; over = 0; const l = `${stamp()} ..  swap seen (patch differs by ${dc.toFixed(0)})`; run.log.push(l); recs.unshift(l); } }   // twice running, or plainly: one odd frame is not a swap
     if (last && restCard && !gone && !arm){   // the counted card is lying there untouched: nothing to read -
+      if (restCard.ts && dc < 6){ const z = sdiff(titleStrip(restCard.c), restCard.ts); if (z > restCard.nz) restCard.nz = z; }   // how much the name strip of an untouched card wobbles (camera noise)
       if (!restCard.foot){ restCard.foot = 1;   // - except, once, the small print at its foot: the set code and number (v33). It was only ever read for a card whose name would not settle, so no normally read card got its set.
         try{ const f = await R.readFoot(v, restCard.c), it = run.list[run.list.length - 1];
           const l = `${stamp()} ..  foot ${f.ms}ms: ${String(f.foot).slice(0, 60)} => ${f.hint.nums.join(",") || "-"} ${f.hint.sets.join(",") || "-"}`; run.log.push(l); recs.unshift(l);
@@ -120,14 +132,17 @@ async function tick(){
     if (arm && arm.ready){   // the patch has come to rest after the count: what is lying there?
       if (diff) arm = null;   // already the next card: it counts below
       else if (arm.swap){ const l = `${stamp()} ..  swap seen while settling (patch changed by ${arm.swap.toFixed(0)})`; run.log.push(l); recs.unshift(l);
-        gone = true; votes = {}; restCard = null; arm = null; over = 0; }   // the card lying there now is another copy: it counts once its name is read again
-      else { restCard = {c: P, th: arm.th}; arm = null; over = 0; how = "RST"; } }   // the counted card at rest (or its spot, already empty): the picture to compare with from now on. (Nothing is read here: reading is blind time, and a quick swap fits inside it.)
+        gone = true; votes = {}; restCard = arm.ts0 ? {c: P, th: null, ts: arm.ts0, nz: 0, foot: 1} : null; arm = null; over = 0; }   // the card lying there now is another copy: it counts once its name is read again
+      else { restCard = {c: P, th: arm.th, ts: arm.ts0 || titleStrip(P), nz: 0}; arm = null; over = 0; how = "RST"; } }   // the counted card at rest (or its spot, already empty): the picture to compare with from now on. (Nothing is read here: reading is blind time, and a quick swap fits inside it.)
     // An exact name on a real card that isn't the card just counted is right whether or not a hand is still there: it
     // counts there and then. A less sure reading waits until the card lies still. The same name again waits for both:
     // the first copy seen going, and this one lying still (the card being lifted out still reads).
     const instant = sureName && diff && r.real && r.sure >= 0.95;
     const settled = sureName && diff && (still || stillC);
-    const again = againReady && gone && !arm && stillC && !diff && how !== "RST";
+    let again = againReady && gone && !arm && stillC && !diff && how !== "RST";
+    if (again && restCard && restCard.ts && P){ const D = sdiff(titleStrip(P), restCard.ts), thr = Math.max(0.10, 3 * (restCard.nz || 0));
+      const l = `${stamp()} ..  name strip differs by ${D.toFixed(3)} from the card at rest (needs ${thr.toFixed(3)}; untouched wobble ${(restCard.nz || 0).toFixed(3)}) -> ${D < thr ? "the same card, not counted again" : "a fresh copy"}`; run.log.push(l); recs.unshift(l);
+      if (D < thr){ again = false; gone = false; againReady = false; over = 0; votes = {}; restCard = {c: P, th: pc, ts: restCard.ts, nz: restCard.nz || 0, foot: 1}; } }
     if (instant || settled || again || carry){ const nm = carry ? carry.name : again ? last : r.name, cd = (carry ? carry.card : r.card) || P;
       counted(nm, carry || again ? "" : r.real ? "" : "check · ", performance.now() - t0); how = carry ? "HLD" : again ? "DUP" : instant && !still ? "FST" : "NEW"; held = null;   // the beep first: the small print is read after
       lastRect = cd; arm = {at: performance.now(), calm: 0}; }   // then: wait for its patch to lie still, and take the picture of "this card at rest"
@@ -225,7 +240,7 @@ async function liveSend(){
 function showLive(){ let el = $("#live"); if (!el){ el = document.createElement("div"); el.id = "live"; el.className = "mut"; $("#out").appendChild(el); } el.textContent = liveMsg; }
 setInterval(liveSend, 6000);
 // ---- updates itself: when a newer version of this page is published, it reloads and starts the camera again by itself
-const VERSION = "33"; $("#ver").textContent = "v" + VERSION; if ($("#ver0")) $("#ver0").textContent = "Version " + VERSION;
+const VERSION = "34"; $("#ver").textContent = "v" + VERSION; if ($("#ver0")) $("#ver0").textContent = "Version " + VERSION;
 setInterval(async () => { try{ const j = await (await fetch("scan/version.json?t=" + Date.now(), {cache: "no-store"})).json();
   if (j.v && j.v !== VERSION){ try{ sessionStorage.setItem("scanAuto", "1"); }catch(e){} location.replace("scan.html?v=" + encodeURIComponent(j.v)); } }catch(e){} }, 12000);
 // The camera starts by itself when the page opens (no button to press). The button stays only as "try again" when something fails.
