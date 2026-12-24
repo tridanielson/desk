@@ -3563,16 +3563,7 @@ function reviewHTML(d, mode){
         return src ? `<br><span class="mut" style="font-size:11.5px">Watch List · ${esc(src)}</span>` : ""; })()}<br><b class="up">${esc(c.n || String(d.card || "").replace(/ \[[A-Z0-9]+\].*$/, ""))}</b><br><b class="up">${esc(c.sn || setOf(d) || "?")}${c.num ? " #" + esc(c.num) : ""}</b>${d._artHow ? `<br><span class="mut" style="font-size:11.5px">${{title: "Art: the number in the title", loupe: "Art: the one Loupe sees in the photos", guess: "Art: Loupe couldn't tell which - check it"}[d._artHow]}</span>` : ""}${d._graded || /^(PSA|BGS|CGC|SGC|ACE|TAG|BECKETT)\b/i.test(d.condition || "") ? `<br><b class="up">${esc(d.condition)}</b>` : condCode(d._c0 || d.condition || "") ? `<br><b class="up">${esc(condCode(d._c0 || d.condition))}</b>` : ""}</div>${ref ? `<a href="${esc(sfLinkFor(d) || "#")}" target="_blank" rel="noopener"><img class="aud-ref" src="${esc(ref)}" alt="" onerror="this.remove()"></a>` : ""}</div>
     </div>
     ${sellerSaysHTML(d, url)}
-    ${d.ai_verdict ? (() => { const tr = esc((c.n || String(d.card || "").replace(/ \[[A-Z0-9]+\].*$/, "")) + " - " + (c.sn || setOf(d) || "?") + (c.num ? " #" + c.num : "")), ed = d.ai_edition;
-        const row = (k, v) => `<div><span class="mut">${k}:</span> ${v}</div>`;
-        return `<div class="rv-says rv-ai"><div class="rv-says-h">SlaveAI thinks${d.ai_model ? ` <span style="text-transform:none;letter-spacing:0">(${esc(d.ai_model)})</span>` : ""}</div>
-          ${row("Card", ed === "matches" ? `<b>${tr}</b>` : ed === "wrong" ? `<b class="down">not</b> ${tr}` : `can't tell if it's ${tr}`)}
-          ${row("Condition", aiC && aiC !== "unclear" ? `<b>about ${esc(aiC)}</b>` : "can't tell")}
-          ${row("Its call", ({ok: '<b class="up">fine</b>', warn: "<b>check it yourself</b>", reject: '<b class="down">skip it</b>'}[d.ai_verdict] || esc(d.ai_verdict)))}
-          ${d.ai_reason ? `<div class="rv-says-d">“${esc(d.ai_reason)}”</div>` : ""}
-          ${aiSpots(d).length ? `<div style="font-size:12px;margin-top:3px">📍 SlaveAI saw: ${aiSpots(d).map(p => `${esc(p.what || "this")} <span class="mut">(photo ${p.photo})</span>`).join(" · ")}</div>` : ""}</div>`; })()
-      : `<div class="rv-says"><div class="rv-says-h">SlaveAI thinks</div><div class="mut" style="font-size:12.5px">Didn't look at this deal - it only checks risky ones (look-alike editions, big discounts, expensive cards) to save cost. Your answers still teach it.</div></div>`}
-    ${photoCheckLine(d)}
+    ${rvLoupeHTML(d, c)}
     </div><div class="rv-right">
     ${READONLY ? "" : `<div class="aud-q" id="rvStockRow">${Q("Stock photo?", s.stock === null ? "Loupe's photo check thinks so - your call" : "")}${seg("stockq", [["yes", "Yes"], ["no", "No"]])}</div>`}
     <div class="rv-stocknote mut"${s.stock ? "" : " hidden"}>Saved as: card <b>Can't Tell</b> · condition <b>Can't Tell</b> · back <b>not recorded</b> · problem <b>Stock Photo</b>. Tap No if the photos are real.</div>
@@ -4228,6 +4219,17 @@ if (matchMedia("(hover:hover) and (pointer:fine)").matches){
    screen. The number shows only for sets that print it on the card. */
 const NO_PRINTED_NUM = new Set("LEA LEB 2ED 3ED 4ED 5ED ARN ATQ LEG DRK FEM CHR ICE HML ALL MIR VIS WTH TMP STH POR CED CEI SUM FBB REN RIN".split(" "));
 const qkNum = (set, num) => num && !NO_PRINTED_NUM.has(String(set || "").toUpperCase()) ? " #" + num : "";
+/* The full review's "Loupe thinks" box: the same plain sentence as Quick Review for the printing, then Loupe's condition
+   grade and what it makes of the photos. It replaced the SlaveAI box here (Josh, Dec 23 2026: "I'm trying to get away
+   from Slave" - Loupe is the model being built; SlaveAI's answers stay saved, they are just not shown on this screen). */
+function rvLoupeHTML(d, c){
+  const CN = {NM: "Near Mint", LP: "Lightly Played", MP: "Moderately Played", HP: "Heavily Played", DMG: "Damaged"};
+  const g = (String(d.photo_cond || "").match(/^[A-Z]+/) || [""])[0];
+  const kind = {stock: "a stock photo", lot: "several cards", verify: "too blurry to tell"}[d.photo_kind] || "";
+  return `<div class="rv-says"><div class="rv-says-h">Loupe thinks</div>${qkLoupeLine(d, c, c.num || "")}
+    <div><span class="mut">Condition:</span> ${CN[g] ? `<b>about ${CN[g]}</b>` : "no grade"}</div>
+    ${kind ? `<div><span class="mut">Photos:</span> <b>${kind}</b></div>` : ""}</div>`;
+}
 function qkLoupeLine(d, c, want){
   const names = SETNAMES(), mine = (c.sn || names[setOf(d)] || setOf(d) || "the one you track") + qkNum(setOf(d), want);
   const nice = t => String(t || "").split(",")[0].trim().replace(/^B(?=[A-Z0-9]{3} #)/, "").replace(/^([A-Z0-9]{2,5}) #(\w+)(.*)$/, (m, set, num, rest) => (names[set] || set) + qkNum(set, num) + (rest.trim() ? " (" + rest.trim() + ")" : ""));
