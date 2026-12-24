@@ -5000,6 +5000,10 @@ async function printsOf(name){
         p: +(pr.usd || pr.usd_foil || 0) || 0, pf: +(pr.usd_foil || pr.usd || 0) || 0, img: (c.image_uris || (c.card_faces || [{}])[0].image_uris || {}).small || ""};
       card.sn = card.sn || c.set_name; card.yr = (c.released_at || "").slice(0, 4);
       card.hf = !!pr.usd_foil; card.surge = (c.promo_types || []).includes("surgefoil");   // a real foil price? surge foil?
+      // What sets this version apart, in words - "1477★" alone doesn't say it's the rainbow-foil one (Josh, Dec 23 2026).
+      const pfx = (c.promo_types || []).filter(x => /foil$/.test(x) && x !== "foil").map(x => x.replace(/foil$/, " foil")), fin = c.finishes || [];
+      card.tr = [...pfx, !pfx.length && fin.length && !fin.includes("nonfoil") ? (fin.includes("etched") && !fin.includes("foil") ? "etched only" : "foil only") : "",
+        c.border_color === "borderless" ? "borderless" : "", ...(c.frame_effects || []).filter(x => ["showcase", "extendedart", "etched", "inverted"].includes(x)).map(x => x === "extendedart" ? "extended art" : x)].filter(Boolean).join(", ");
       EXTRA[k] = card; out.push(card); });
     url = j.has_more && j.next_page ? j.next_page.replace("https://api.scryfall.com", "") : "";
   }
@@ -5033,7 +5037,7 @@ async function fillEditions(root, d){
     const guess = !RV.sel.variant && aiEd(d) === "wrong" ? aiNamedPrinting(all, d) : null;
     if (guess){ RV.sel.variant = guess.k; const h = root.querySelector("#rvEdHint"); if (h) h.insertAdjacentHTML("afterbegin", `<b>Picked for you: ${esc(guess.sn || guess.s)} #${esc(guess.num)}</b> - tap another if it's wrong. `); }
     const foilDeal = /\((foil|etched)\)/i.test(d.card || "") || /\bfoil\b/i.test(d.title || "");   // show the foil version and its price, not the non-foil one
-    box.innerHTML = all.map(v => `<button type="button" class="btn small${RV.sel.variant === v.k ? "" : " ghost"}" data-v="${esc(v.k)}" data-f="${esc(`${v.s} ${v.sn || ""} ${v.yr || ""} #${v.num}`.toLowerCase())}" title="${esc(v.sn || v.s)} ${esc(v.yr || "")} #${esc(v.num)}">${v.img ? `<img src="${esc(v.img)}" alt="" loading="lazy">` : ""}<span>${esc(v.s)} #${esc(v.num)}${v.yr ? " · " + esc(v.yr) : ""}</span><span>${foilDeal ? `${v.surge ? "Surge Foil" : "Foil"} · ${v.hf ? money(+v.pf) : "no price yet"}` : (v.p ? money(+v.p) : "no price yet")}</span></button>`).join("");
+    box.innerHTML = all.map(v => `<button type="button" class="btn small${RV.sel.variant === v.k ? "" : " ghost"}" data-v="${esc(v.k)}" data-f="${esc(`${v.s} ${v.sn || ""} ${v.yr || ""} #${v.num}`.toLowerCase())}" title="${esc(v.sn || v.s)} ${esc(v.yr || "")} #${esc(v.num)}">${v.img ? `<img src="${esc(v.img)}" alt="" loading="lazy">` : ""}<span>${esc(v.s)} #${esc(v.num)}${v.yr ? " · " + esc(v.yr) : ""}${v.tr ? `<br><i style="font-style:normal;opacity:.8">${esc(v.tr)}</i>` : ""}</span><span>${foilDeal ? `${v.surge ? "Surge Foil" : "Foil"} · ${v.hf ? money(+v.pf) : "no price yet"}` : (v.p ? money(+v.p) : "no price yet")}</span></button>`).join("");
     box.classList.toggle("rv-edmany", all.length > 12);   // many printings (a basic land): they sit in their own short scrolling box, not down the whole page
     if (all.length > 6 && !root.querySelector("#rvEdFind")){   // many printings: type a set name, code, year or number to narrow them
       box.insertAdjacentHTML("beforebegin", `<input type="search" id="rvEdFind" class="rv-edfind" placeholder="Search ${all.length} printings: set name, code, year or number" autocomplete="off" autocapitalize="off" spellcheck="false">`);
