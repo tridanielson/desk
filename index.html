@@ -6931,7 +6931,7 @@ function openSDEdit(id, pre){
       acquired: $("#sdeAcq").value, source: $("#sdeSrc").value.trim(), location: $("#sdeLoc").value.trim(), notes: $("#sdeNotes").value.trim()};
     if (!r.ref){ upd.tcg_id = String(pick.tcg || ""); upd.drop = pick.drop || ""; upd.set = upd.kind === "secret_lair" ? "SLD" : ""; }
     if (id) Object.assign(r, upd); else SD.rows.push(Object.assign({}, r, upd, {id: newId("sd-")}));
-    markDirty("collection"); renderSD();
+    markDirty("collection"); renderSD(); try{ renderColWaiting(); }catch(e){}   // a purchase marked received as sealed leaves the Ordered list at once
     if (more){ addedNote(`${upd.qty} × ${name.slice(0, 60)}${upd.cost_each ? " · " + money(+upd.cost_each) + " each" : ""}`); $("#sdeName").value = ""; $("#sdeQty").value = "1"; $("#sdeCost").value = ""; $("#sdeNotes").value = ""; pick.tcg = ""; pick.drop = ""; hint(); $("#sdeName").focus(); }
     else { closeModal(); toast(id ? "Saved." : `Added ${name.slice(0, 50)} - priced on the next morning run.`); }
   };
