@@ -7208,6 +7208,10 @@ function ebayOwnHint(o){
   const have = COL.inv.filter(r => r.name === n && !/^(sold|gone)$/i.test(r.status || "")).reduce((a, r) => a + (parseInt(r.qty, 10) || 0), 0);
   return have ? `<div class="mut" style="font-size:12px;color:var(--warn,#b45309)">You already have ${have} ${esc(n)} in the desk - check it is not this one before adding.</div>` : "";
 }
+// a nudge against double entry on a card waiting to be received: copies of this same printing already in your cards
+function ordHave(i){ const n = String(i.name || "").toLowerCase(), st = String(i.set || "").toLowerCase(); if (!n || !st) return "";
+  const have = COL.inv.filter(r => String(r.name || "").toLowerCase() === n && String(r.set || "").toLowerCase() === st && !/^(sold|gone|ordered|refunded)$/i.test(r.status || "")).reduce((a, r) => a + (parseInt(r.qty, 10) || 0), 0);
+  return have ? `<div class="mut" style="font-size:12px;color:var(--warn,#b45309)">You already have ${have} of this printing in the desk - check it is not this one.</div>` : ""; }
 // not received yet: eBay buys still "Ordered" + Secret Lair orders that shipped but aren't marked received
 function renderColWaiting(){
   const box = $("#colWaiting"); if (!box) return;
@@ -7224,7 +7228,7 @@ function renderColWaiting(){
   // one list (Josh, Dec 25 2026). Starts folded (tap the title to open); remembered on this device
   box.innerHTML = `<details class="panel cv-wait" id="cvWait" style="border-left:4px solid #d08a2c"${store.get("pd_wait_closed") === "0" ? " open" : ""}><summary><b>📦 Ordered, Not Received Yet (${n})</b> <span class="mut" style="font-size:12px">- arrived? Mark it received, check it in hand, and it counts as yours.</span></summary>
     <div class="bdl-list" style="margin-top:8px;max-height:420px;overflow:auto">
-      ${ebay.map(i => row(esc(i.name), `${esc(i.set)} · ${esc(i.condition)} · eBay buy · paid ${money(i.cost_each)}${i.acquired ? " · " + esc(i.acquired) : ""}`, `<span class="btn small" role="button" data-recv="${esc(i.id)}">Mark Received</span>`)).join("")}
+      ${ebay.map(i => row(esc(i.name), `${esc(i.set)} · ${esc(i.condition)} · ${esc(/ebay/i.test((i.row || i).source || "") || /ebay\.com/.test((i.row || i).ref || "") ? "eBay buy" : ((i.row || i).source || "ordered"))} · paid ${money(i.cost_each)}${i.acquired ? " · " + esc(i.acquired) : ""}${ordHave(i)}`, `<span class="btn small" role="button" data-recv="${esc(i.id)}">Mark Received</span>`)).join("")}
       ${tcg.map(mrow).join("")}
       ${sl.map(l => row(esc(l.product.replace(/^Secret Lair x /i, "")), `Secret Lair · ×${l.qty}${recQty(l) ? ` (${recQty(l)} in)` : ""} · ${esc(acctLabel(l.account))} · ${esc(l.status)}${l.ship_date ? " " + esc(l.ship_date) : ""}${l.tracking ? " · " + trackLinks(l.tracking) : ""}`, `<span class="btn small" role="button" data-colmark="${esc(l.line_id)}">${l.components ? "Mark Bundle Received" : "Mark Received"}</span>`)).join("")}
       ${rest.length ? `<details style="margin-top:8px"><summary class="mut" style="font-size:12px;cursor:pointer">${rest.length} other eBay purchase${rest.length === 1 ? "" : "s"} that ${rest.length === 1 ? "doesn't" : "don't"} look like trading cards</summary>${rest.map(mrow).join("")}</details>` : ""}
@@ -7315,9 +7319,8 @@ function renderCOLList(){
 document.addEventListener("click", async e => { const b = e.target.closest("#colBody [data-recv]"); if (!b || READONLY) return; e.preventDefault();
   const r = COL.inv.find(x => x.id === b.dataset.recv); if (!r) return toast("Couldn't find that card - reload the page and try again.");
   if (/^https:\/\/(www\.)?ebay\.com\/itm\//.test(r.ref || "")) return openReceiveCheck(r);
-  r.status = "owned"; r.notes = [r.notes, "received " + todayAZ()].filter(Boolean).join(" · "); COL.inv.splice(COL.inv.indexOf(r), 1); COL.inv.push(r);   // to the end: Recently Added shows it first
-  try{ await saveCollectionNow("Marked received (Price Desk)"); renderCOL(); toast(`${r.name} marked received.`); }
-  catch(err){ r.status = "ordered"; toast("Couldn't save: " + err.message, 6000); }
+  // not an eBay listing the desk knows: the full window, set to Owned - change the condition, price or anything else, and Save puts it in your cards (Josh, Dec 25 2026)
+  openColEdit(r.id); const st = $("#eStat"); if (st) st.value = "owned"; const ok = $("#eOk"); if (ok) ok.textContent = "Save & Mark Received";
 });
 function colChangeVal(i){
   if (i.value == null) return null;
