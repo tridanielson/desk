@@ -7259,7 +7259,7 @@ function tcgpParts(o){ const p = String(o.title || "").split(" - ").map(x => x.t
 function ebayGuessName(o){   // the longest card name you track that the title contains - a starting point for the search box, never saved by itself
   const t = " " + String(o.title || "").toLowerCase().replace(/[^a-z0-9' ,-]+/g, " ") + " "; let best = "";
   const t2 = t.replace(/,/g, " ").replace(/ +/g, " ");   // "Braingeyser, Unlimited Edition": a comma straight after the name
-  for (const c of S.cards || []){ const n = String(c.n || ""); if (n.length > best.length && n.length >= 4 && (t.includes(" " + n.toLowerCase() + " ") || t2.includes(" " + n.toLowerCase().replace(/,/g, "") + " "))) best = n; }
+  for (const c of S.cards || []){ const n = String(c.n || ""); if (n.length > best.length && n.length >= 3 && (t.includes(" " + n.toLowerCase() + " ") || t2.includes(" " + n.toLowerCase().replace(/,/g, "") + " "))) best = n; }
   return best;
 }
 function ebayAddCard(o){
@@ -7312,7 +7312,9 @@ function renderColWaiting(){
   if (!n && !rest.length){ box.innerHTML = ""; return; }
   const row = (name, sub, btn) => `<div class="bdl-row" style="flex-wrap:wrap;cursor:default"><span style="flex:1 1 260px;min-width:0"><b>${name}</b> <span class="mut">${sub}</span></span><span style="margin-left:auto;white-space:nowrap">${btn}</span></div>`;
   // an order email's purchase: shown by itself as on its way (tracking only). Mark Received opens the full window; it is in your cards once you confirm there.
-  const mrow = (o, out) => row(`<a href="${esc(ebLink(o))}" target="_blank" rel="noopener">${esc(o.title)}</a>`,
+  // the card's name leads the row when the title names a card you track, so the card in your hand is easy to find
+  const mname = o => (ebIsTcgp(o) ? tcgpParts(o).name : "") || ebayGuessName(o) || "";
+  const mrow = (o, out) => row(mname(o) ? `${esc(mname(o))}</b> <a href="${esc(ebLink(o))}" target="_blank" rel="noopener" class="mut" style="font-weight:400">${esc(o.title)}</a><b>` : `<a href="${esc(ebLink(o))}" target="_blank" rel="noopener">${esc(o.title)}</a>`,
     `· <span role="button" data-ebkind="${esc(o.item_id)}" title="Tap to switch between Card and Sealed" style="cursor:pointer;text-decoration:underline dotted">${ebayKind(o) === "sealed" ? "Sealed" : "Card"}</span> · ${ebShop(o)} buy · paid ${money(ebayPaid(o))} · ${esc(o.seller || "")} · ${esc(o.date || "")}${o.status ? " · " + esc(o.status) : ""}`,
     // every row on the list has the one button, Mark Received (Josh, Dec 25 2026: some rows had Leave Out and some did not). Leave Out
     // stays only on the folded-away purchases that don't look like trading cards, which is where it is needed.
@@ -7320,8 +7322,8 @@ function renderColWaiting(){
   // one list (Josh, Dec 25 2026). Starts folded (tap the title to open); remembered on this device
   box.innerHTML = `<details class="panel cv-wait" id="cvWait" style="border-left:4px solid #d08a2c"${store.get("pd_wait_closed") === "0" ? " open" : ""}><summary><b>📦 Ordered, Not Received Yet (${n})</b> <span class="mut" style="font-size:12px">- arrived? Mark it received, check it in hand, and it counts as yours.</span></summary>
     <div class="bdl-list" style="margin-top:8px;max-height:420px;overflow:auto">
-      ${ebay.map(i => row(esc(i.name), `${esc(i.set)} · ${esc(i.condition)} · ${esc(/ebay/i.test((i.row || i).source || "") || /ebay\.com/.test((i.row || i).ref || "") ? "eBay buy" : ((i.row || i).source || "ordered"))} · paid ${money(i.cost_each)}${i.acquired ? " · " + esc(i.acquired) : ""}`, `<span class="btn small" role="button" data-recv="${esc(i.id)}">Mark Received</span>`)).join("")}
-      ${tcg.map(o => mrow(o)).join("")}
+      ${[].concat(ebay.map(i => [i.name, row(esc(i.name), `${esc(i.set)} · ${esc(i.condition)} · ${esc(/ebay/i.test((i.row || i).source || "") || /ebay\.com/.test((i.row || i).ref || "") ? "eBay buy" : ((i.row || i).source || "ordered"))} · paid ${money(i.cost_each)}${i.acquired ? " · " + esc(i.acquired) : ""}`, `<span class="btn small" role="button" data-recv="${esc(i.id)}">Mark Received</span>`)]), tcg.map(o => [mname(o) || String(o.title || "").replace(/^[^A-Za-z0-9]+/, ""), mrow(o)]))
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0]), undefined, {sensitivity: "base"})).map(x => x[1]).join("")   /* A to Z by card name, whichever shop it came from */}
       ${sl.map(l => row(esc(l.product.replace(/^Secret Lair x /i, "")), `Secret Lair · ×${l.qty}${recQty(l) ? ` (${recQty(l)} in)` : ""} · ${esc(acctLabel(l.account))} · ${esc(l.status)}${l.ship_date ? " " + esc(l.ship_date) : ""}${l.tracking ? " · " + trackLinks(l.tracking) : ""}`, `<span class="btn small" role="button" data-colmark="${esc(l.line_id)}">${l.components ? "Mark Bundle Received" : "Mark Received"}</span>`)).join("")}
       ${rest.length ? `<details style="margin-top:8px"><summary class="mut" style="font-size:12px;cursor:pointer">${rest.length} other purchase${rest.length === 1 ? "" : "s"} that ${rest.length === 1 ? "doesn't" : "don't"} look like trading cards</summary>${rest.map(o => mrow(o, true)).join("")}</details>` : ""}
     </div></details>`;
