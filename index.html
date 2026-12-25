@@ -3747,6 +3747,7 @@ function wireReview(root, d, done){
     let n = cr.querySelector(".rv-asprint"); if (!n){ n = document.createElement("span"); n.className = "mut rv-asprint"; n.style.cssText = "font-size:12px;display:block;margin:-4px 0 8px"; cr.querySelector(".seg").before(n); }
     n.hidden = !(pk && +pk.p); if (pk && +pk.p) n.textContent = `Prices are for ${pk.sn || pk.s} #${pk.num}, the printing you picked.`; };
   root.addEventListener("click", e => { if (e.target.closest('#rvEdPick [data-v], [data-k="edition"] [data-v]')) setTimeout(condPrices, 0); });
+  root.addEventListener("rvpick", condPrices);   // Loupe's read was selected for you
   if (ep) ep.addEventListener("click", e => { if (!e.target.closest("[data-v]")) return; setTimeout(() => {
     const v = printing(RV.sel.variant) || {}, set = String(v.s || "").toLowerCase(), lr = root.querySelector("#rvLangRow");
     if (!lr) return;
@@ -3955,6 +3956,10 @@ function saveReview(d, sel, note, done, agreeAI){
     if (!cur.some(x => x.toLowerCase() === always.toLowerCase())){ (S.ini.ai = S.ini.ai || {}).always_tell = cur.concat(always).join(" || "); markDirty("settings"); }
   }
   sel = Object.assign({}, sel);
+  // Wrong Edition needs the printing it really is: that is what it gets valued as. No printing = nothing to value it against (Josh, Dec 25 2026).
+  if (sel.edition === "edition" && !sel.variant && !agreeAI && $("#rvEdRow") && !$("#rvEdRow").hidden){ const er = $("#rvEdRow"), has = er.querySelector("#rvEdPick button[data-v]"), failed = /Couldn't load/.test(er.textContent || "");
+    if (!failed){ er.classList.add("need"); er.scrollIntoView({block: "center", behavior: "smooth"});
+      toast(has ? "Tap which printing it really is. If the photos don't show it, answer Can't Tell above." : "This card has no other printing to pick. Answer Wrong Card, Fake / Proxy or Can't Tell above.", 6000); return; } }
   if (sel.edition === "variant" && !sel.variant){ const vr = $("#rvVarRow"); if (vr){ vr.classList.add("need"); vr.scrollIntoView({block: "center", behavior: "smooth"}); } toast("Tap which art / version it really is.", 4000); return; }
   if (isWrong(sel.edition)){
     if (!sel.fault) sel.fault = "seller";   // the usual case; change it if the app matched the wrong card
@@ -4342,7 +4347,7 @@ async function qkPrintsOf(name){
     const tr = [...pf, c.border_color === "borderless" ? "borderless" : "", ...fe, c.full_art ? "full art" : "", c.promo && !pf.length ? "promo" : "", c.border_color === "white" ? "white border" : ""].filter(Boolean).join(", ");
     const pr = c.prices || {}, money2 = v => v ? "$" + (+v).toFixed(2) : "";
     const price = [pr.usd ? money2(pr.usd) : "", pr.usd_foil ? money2(pr.usd_foil) + " foil" : "", pr.usd_etched ? money2(pr.usd_etched) + " etched" : ""].filter(Boolean).join(" · ");
-    return {set: c.set, sn: c.set_name, num: c.collector_number, yr: (c.released_at || "").slice(0, 4), img: ((f.image_uris || {}).small) || "", tr, fin: c.finishes || [], price}; });
+    return {set: c.set, sn: c.set_name, num: c.collector_number, yr: (c.released_at || "").slice(0, 4), img: ((f.image_uris || {}).small) || "", tr, fin: c.finishes || [], price, usd: +pr.usd || 0, usdf: +pr.usd_foil || 0}; });
 }
 // the answer panels open in the right column, next to the listing photos (the card info steps aside; ← Back brings it back)
 function qkSideOpen(html){
@@ -4358,14 +4363,19 @@ function pickPrinting(d, done, langFirst){
   const cap0 = `${esc(dc.sn || setOf(d) || "")}${want ? " #" + esc(want) : ""} <span class="mut">(what it's priced as)</span>`;
   if (!qkSideOpen(`<div class="qk-pick" id="qkPick"><div class="row" style="justify-content:space-between;align-items:center"><b style="font-size:15px">Which One Is In The Photos?</b><button type="button" class="btn ghost small" id="qkPickCancel">← Back</button></div>
     <div class="qk-cmp">${ref0 ? `<img id="qkCmpImg" src="${esc(ref0)}" alt="">` : ""}<div id="qkCmpCap" style="font-size:12.5px">${cap0}<div class="mut" style="font-size:12px;margin-top:4px">Hover a picture to compare it here with the photo. Tap it to answer - foil comes from the listing's title.</div></div></div>
-    <div class="qk-chips"><button type="button" class="btn ghost small" id="qkLang">🌐 Another Language</button><button type="button" class="btn ghost small" id="qkWrongCard">🃏 A Different Card</button><button type="button" class="btn ghost small" id="qkNotSure">Wrong, But Not Sure Which</button></div>
+    <div class="qk-chips"><button type="button" class="btn ghost small" id="qkLang">🌐 Another Language</button><button type="button" class="btn ghost small" id="qkWrongCard">🃏 A Different Card</button><button type="button" class="btn ghost small" id="qkNotSure" title="It is not the printing it's priced as, but the photos don't show which one it is. Saved as Can't Tell - not as a wrong printing.">Can't Tell Which Printing</button></div>
     <div id="qkLangRow" hidden><div class="qk-langs">${COL_LANGS.filter(([c]) => c !== "EN").concat([["OTHER", "Other"]]).map(([c, l]) => `<button type="button" class="btn ghost small" data-lang="${c}">${esc(l)}</button>`).join("")}</div>
       <p class="mut" id="qkLangMsg" style="font-size:12px;margin:6px 0 0" hidden></p></div>
     <input id="qkFind" type="search" placeholder="Find: set code, set name, number, year or treatment" autocomplete="off" style="width:100%;margin:6px 0 8px" hidden>
     <div class="qk-prints" id="qkPrints"><p class="mut loadmsg">Loading its printings…</p></div></div>`)) return;
   // foil comes from the listing's own words - a photo (or you) often can't tell; never guessed
   const ttl = String(d.title || ""), fin = /non[\s-]*foil/i.test(ttl) ? "non-foil" : /\bfoil\b|\betched\b/i.test(ttl) ? (/\betched\b/i.test(ttl) ? "etched foil" : "foil") : "";
-  $("#qkNotSure").addEventListener("click", () => done(""));
+  $("#qkNotSure").addEventListener("click", () => done("", false, null, false, "?"));
+  // the printing you tap is what the listing gets valued as (Josh, Dec 25 2026: a wrong printing is re-valued, never just hidden)
+  const vkey = q => { const k = `${name}|${q.set.toUpperCase()}|${q.num}|nonfoil`;
+    if (!S.byKey.get(k) && !EXTRA[k]) EXTRA[k] = {k, n: name, s: q.set.toUpperCase(), sn: q.sn, num: q.num, yr: q.yr, p: q.usd || q.usdf || 0, pf: q.usdf || q.usd || 0, hf: !!q.usdf, img: q.img, tr: q.tr};
+    return k; };
+  const lp = /^([A-Z0-9]+) #(\S+)/.exec(d.photo_says && d.photo_says !== "same" ? String(d.photo_pick || "") : "") || [], loupe = q => !!lp[1] && q.set.toUpperCase() === lp[1] && String(q.num) === lp[2];
   $("#qkWrongCard").addEventListener("click", () => done("", true));
   // 🌐 another language: early foreign cards (Foreign Black / White Border, Renaissance, Rinascimento...) are their own printing -
   // tap it in the grid (saved with the language). Newer cards: the same printing, saved as a language fact.
@@ -4373,7 +4383,7 @@ function pickPrinting(d, done, langFirst){
   let PS = null, LANG = null, redraw = () => {};
   $("#qkLang").addEventListener("click", () => { const r = $("#qkLangRow"); r.hidden = !r.hidden; $("#qkLang").classList.toggle("ghost", r.hidden); });
   let PICK = null;
-  const askLang = (p, fact) => { PICK = {fact};
+  const askLang = (p, fact) => { PICK = {fact, key: vkey(p)};
     const r = $("#qkLangRow"), m = $("#qkLangMsg"), row = r.querySelector(".qk-langs"); r.hidden = false; $("#qkLang").classList.remove("ghost");
     m.hidden = false; m.innerHTML = `<b>Which language is this ${esc(p.set.toUpperCase())} #${esc(p.num)}?</b> ${esc(p.sn)} was printed in more than one.`;
     m.style.fontSize = "14px"; r.prepend(m);
@@ -4385,7 +4395,7 @@ function pickPrinting(d, done, langFirst){
     r.scrollIntoView({block: "nearest", behavior: "smooth"}); };
   $("#qkLangRow").addEventListener("click", e => { const b = e.target.closest("[data-lang]"); if (!b) return;
     const code = b.dataset.lang, label = b.textContent.trim();
-    if (PICK) return done(`${PICK.fact} · ${label}`, false, code);   // the foreign printing you tapped, in this language
+    if (PICK) return done(`${PICK.fact} · ${label}`, false, code, false, PICK.key);   // the foreign printing you tapped, in this language
     if (PS && PS.some(p => FOREIGN.has(p.set))){ LANG = {code, label};
       $("#qkLangRow").querySelectorAll("[data-lang]").forEach(x => x.classList.toggle("ghost", x !== b));
       const m = $("#qkLangMsg"); m.hidden = false; m.innerHTML = `Early non-English cards are their own printing. <b>Tap the ${esc(label)} one below</b> (only the foreign printings are shown now).`;
@@ -4394,10 +4404,10 @@ function pickPrinting(d, done, langFirst){
   if (langFirst) setTimeout(() => $("#qkLang") && $("#qkLang").click(), 0);
   qkPrintsOf(name).then(ps => {
     const el = $("#qkPrints"); if (!el) return; PS = ps;
-    ps = ps.slice().sort((a, b) => (b.set === set) - (a.set === set));   // same set first; the one it's priced as stays in view (greyed) to compare
-    if (!ps.length){ el.innerHTML = `<p class="mut">No other printings found - tap Wrong, But Not Sure Which.</p>`; return; }
+    ps = ps.slice().sort((a, b) => (loupe(b) - loupe(a)) || ((b.set === set) - (a.set === set)));   // Loupe's read first, then the same set   // same set first; the one it's priced as stays in view (greyed) to compare
+    if (!ps.length){ el.innerHTML = `<p class="mut">No other printings found - tap Can't Tell Which Printing.</p>`; return; }
     const priced = p => p.set === set && p.num === want, only = p => p.fin.length === 1 ? (p.fin[0] === "foil" ? "foil only" : p.fin[0] === "nonfoil" ? "non-foil only" : p.fin[0] + " only") : "";
-    const tile = (p, i) => `<button type="button" class="qk-pr${priced(p) ? " priced" : ""}" data-i="${i}"${priced(p) ? " disabled" : ""} title="${esc(p.sn)} #${esc(p.num)}${p.tr ? " - " + esc(p.tr) : ""}">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : ""}<span><b>${esc(p.set.toUpperCase())} #${esc(p.num)}</b><br>${esc(p.tr || "regular")}${only(p) && only(p) !== "non-foil only" ? ` · ${only(p)}` : ""}${p.price ? `<br><b class="up">${esc(p.price)}</b>` : ""}<br><span class="mut">${priced(p) ? "← the one it's priced as" : esc(p.yr)}</span></span></button>`;
+    const tile = (p, i) => `<button type="button" class="qk-pr${priced(p) ? " priced" : ""}" data-i="${i}"${priced(p) ? " disabled" : ""} title="${esc(p.sn)} #${esc(p.num)}${p.tr ? " - " + esc(p.tr) : ""}">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : ""}<span><b>${esc(p.set.toUpperCase())} #${esc(p.num)}</b><br>${esc(p.tr || "regular")}${only(p) && only(p) !== "non-foil only" ? ` · ${only(p)}` : ""}${p.price ? `<br><b class="up">${esc(p.price)}</b>` : ""}<br><span class="mut">${priced(p) ? "← the one it's priced as" : esc(p.yr)}</span>${loupe(p) && !priced(p) ? `<br><b style="color:var(--accent)">🔍 Loupe's read - tap to confirm</b>` : ""}</span></button>`;
     const MAX = 120, find = $("#qkFind"), draw = () => {   // lots of printings (basic lands, staples): type to narrow
       const q = (find.value || "").trim().toLowerCase(), hits = [];
       ps.forEach((p, i) => { if ((!LANG || FOREIGN.has(p.set)) && (!q || [p.set, p.sn, p.num, p.yr, p.tr].join(" ").toLowerCase().includes(q))) hits.push([p, i]); });
@@ -4414,10 +4424,10 @@ function pickPrinting(d, done, langFirst){
     el.addEventListener("click", e => { const b = e.target.closest(".qk-pr"); if (!b || b.disabled) return; const p = ps[+b.dataset.i];
       const f = fin || (only(p) ? only(p).replace(" only", "") : "finish not stated");   // a version that only exists in foil is foil
       const fact = `It's ${p.sn} #${p.num} (${p.yr})${p.tr ? " · " + p.tr : ""} · ${f}`;
-      if (ONE_LANG[p.set]) return done(`${fact} · ${langName(ONE_LANG[p.set])}`, false, ONE_LANG[p.set]);
+      if (ONE_LANG[p.set]) return done(`${fact} · ${langName(ONE_LANG[p.set])}`, false, ONE_LANG[p.set], false, vkey(p));
       if (FOREIGN.has(p.set) && !LANG) return askLang(p, fact);   // FBB, 4BB, Renaissance...: one printing, several languages - which one?
-      done(fact + (LANG ? " · " + LANG.label : ""), false, LANG && LANG.code); });
-  }).catch(() => { const el = $("#qkPrints"); if (el) el.innerHTML = `<p class="mut">Couldn't load the printings - tap Wrong, But Not Sure Which.</p>`; });
+      done(fact + (LANG ? " · " + LANG.label : ""), false, LANG && LANG.code, false, vkey(p)); });
+  }).catch(() => { const el = $("#qkPrints"); if (el) el.innerHTML = `<p class="mut">Couldn't load the printings - tap Can't Tell Which Printing.</p>`; });
 }
 // 📷 Photo Problem: the photos can't answer "which printing?" - each is a fact (hides the deal), never a printing lesson.
 // Several-card listings are kept with their photos and title: the start of teaching Loupe to read a whole lot and price it.
@@ -4431,7 +4441,9 @@ function wireQuick(d, q){
   const done = {how: "quick", after: onward};
   const save = ed => saveReview(d, {edition: ed, condition: "unclear", back: "skip", fault: "seller"}, "", done);
   $("#qkYes").addEventListener("click", () => save("matches"));
-  const picked = (fact, wrongCard, lang, same) => saveReview(d, Object.assign({edition: same ? "matches" : wrongCard ? "wrongcard" : "edition", condition: "unclear", back: "skip", fault: "seller", factNote: fact},
+  const picked = (fact, wrongCard, lang, same, vk) => vk === "?"
+    ? saveReview(d, {edition: "unclear", reason: "verify", condition: "unclear", back: "skip", fault: "", factNote: "not the printing it's priced as - can't tell which one"}, "", done)   // Can't Tell: hidden, and never a wrong-printing lesson
+    : saveReview(d, Object.assign({edition: same ? "matches" : wrongCard ? "wrongcard" : "edition", condition: "unclear", back: "skip", fault: "seller", factNote: fact}, vk && !same && !wrongCard ? {variant: vk} : {},
     lang ? {eng: "no", langpick: lang} : {}), "", done);
   $("#qkNo").addEventListener("click", () => pickPrinting(d, picked));
   $("#qkLangB").addEventListener("click", () => pickPrinting(d, picked, true));
@@ -5102,6 +5114,9 @@ async function fillEditions(root, d){
     if (!all.length){ box.innerHTML = `<span class="mut" style="font-size:13px">${esc(nm[1] || "This card")} was only ever printed in ${esc(nm[2] || "this set")} (in paper), so there's no other edition to pick. If it's a fake or proxy, choose that under "Is It the Card You Want?"; if it's foreign or something else, say so in the note.</span>`; return; }
     const guess = !RV.sel.variant && aiEd(d) === "wrong" ? aiNamedPrinting(all, d) : null;
     if (guess){ RV.sel.variant = guess.k; const h = root.querySelector("#rvEdHint"); if (h) h.insertAdjacentHTML("afterbegin", `<b>Picked for you: ${esc(guess.sn || guess.s)} #${esc(guess.num)}</b> - tap another if it's wrong. `); }
+    // Loupe's read of the photos starts selected: one look to confirm, or tap the right one
+    const lp = !RV.sel.variant && d.photo_says && d.photo_says !== "same" ? /^([A-Z0-9]+) #(\S+)/.exec(String(d.photo_pick || "")) : null, lv = lp ? all.find(v => v.s === lp[1] && String(v.num) === lp[2]) : null;
+    if (lv){ RV.sel.variant = lv.k; const h = root.querySelector("#rvEdHint"); if (h) h.insertAdjacentHTML("afterbegin", `<b>🔍 Loupe's read: ${esc(lv.sn || lv.s)} #${esc(lv.num)}</b> - tap another if it's wrong. `); setTimeout(() => { try{ root.dispatchEvent(new Event("rvpick")); }catch(e){} }, 0); }
     const foilDeal = /\((foil|etched)\)/i.test(d.card || "") || /\bfoil\b/i.test(d.title || "");   // show the foil version and its price, not the non-foil one
     box.innerHTML = all.map(v => `<button type="button" class="btn small${RV.sel.variant === v.k ? "" : " ghost"}" data-v="${esc(v.k)}" data-f="${esc(`${v.s} ${v.sn || ""} ${v.yr || ""} #${v.num}`.toLowerCase())}" title="${esc(v.sn || v.s)} ${esc(v.yr || "")} #${esc(v.num)}">${v.img ? `<img src="${esc(v.img)}" alt="" loading="lazy">` : ""}<span>${esc(v.s)} #${esc(v.num)}${v.yr ? " · " + esc(v.yr) : ""}${v.tr ? `<br><i style="font-style:normal;opacity:.8">${esc(v.tr)}</i>` : ""}</span><span>${foilDeal ? `${v.surge ? "Surge Foil" : "Foil"} · ${v.hf ? money(+v.pf) : "no price yet"}` : (v.p ? money(+v.p) : "no price yet")}</span></button>`).join("");
     box.classList.toggle("rv-edmany", all.length > 12);   // many printings (a basic land): they sit in their own short scrolling box, not down the whole page
