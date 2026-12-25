@@ -3326,20 +3326,25 @@ const GONE_COLS = ["item_id", "url", "card", "at"];
 const GONE = {rows: {}, sha: null, loaded: false};
 function loadGONE(x){ try{ (x && x.text ? parseCSV(x.text) : []).forEach(r => { if (r.item_id) GONE.rows[r.item_id] = r; }); }catch(e){} GONE.sha = x ? x.sha : null; GONE.loaded = true; applyGone(); }
 function applyGone(){ S.deals.forEach(d => { if (GONE.rows[itemId(d)] && d.status !== "ended"){ d._preGone = d.status || "live"; d.status = "ended"; d._gone = true; } else if (GONE.rows[itemId(d)]) d._gone = true; }); }
-// 🙈 Ignore: "not interested in this one" - hides one listing for good, teaches nothing (collection/ignored.csv)
-const IGN_COLS = ["item_id", "url", "card", "at"];
+// 🙈 Ignore: "not interested in this one" - hides one listing, teaches nothing (collection/ignored.csv). It is tied to that
+// eBay item number only: the same card relisted under a new number is a new listing and shows. And it comes back by itself
+// when the seller cuts the price below what it cost when you hid it (Josh, Dec 24 2026) - tagged so you know why it's back.
+const IGN_COLS = ["item_id", "url", "card", "at", "total"];
+const IGN_CUT = 0.03;   // a cut of at least 3% (and $1) since you hid it brings it back
 const IGN = {rows: {}, sha: null, loaded: false, un: new Set()};
 function loadIGN(x){ try{ (x && x.text ? parseCSV(x.text) : []).forEach(r => { if (r.item_id) IGN.rows[r.item_id] = r; }); }catch(e){} IGN.sha = x ? x.sha : null; IGN.loaded = true; }
-const isIgnored = d => !!IGN.rows[itemId(d)];
+const ignCut = d => { const r = IGN.rows[itemId(d)], was = r && +r.total, now = +d.total;   // {was, now} when the price has been cut since you hid it
+  return was > 0 && now > 0 && was - now >= Math.max(1, IGN_CUT * was) ? {was, now} : null; };
+const isIgnored = d => !!IGN.rows[itemId(d)] && !ignCut(d);
 function ignoreBtnHTML(d, tile){
   if (READONLY || !IGN.loaded || !itemId(d)) return "";
   const tag = tile ? 'span role="button"' : 'button type="button"', end = tile ? "span" : "button";
   return isIgnored(d) ? ` <${tag} class="btn ghost small" data-ign="undo" data-u="${esc(d.url)}" title="Put this listing back on your Deals page">↩ Show Again</${end}>`
-    : ` <${tag} class="btn ghost small" data-ign="yes" data-u="${esc(d.url)}" title="Hide this listing for good - teaches nothing (Loupe doesn't learn from it; use Review for that)">🙈 Hide</${end}>`;
+    : ` <${tag} class="btn ghost small" data-ign="yes" data-u="${esc(d.url)}" title="Hide this one eBay listing - teaches nothing (Loupe doesn't learn from it; use Review for that). It comes back if the seller cuts the price, and a relisting under a new item number is a new listing.">🙈 Hide</${end}>`;
 }
 document.addEventListener("click", e => { const b = e.target.closest("[data-ign]"); if (!b) return; e.preventDefault(); e.stopPropagation();
   const d = S.deals.find(x => x.url === b.dataset.u); if (!d) return; const id = itemId(d); if (!id) return;
-  if (b.dataset.ign === "yes"){ IGN.un.delete(id); IGN.rows[id] = {item_id: id, url: "https://www.ebay.com/itm/" + id, card: d.card || "", at: new Date().toISOString().slice(0, 16)}; if (DFREEZE.order) DFREEZE.order.delete(d.url);
+  if (b.dataset.ign === "yes"){ IGN.un.delete(id); IGN.rows[id] = {item_id: id, url: "https://www.ebay.com/itm/" + id, card: d.card || "", at: new Date().toISOString().slice(0, 16), total: (+d.total || 0).toFixed(2)}; if (DFREEZE.order) DFREEZE.order.delete(d.url);
     toastHTML(`🙈 ${esc(d.card)} hidden. <a href="#" id="ignUndo">Undo</a> · find it again with Show: Ended, Bought &amp; Hidden by You Too.`, 7000);
     const a = $("#ignUndo"); if (a) a.addEventListener("click", ev => { ev.preventDefault(); delete IGN.rows[id]; IGN.un.add(id); markDirty("ignored"); renderDeals(); toast("Back on your list.", 2500); }); }
   else { delete IGN.rows[id]; IGN.un.add(id); toast("Back on your list.", 2500); }
@@ -5098,6 +5103,7 @@ function tagParts(d){
   if (isMustBuy(d)) vis.push(isFlipDeal(d) ? '<span class="flag must" title="FLIP: enough resale profit after fees to be worth it - these ring your phone">🚨 FLIP</span> ' : '<span class="flag must" title="MUST BUY: a big saving in dollars and percent, on something you can buy now - these ring your phone">🚨 MUST BUY</span> ');
   const fc = flipChip(d); if (fc) (/FLIP \+/.test(fc) ? vis : more).push(fc);
   if (d.need) vis.push(`<span class="flag buy" title="You need this for ${esc(d.need)}">Need ${esc(setOf(d) || d.need)}</span> `);
+  const cut = IGN.loaded && ignCut(d); if (cut) vis.push(`<span class="flag buy" title="You hid this listing at ${money(cut.was)}. The seller has cut it to ${money(cut.now)}, so it is back on your list. Hide it again to hide it at the new price.">Price Cut: ${money(cut.was)} → ${money(cut.now)}</span> `);
   if (d.suspicious) vis.push('<span class="flag sus" title="Priced suspiciously far under value - often a fake, proxy or the wrong card. Check carefully.">too cheap?</span> ');
   if (condWarn(d) && !reviewedByMe(d)) vis.push(`<span class="flag sus" title="${esc(condWarn(d))}">${condFlag(d)}</span> `);
   _tagBox.innerHTML = qualityHTML(d);   // its warnings (the red ones, and why a hidden deal is hidden) stay on the row; its notes go behind More
