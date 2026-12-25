@@ -5112,7 +5112,8 @@ async function fillEditions(root, d){
   try{   // every other printing - other sets, and other versions in the same set (Borderless #221 vs Showcase #300)
     const all = (await printsOf(nm[1])).filter(c => !(myNum && c.s === nm[2] && c.num === myNum));   // version we track unknown (e.g. its set was paused): show every version in its set too
     if (!all.length){ box.innerHTML = `<span class="mut" style="font-size:13px">${esc(nm[1] || "This card")} was only ever printed in ${esc(nm[2] || "this set")} (in paper), so there's no other edition to pick. If it's a fake or proxy, choose that under "Is It the Card You Want?"; if it's foreign or something else, say so in the note.</span>`; return; }
-    const guess = !RV.sel.variant && aiEd(d) === "wrong" ? aiNamedPrinting(all, d) : null;
+    const lp0 = d.photo_says && d.photo_says !== "same" ? /^([A-Z0-9]+) #(\S+)/.exec(String(d.photo_pick || "")) : null, loupeHas = !!(lp0 && all.find(v => v.s === lp0[1] && String(v.num) === lp0[2]));
+    const guess = !RV.sel.variant && !loupeHas && aiEd(d) === "wrong" ? aiNamedPrinting(all, d) : null;   // Loupe's read of the photos comes first; the older word-match is only a fallback
     if (guess){ RV.sel.variant = guess.k; const h = root.querySelector("#rvEdHint"); if (h) h.insertAdjacentHTML("afterbegin", `<b>Picked for you: ${esc(guess.sn || guess.s)} #${esc(guess.num)}</b> - tap another if it's wrong. `); }
     // Loupe's read of the photos starts selected: one look to confirm, or tap the right one
     const lp = !RV.sel.variant && d.photo_says && d.photo_says !== "same" ? /^([A-Z0-9]+) #(\S+)/.exec(String(d.photo_pick || "")) : null, lv = lp ? all.find(v => v.s === lp[1] && String(v.num) === lp[2]) : null;
