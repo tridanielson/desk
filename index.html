@@ -7156,7 +7156,7 @@ async function ebayReceive(o){
   if (ebIsTcgp(o) && !SETS.allSets){ try{ await loadAllSets(); }catch(e){} }   // the set name on a TCGplayer line -> its set code
   const qty = Math.max(1, parseInt(o.qty) || 1), each = Math.round(ebayPaid(o) / qty * 100) / 100 || "", note = [ebayNote(o), "received " + todayAZ()].join(" · ");
   const tp = ebIsTcgp(o) ? tcgpParts(o) : {};
-  if (ebayKind(o) === "sealed"){ if (!SL.data && typeof loadSL === "function") loadSL(); return openSDEdit(null, {product: ebIsTcgp(o) ? String(o.title).split(" - ").slice(-2, -1)[0] || o.title : o.title, cost_each: String(each), acquired: o.date || todayAZ(), source: ebShop(o), notes: note, qty: String(qty)}); }
+  if (ebayKind(o) === "sealed"){ if (!SL.data && typeof loadSL === "function") loadSL(); return openSDEdit(null, {product: ebIsTcgp(o) ? String(o.title).split(" - ").slice(2, -1).join(" - ") || o.title : o.title, cost_each: String(each), acquired: o.date || todayAZ(), source: ebShop(o), notes: note, qty: String(qty)}); }
   const url = ebIsTcgp(o) ? ebLink(o) + "#" + o.item_id : "https://www.ebay.com/itm/" + o.item_id;
   openColEdit(null, {name: ebayGuessName(o) || tp.name || "", set: tp.set || ebaySetGuess(o.title), number: tp.number || "", finish: tp.finish || "nonfoil", condition: tp.condition || ebayCondGuess(o.title) || "LP", grade: ebayGradeGuess(o.title), qty: String(qty), cost_each: String(each), acquired: o.date || todayAZ(), source: ebShop(o), status: "owned", notes: note, ref: url},
     {after: async row => {   // what you set in hand is the most reliable lesson: it is saved against the listing when the desk knows that listing
@@ -7176,7 +7176,7 @@ const ebayNote = o => ebIsTcgp(o) ? `TCGplayer order ${o.item_id}` : `eBay order
 // a TCGplayer line reads "Game - Set - Card (notes) - Condition [Foil]": the pieces fill the window in, and you confirm them there
 function tcgpParts(o){ const p = String(o.title || "").split(" - ").map(x => x.trim()); if (p.length < 3) return {};
   const cond = p[p.length - 1], card = p[p.length - 2], num = (card.match(/\((\d{1,5})\)/) || [])[1] || "";
-  const sn = (p[1] || "").toLowerCase(), st = (SETS.allSets || []).find(x => x.name.toLowerCase() === sn) || (SETS.allSets || []).find(x => sn.includes(x.name.toLowerCase()) && x.name.length > 8);
+  const sn = (p[1] || "").toLowerCase(), st = (SETS.allSets || []).find(x => x.name.toLowerCase() === sn) || (sn === "secret lair drop series" ? {code: "sld"} : null);   // the exact set name only - a near match once picked the wrong set
   return {name: card.replace(/\s*\([^)]*\)/g, "").trim(), number: num, set: st ? st.code : "", finish: /\bfoil\b/i.test(cond) ? "foil" : "nonfoil", condition: ebayCondGuess(cond)}; }
 function ebayGuessName(o){   // the longest card name you track that the title contains - a starting point for the search box, never saved by itself
   const t = " " + String(o.title || "").toLowerCase().replace(/[^a-z0-9' ,-]+/g, " ") + " "; let best = "";
