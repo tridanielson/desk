@@ -2978,12 +2978,13 @@ function dpreOpen(){
   openModal(`<h3>Filter Presets</h3><div class="mut" style="font-size:13px">Set the filters and the sort the way you want them first. Then name them here. Tap a preset on the Deals page to put them all back. Presets stay on this device.</div>
     <div class="row" style="margin-top:12px"><input id="dpName" maxlength="30" placeholder="Name, e.g. All Deals" style="flex:1;min-width:160px"><button class="btn" id="dpSave" type="button">Save Preset</button></div>
     <div id="dpList" style="margin-top:12px"></div><div class="acts"><button class="btn ghost" id="dpClose" type="button">Done</button></div>`);
-  const list = () => { $("#dpList").innerHTML = DPRE.list.map((p, i) => `<div class="bdl-row" style="cursor:default"><span><b>${esc(p.name)}</b></span><span style="margin-left:auto"><span class="btn ghost small" role="button" data-dpdel="${i}">Remove</span></span></div>`).join(""); };
+  const list = () => { $("#dpList").innerHTML = DPRE.list.map((p, i) => `<div class="bdl-row" style="cursor:default"><span><b>${esc(p.name)}</b></span><span style="margin-left:auto;white-space:nowrap">${i ? `<span class="btn ghost small" role="button" data-dpup="${i}" title="Move this preset one place earlier">Move Up</span> ` : ""}<span class="btn ghost small" role="button" data-dpdel="${i}">Remove</span></span></div>`).join(""); };
   list();
   const save = () => { const n = $("#dpName").value.trim(); if (!n) return toast("Give the preset a name."); const cur = Object.assign({name: n}, dpreNow()), at = DPRE.list.findIndex(p => p.name.toLowerCase() === n.toLowerCase());
     if (at >= 0) DPRE.list[at] = cur; else DPRE.list.push(cur); dpreSave(); closeModal(); toast(at >= 0 ? `"${n}" updated to the filters as they are now.` : `Preset "${n}" saved.`, 3500); };
   $("#dpSave").addEventListener("click", save); $("#dpName").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); save(); } });
-  $("#dpList").addEventListener("click", e => { const b = e.target.closest("[data-dpdel]"); if (!b) return; DPRE.list.splice(+b.dataset.dpdel, 1); dpreSave(); list(); });
+  $("#dpList").addEventListener("click", e => { const u = e.target.closest("[data-dpup]"); if (u){ const i = +u.dataset.dpup; DPRE.list.splice(i - 1, 0, DPRE.list.splice(i, 1)[0]); dpreSave(); return list(); }
+    const b = e.target.closest("[data-dpdel]"); if (!b) return; DPRE.list.splice(+b.dataset.dpdel, 1); dpreSave(); list(); });
   $("#dpClose").addEventListener("click", closeModal); $("#dpName").focus();
 }
 document.addEventListener("click", e => { if (e.target.closest("#dPreAdd")) return dpreOpen(); const b = e.target.closest("[data-dpre]"); if (b && DPRE.list[+b.dataset.dpre]) dpreApply(DPRE.list[+b.dataset.dpre]); });
