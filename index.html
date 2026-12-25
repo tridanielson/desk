@@ -2967,6 +2967,7 @@ function dpreRender(){ const box = $("#dPresets"); if (!box) return; const now =
   box.innerHTML = `<span class="mut" style="font-size:12px">Presets</span>` + DPRE.list.map((p, i) => `<button type="button" class="btn small${dpreSame(p, now) ? "" : " ghost"}" data-dpre="${i}">${esc(p.name)}</button>`).join("")
     + `<button type="button" class="btn small ghost" id="dPreAdd" title="Save the filters as they are set now under a name, or remove a preset">+ Preset</button>`; }
 function dpreApply(p){
+  DPRE.cur = p.name;
   DEAL_FILTERS.forEach(x => { const el = $(x); if (!el || x === "#dSearch") return; const v = p.f[x];
     if (el.type === "checkbox") el.checked = v === true; else { el.value = v == null ? (DEAL_DEFAULTS[x] ?? (el.tagName === "SELECT" ? el.options[0].value : "")) : v; if (el.tagName === "SELECT" && el.selectedIndex < 0) el.selectedIndex = 0; } });
   store.set("pd_dealfilters", JSON.stringify(dpreNow().f)); dealCombosSync(); DFREEZE.order = null;
@@ -2978,13 +2979,15 @@ function dpreOpen(){
   openModal(`<h3>Filter Presets</h3><div class="mut" style="font-size:13px">Set the filters and the sort the way you want them first. Then name them here. Tap a preset on the Deals page to put them all back. Presets stay on this device.</div>
     <div class="row" style="margin-top:12px"><input id="dpName" maxlength="30" placeholder="Name, e.g. All Deals" style="flex:1;min-width:160px"><button class="btn" id="dpSave" type="button">Save Preset</button></div>
     <div id="dpList" style="margin-top:12px"></div><div class="acts"><button class="btn ghost" id="dpClose" type="button">Done</button></div>`);
-  const list = () => { $("#dpList").innerHTML = DPRE.list.map((p, i) => `<div class="bdl-row" style="cursor:default"><span><b>${esc(p.name)}</b></span><span style="margin-left:auto;white-space:nowrap">${i ? `<span class="btn ghost small" role="button" data-dpup="${i}" title="Move this preset one place earlier">Move Up</span> ` : ""}<span class="btn ghost small" role="button" data-dpdel="${i}">Remove</span></span></div>`).join(""); };
+  const list = () => { $("#dpList").innerHTML = DPRE.list.map((p, i) => `<div class="bdl-row" data-dpname="${i}" title="Tap to put this name in the box, then Save Preset updates it to the filters as they are now"><span><b>${esc(p.name)}</b></span><span style="margin-left:auto;white-space:nowrap">${i ? `<span class="btn ghost small" role="button" data-dpup="${i}" title="Move this preset one place earlier">Move Up</span> ` : ""}<span class="btn ghost small" role="button" data-dpdel="${i}">Remove</span></span></div>`).join(""); };
   list();
   const save = () => { const n = $("#dpName").value.trim(); if (!n) return toast("Give the preset a name."); const cur = Object.assign({name: n}, dpreNow()), at = DPRE.list.findIndex(p => p.name.toLowerCase() === n.toLowerCase());
     if (at >= 0) DPRE.list[at] = cur; else DPRE.list.push(cur); dpreSave(); closeModal(); toast(at >= 0 ? `"${n}" updated to the filters as they are now.` : `Preset "${n}" saved.`, 3500); };
   $("#dpSave").addEventListener("click", save); $("#dpName").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); save(); } });
+  if (DPRE.cur && DPRE.list.some(p => p.name === DPRE.cur)) $("#dpName").value = DPRE.cur;   // the preset you last tapped: Save Preset updates it, no retyping
   $("#dpList").addEventListener("click", e => { const u = e.target.closest("[data-dpup]"); if (u){ const i = +u.dataset.dpup; DPRE.list.splice(i - 1, 0, DPRE.list.splice(i, 1)[0]); dpreSave(); return list(); }
-    const b = e.target.closest("[data-dpdel]"); if (!b) return; DPRE.list.splice(+b.dataset.dpdel, 1); dpreSave(); list(); });
+    const b = e.target.closest("[data-dpdel]"); if (b){ DPRE.list.splice(+b.dataset.dpdel, 1); dpreSave(); return list(); }
+    const nm = e.target.closest("[data-dpname]"); if (nm && DPRE.list[+nm.dataset.dpname]){ $("#dpName").value = DPRE.list[+nm.dataset.dpname].name; $("#dpName").focus(); } });
   $("#dpClose").addEventListener("click", closeModal); $("#dpName").focus();
 }
 document.addEventListener("click", e => { if (e.target.closest("#dPreAdd")) return dpreOpen(); const b = e.target.closest("[data-dpre]"); if (b && DPRE.list[+b.dataset.dpre]) dpreApply(DPRE.list[+b.dataset.dpre]); });
@@ -3988,6 +3991,12 @@ function saveReview(d, sel, note, done, agreeAI){
         : ["stock", "verify", "lot", "language", "seller"].includes(sel.reason) ? "seller" : ""});
     if (verdict === "bad") (sel.reasons || []).filter(r => r && r !== sel.reason).forEach(r => FB.rows.push({at, url: d.url, card: d.card, key: d.key || "", seller, verdict, reason: r, note: "", title: (d.title || "").slice(0, 150),
       fault: r === "price" ? "app" : ["stock", "verify", "lot", "language", "seller"].includes(r) ? "seller" : ""}));   // every other thing you ticked
+    // Fakes are tracked by seller (Josh, Dec 25 2026): a second listing from the same seller marked fake inside a year blocks that seller
+    if (verdict === "bad" && sel.reason === "fake" && seller && !sellerBlocked(seller)){
+      const since = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 16), sl = seller.toLowerCase();
+      const n = new Set(FB.rows.filter(r => r.verdict === "bad" && r.reason === "fake" && String(r.seller || "").toLowerCase() === sl && (r.at || "") >= since).map(r => itemId(r) || r.url)).size;
+      if (n >= 2){ FB.rows.push({at, url: d.url, card: d.card, key: "", seller, verdict: "block", reason: "seller", note: `${n} listings marked fake in a year`, title: (d.title || "").slice(0, 150), fault: "seller"});
+        setTimeout(() => toast(`${seller} is now blocked: ${n} listings marked fake in a year.`, 7000), 600); } }
     markDirty("feedback");
   }
   // 2. condition (re-prices the deal, teaches grading, flags sellers who overstate)
