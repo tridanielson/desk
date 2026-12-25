@@ -7768,11 +7768,16 @@ async function colPrints(name, r){
     const words = (f ? f.value : "").toLowerCase().split(/\s+/).filter(Boolean);
     const hit = tiles.filter(t => words.every(w => t.find.includes(w)));
     const keep = grid.querySelector(".print.on"), picked = keep && keep.dataset.k;
+    // the printing already filled in (set, number, finish) shows as the chosen one when the window opens - it was filled in but not lit
+    const wS = ($("#eSet") ? $("#eSet").value : "").trim().toLowerCase(), wN = ($("#eNum") ? $("#eNum").value : "").trim().toLowerCase(), wF = $("#eFin") ? $("#eFin").value : "nonfoil";
+    const inSet = wS ? tiles.filter(t => t.p.set === wS && t.fin === wF) : [], lone = inSet.length === 1 && done ? inSet[0].p.id : "";
+    const isMine = (p2, fin2) => !picked && !!wS && p2.set === wS && fin2 === wF && (wN ? String(p2.collector_number).toLowerCase() === wN : p2.id === lone);
     prPopHide(); grid.innerHTML = "";
     hit.slice(0, CAP).forEach(({p, fin}) => {
       const img = (p.image_uris || (p.card_faces || [{}])[0].image_uris || {}).small || "";
       const price = fin === "foil" ? p.prices.usd_foil : fin === "etched" ? p.prices.usd_etched : p.prices.usd;
-      const b = document.createElement("button"); b.className = "print" + (picked === p.id + fin ? " on" : ""); b.type = "button"; b.dataset.k = p.id + fin;
+      const b = document.createElement("button"); const mine = isMine(p, fin); b.className = "print" + (picked === p.id + fin || mine ? " on" : ""); b.type = "button"; b.dataset.k = p.id + fin;
+      if (mine){ if (!wN && $("#eNum")) $("#eNum").value = p.collector_number; if (!r.scryfall_id) r.scryfall_id = p.id; }   // the set's only printing: its number is a fact, not a guess
       b.innerHTML = `${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ""}<div class="cname" style="font-size:12px">${esc(p.set_name)}${p.lang && p.lang !== "en" ? ` <span class="mut">· ${esc(langName(p.lang))} only</span>` : ""}</div><div class="cset">${esc(p.set.toUpperCase())} #${esc(p.collector_number)} · ${esc((p.released_at || "").slice(0, 4))}</div><div class="cset">${fin === "nonfoil" ? "Non-foil" : fin === "foil" ? "Foil" : "Etched"} · ${price ? money(+price) : "no price"}</div>`;
       const big = (p.image_uris || (p.card_faces || [{}])[0].image_uris || {}).normal;
       if (big){ b.addEventListener("mouseenter", () => prPopShow(b, big)); b.addEventListener("mouseleave", prPopHide); }
