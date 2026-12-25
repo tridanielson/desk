@@ -7419,6 +7419,7 @@ document.addEventListener("click", async e => { const b = e.target.closest("#col
   if (/^https:\/\/(www\.)?ebay\.com\/itm\//.test(r.ref || "")) return openReceiveCheck(r);
   // not an eBay listing the desk knows: the full window, set to Owned - change the condition, price or anything else, and Save puts it in your cards (Josh, Dec 25 2026)
   openColEdit(r.id); const st = $("#eStat"); if (st) st.value = "owned"; const ok = $("#eOk"); if (ok) ok.textContent = "Save & Mark Received";
+  if (r.name && $("#ePrints")) colPrints(r.name, r);   // the printing pictures, with the one on the row highlighted - and the art to pick when the row has no number
 });
 function colChangeVal(i){
   if (i.value == null) return null;
