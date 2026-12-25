@@ -7234,7 +7234,11 @@ async function ebayReceive(o){
   if (ebIsTcgp(o) && !SETS.allSets){ try{ await loadAllSets(); }catch(e){} }   // the set name on a TCGplayer line -> its set code
   const qty = Math.max(1, parseInt(o.qty) || 1), each = Math.round(ebayPaid(o) / qty * 100) / 100 || "", note = [ebayNote(o), "received " + todayAZ()].join(" · ");
   const tp = ebIsTcgp(o) ? tcgpParts(o) : {};
-  if (ebayKind(o) === "sealed"){ if (!SL.data && typeof loadSL === "function") loadSL(); return openSDEdit(null, {product: ebIsTcgp(o) ? String(o.title).split(" - ").slice(2, -1).join(" - ") || o.title : o.title, cost_each: String(each), acquired: o.date || todayAZ(), source: ebShop(o), notes: note, qty: String(qty)}); }
+  if (ebayKind(o) === "sealed"){ if (!SL.data && typeof loadSL === "function") loadSL(); { const T = String(o.title || "");   // kind and finish come from the listing's own words (a Secret Lair foil opened as a non-foil booster box)
+      const kind = /secret lair/i.test(T) ? "secret_lair" : /collector booster/i.test(T) ? "collector_box" : /bundle/i.test(T) ? "bundle" : /commander deck|\bdecks?\b/i.test(T) ? "deck" : /prerelease|\bpacks?\b/i.test(T) && !/display|\bbox\b/i.test(T) ? "pack" : /booster|display|\bbox\b/i.test(T) ? "booster_box" : "other";
+      openSDEdit(null, {product: ebIsTcgp(o) ? T.split(" - ").slice(2, -1).join(" - ") || T : T, kind, finish: /non[\s-]*foil/i.test(T) ? "nonfoil" : /\bfoil\b/i.test(T) ? "foil" : "nonfoil", cost_each: String(each), acquired: o.date || todayAZ(), source: ebShop(o), notes: note, qty: String(qty)});
+      const m = $("#sdeMore"); if (m) m.hidden = true;   // receiving one purchase: there is no "another" to add
+      return; } }
   const url = ebIsTcgp(o) ? ebLink(o) + "#" + o.item_id : "https://www.ebay.com/itm/" + o.item_id;
   openColEdit(null, {name: ebayGuessName(o) || tp.name || "", set: tp.set || ebaySetGuess(o.title), number: tp.number || "", finish: tp.finish || "nonfoil", condition: tp.condition || ebayCondGuess(o.title) || "LP", grade: ebayGradeGuess(o.title), qty: String(qty), cost_each: String(each), acquired: o.date || todayAZ(), source: ebShop(o), status: "owned", notes: note, ref: url},
     {after: async row => {   // what you set in hand is the most reliable lesson: it is saved against the listing when the desk knows that listing
