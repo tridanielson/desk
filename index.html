@@ -7147,16 +7147,18 @@ const ebayGradeGuess = t => { const m = String(t || "").match(/\b(PSA|BGS|CGC|SG
 // Only trading cards belong on the list (Josh, Dec 25 2026): a card or sealed card product. A cooler, a video game, a playmat or a toy is folded away below it.
 const EB_TCG = /\b(mtg|magic|secret lair|pok[eé]mon|yu-?gi-?oh|lorcana|weiss|tcg|ccg|booster|commander deck)\b/i, EB_NOT = /\b(play ?mat|sleeves?|deck ?box|binder|playset|cpu|cooler)\b/i;
 const EB_SETWORD = /\b(alpha|beta|unlimited|revised|legends|antiquities|arabian nights|the dark|fallen empires|urza'?s|foil|nm|lp|mp|hp)\b/i;
-const EB_SEALED = /\b(sealed|secret lair|booster|bundle|box|presale|pre-?order|commander deck|kit|display|case)\b/i;
+const EB_SEALED = /\b(sealed|unopened|prerelease|secret lair|booster|bundle|box|presale|pre-?order|commander deck|kit|display|case)\b/i;
 const ebayIsTCG = o => { const t = String(o.title || ""); return !EB_NOT.test(t) && (EB_TCG.test(t) || (!!ebayGuessName(o) && EB_SETWORD.test(t))); };
 const EBKIND = {};   // a row's Card / Sealed chip when you flip it (this visit only)
-const ebayKind = o => EBKIND[o.item_id] || (EB_SEALED.test(String(o.title || "")) && !ebayGradeGuess(o.title) ? "sealed" : "card");
+const ebayKind = o => EBKIND[o.item_id] || (ebIsTcgp(o) ? (/\bunopened\b/i.test(o.title || "") ? "sealed" : "card") : EB_SEALED.test(String(o.title || "")) && !ebayGradeGuess(o.title) ? "sealed" : "card");
 // Mark Received on a purchase from your order emails: the full window, filled in from the listing, and nothing is in your cards until you confirm it there
-function ebayReceive(o){
+async function ebayReceive(o){
+  if (ebIsTcgp(o) && !SETS.allSets){ try{ await loadAllSets(); }catch(e){} }   // the set name on a TCGplayer line -> its set code
   const qty = Math.max(1, parseInt(o.qty) || 1), each = Math.round(ebayPaid(o) / qty * 100) / 100 || "", note = [ebayNote(o), "received " + todayAZ()].join(" · ");
-  if (ebayKind(o) === "sealed"){ if (!SL.data && typeof loadSL === "function") loadSL(); return openSDEdit(null, {product: o.title, cost_each: String(each), acquired: o.date || todayAZ(), source: "eBay", notes: note, qty: String(qty)}); }
-  const url = "https://www.ebay.com/itm/" + o.item_id;
-  openColEdit(null, {name: ebayGuessName(o), set: ebaySetGuess(o.title), condition: ebayCondGuess(o.title) || "LP", grade: ebayGradeGuess(o.title), qty: String(qty), cost_each: String(each), acquired: o.date || todayAZ(), source: "eBay", status: "owned", notes: note, ref: url},
+  const tp = ebIsTcgp(o) ? tcgpParts(o) : {};
+  if (ebayKind(o) === "sealed"){ if (!SL.data && typeof loadSL === "function") loadSL(); return openSDEdit(null, {product: ebIsTcgp(o) ? String(o.title).split(" - ").slice(-2, -1)[0] || o.title : o.title, cost_each: String(each), acquired: o.date || todayAZ(), source: ebShop(o), notes: note, qty: String(qty)}); }
+  const url = ebIsTcgp(o) ? ebLink(o) + "#" + o.item_id : "https://www.ebay.com/itm/" + o.item_id;
+  openColEdit(null, {name: ebayGuessName(o) || tp.name || "", set: tp.set || ebaySetGuess(o.title), number: tp.number || "", finish: tp.finish || "nonfoil", condition: tp.condition || ebayCondGuess(o.title) || "LP", grade: ebayGradeGuess(o.title), qty: String(qty), cost_each: String(each), acquired: o.date || todayAZ(), source: ebShop(o), status: "owned", notes: note, ref: url},
     {after: async row => {   // what you set in hand is the most reliable lesson: it is saved against the listing when the desk knows that listing
       try{ if (!FB.loaded) await loadFB(); const d = S.deals.find(x => itemId(x) === String(o.item_id)); if (!d || !AUD.loaded || !COND_LIST.includes(row.condition) || row.grade) return;
         const m = String(d.card || "").match(/\[([A-Za-z0-9]+)\]/), ok = !!m && m[1].toLowerCase() === String(row.set || "").toLowerCase(), old = audOf(d) || {};
@@ -7166,7 +7168,16 @@ function ebayReceive(o){
      back: () => renderColWaiting()});
 }
 const ebayPending = () => (COL.ebay || []).filter(o => !/cancel|refund/i.test(o.status || "") && !ebayHave(o)).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-const ebayNote = o => `eBay order ${o.order || ""} · https://www.ebay.com/itm/${o.item_id}`.replace("order  ·", "·");
+// TCGplayer purchases come from the same order-email list (Josh, Dec 25 2026): their line id is the order number plus -L1, -L2...
+const ebIsTcgp = o => /^tcgplayer/i.test(o.source || "");
+const ebLink = o => ebIsTcgp(o) ? "https://store.tcgplayer.com/myaccount/orderhistory?SearchString=" + encodeURIComponent(o.order || "") : "https://www.ebay.com/itm/" + o.item_id;
+const ebShop = o => ebIsTcgp(o) ? "TCGplayer" : "eBay";
+const ebayNote = o => ebIsTcgp(o) ? `TCGplayer order ${o.item_id}` : `eBay order ${o.order || ""} · https://www.ebay.com/itm/${o.item_id}`.replace("order  ·", "·");
+// a TCGplayer line reads "Game - Set - Card (notes) - Condition [Foil]": the pieces fill the window in, and you confirm them there
+function tcgpParts(o){ const p = String(o.title || "").split(" - ").map(x => x.trim()); if (p.length < 3) return {};
+  const cond = p[p.length - 1], card = p[p.length - 2], num = (card.match(/\((\d{1,5})\)/) || [])[1] || "";
+  const sn = (p[1] || "").toLowerCase(), st = (SETS.allSets || []).find(x => x.name.toLowerCase() === sn) || (SETS.allSets || []).find(x => sn.includes(x.name.toLowerCase()) && x.name.length > 8);
+  return {name: card.replace(/\s*\([^)]*\)/g, "").trim(), number: num, set: st ? st.code : "", finish: /\bfoil\b/i.test(cond) ? "foil" : "nonfoil", condition: ebayCondGuess(cond)}; }
 function ebayGuessName(o){   // the longest card name you track that the title contains - a starting point for the search box, never saved by itself
   const t = " " + String(o.title || "").toLowerCase().replace(/[^a-z0-9' ,-]+/g, " ") + " "; let best = "";
   const t2 = t.replace(/,/g, " ").replace(/ +/g, " ");   // "Braingeyser, Unlimited Edition": a comma straight after the name
@@ -7222,8 +7233,8 @@ function renderColWaiting(){
   if (!n && !rest.length){ box.innerHTML = ""; return; }
   const row = (name, sub, btn) => `<div class="bdl-row" style="flex-wrap:wrap;cursor:default"><span style="flex:1 1 260px;min-width:0"><b>${name}</b> <span class="mut">${sub}</span></span><span style="margin-left:auto;white-space:nowrap">${btn}</span></div>`;
   // an order email's purchase: shown by itself as on its way (tracking only). Mark Received opens the full window; it is in your cards once you confirm there.
-  const mrow = o => row(`<a href="https://www.ebay.com/itm/${esc(o.item_id)}" target="_blank" rel="noopener">${esc(o.title)}</a>`,
-    `· <span role="button" data-ebkind="${esc(o.item_id)}" title="Tap to switch between Card and Sealed" style="cursor:pointer;text-decoration:underline dotted">${ebayKind(o) === "sealed" ? "Sealed" : "Card"}</span> · eBay buy · paid ${money(ebayPaid(o))} · ${esc(o.seller || "")} · ${esc(o.date || "")}${o.status ? " · " + esc(o.status) : ""}${ebayOwnHint(o)}`,
+  const mrow = o => row(`<a href="${esc(ebLink(o))}" target="_blank" rel="noopener">${esc(o.title)}</a>`,
+    `· <span role="button" data-ebkind="${esc(o.item_id)}" title="Tap to switch between Card and Sealed" style="cursor:pointer;text-decoration:underline dotted">${ebayKind(o) === "sealed" ? "Sealed" : "Card"}</span> · ${ebShop(o)} buy · paid ${money(ebayPaid(o))} · ${esc(o.seller || "")} · ${esc(o.date || "")}${o.status ? " · " + esc(o.status) : ""}${ebayOwnHint(o)}`,
     `<span class="btn small" role="button" data-ebrecv="${esc(o.item_id)}">Mark Received</span> <span class="btn ghost small" role="button" data-ebskip="${esc(o.item_id)}" title="Not something for the desk - it won't be offered again">Leave Out</span>`);
   // one list (Josh, Dec 25 2026). Starts folded (tap the title to open); remembered on this device
   box.innerHTML = `<details class="panel cv-wait" id="cvWait" style="border-left:4px solid #d08a2c"${store.get("pd_wait_closed") === "0" ? " open" : ""}><summary><b>📦 Ordered, Not Received Yet (${n})</b> <span class="mut" style="font-size:12px">- arrived? Mark it received, check it in hand, and it counts as yours.</span></summary>
@@ -7231,7 +7242,7 @@ function renderColWaiting(){
       ${ebay.map(i => row(esc(i.name), `${esc(i.set)} · ${esc(i.condition)} · ${esc(/ebay/i.test((i.row || i).source || "") || /ebay\.com/.test((i.row || i).ref || "") ? "eBay buy" : ((i.row || i).source || "ordered"))} · paid ${money(i.cost_each)}${i.acquired ? " · " + esc(i.acquired) : ""}${ordHave(i)}`, `<span class="btn small" role="button" data-recv="${esc(i.id)}">Mark Received</span>`)).join("")}
       ${tcg.map(mrow).join("")}
       ${sl.map(l => row(esc(l.product.replace(/^Secret Lair x /i, "")), `Secret Lair · ×${l.qty}${recQty(l) ? ` (${recQty(l)} in)` : ""} · ${esc(acctLabel(l.account))} · ${esc(l.status)}${l.ship_date ? " " + esc(l.ship_date) : ""}${l.tracking ? " · " + trackLinks(l.tracking) : ""}`, `<span class="btn small" role="button" data-colmark="${esc(l.line_id)}">${l.components ? "Mark Bundle Received" : "Mark Received"}</span>`)).join("")}
-      ${rest.length ? `<details style="margin-top:8px"><summary class="mut" style="font-size:12px;cursor:pointer">${rest.length} other eBay purchase${rest.length === 1 ? "" : "s"} that ${rest.length === 1 ? "doesn't" : "don't"} look like trading cards</summary>${rest.map(mrow).join("")}</details>` : ""}
+      ${rest.length ? `<details style="margin-top:8px"><summary class="mut" style="font-size:12px;cursor:pointer">${rest.length} other purchase${rest.length === 1 ? "" : "s"} that ${rest.length === 1 ? "doesn't" : "don't"} look like trading cards</summary>${rest.map(mrow).join("")}</details>` : ""}
     </div></details>`;
   box.querySelector("#cvWait").addEventListener("toggle", e => store.set("pd_wait_closed", e.target.open ? "0" : "1"));
 }
