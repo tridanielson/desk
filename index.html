@@ -7169,7 +7169,8 @@ const ebayPending = () => (COL.ebay || []).filter(o => !/cancel|refund/i.test(o.
 const ebayNote = o => `eBay order ${o.order || ""} · https://www.ebay.com/itm/${o.item_id}`.replace("order  ·", "·");
 function ebayGuessName(o){   // the longest card name you track that the title contains - a starting point for the search box, never saved by itself
   const t = " " + String(o.title || "").toLowerCase().replace(/[^a-z0-9' ,-]+/g, " ") + " "; let best = "";
-  for (const c of S.cards || []){ const n = String(c.n || ""); if (n.length > best.length && n.length >= 4 && t.includes(" " + n.toLowerCase() + " ")) best = n; }
+  const t2 = t.replace(/,/g, " ").replace(/ +/g, " ");   // "Braingeyser, Unlimited Edition": a comma straight after the name
+  for (const c of S.cards || []){ const n = String(c.n || ""); if (n.length > best.length && n.length >= 4 && (t.includes(" " + n.toLowerCase() + " ") || t2.includes(" " + n.toLowerCase().replace(/,/g, "") + " "))) best = n; }
   return best;
 }
 function ebayAddCard(o){
