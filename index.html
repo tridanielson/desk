@@ -5237,6 +5237,10 @@ const offerDeal = d => { if (!/Best Offer/.test(d.type || "") || /Auction/.test(
   const need = +((S.ini.deals || {}).default_deal_pct) || 20, fair = +d.fair || 0;
   if (!fair || !(+d.discount_pct < need)) return 0; const o = fair * (1 - need / 100) - (+d.ship || 0); return o > 0 ? Math.round(o * 100) / 100 : 0; };
 const tooCheapUnconfirmed = d => d.suspicious && !(d.ai_verdict === "ok" && d.ai_edition === "matches") && d.ai_verdict !== "reject" && String((S.ini.deals || {}).skip_suspicious ?? "yes") !== "no";
+// a thumbs down whose only reason is "stock photo", on a seller who passes the stock-photo rule (Settings: reviews and % positive)
+function stockDownOnly(f, d){ if (!f || f.verdict !== "bad" || f.reason !== "stock") return false;
+  const m = String(d.seller || "").match(/\(([\d.]+)%, (\d+)\)\s*$/), a = (S.ini && S.ini.alerts) || {};
+  return !!m && +m[2] >= (+a.stock_min_feedback || 1000) && +m[1] >= (+a.stock_min_feedback_pct || 99); }
 function applyMyReview(d){
   if (d.suspicious && /^Auction \(current/.test(d.type || "")) d.suspicious = "";   // an auction's current bid is not a price: low because bidding isn't over, not "too cheap to trust"
   if (!("_h0" in d)) d._h0 = {hidden: d.hidden || "", cat: d.hidden_cat || "", by: d.hidden_by || "", detail: d.hidden_detail || ""};
@@ -5246,6 +5250,8 @@ function applyMyReview(d){
   if (!d.hidden && tooCheapUnconfirmed(d) && (lastFB(d) || {}).verdict !== "unhide" && !(FB.loaded && fbLast(d) && fbLast(d).verdict === "good"))
     Object.assign(d, {hidden: "too cheap to trust - not confirmed", hidden_by: "auto", hidden_cat: "toocheap",
       hidden_detail: `${money(+d.total)} for a card worth ${money(+d.fair)} - that cheap is usually a fake or another printing. ${d.ai_reason ? d.ai_reason : "Look at the edition and the photos yourself"}`});
+  // the scan filed it under "you rated it bad" before this rule existed: a stock-only thumbs down on a trusted seller is not a hide
+  if (d.hidden === "you rated it bad" && !READONLY && FB.loaded && stockDownOnly(fbLast(d), d)) Object.assign(d, {hidden: "", hidden_by: "", hidden_cat: "", hidden_detail: ""});
   if (d.hidden || READONLY) return;
   const f = FB.loaded ? fbLast(d) : null, o = lastFB(d), unhid = o && o.verdict === "unhide" && (!f || f.at <= o.at);
   if (d.source === "sniper" && !unhid){ loupeHides(d); if (d.hidden) return; }
@@ -5258,8 +5264,7 @@ function applyMyReview(d){
   if (FB.loaded && d.seller && sellerBlocked(String(d.seller).split(" (")[0])){ Object.assign(d, {hidden: "seller blocked", hidden_by: "you", hidden_cat: "seller", hidden_detail: "You blocked this seller"}); return; }
   // a thumbs down whose only reason is "stock photo", on a seller who passes your stock-photo rule: a fact about the photos, not a
   // reason to hide it (Josh, Dec 25 2026). It stays on the list with its Stock tag and still has to clear the deal bar.
-  const stockOnly = f && f.verdict === "bad" && f.reason === "stock" && (() => { const m = String(d.seller || "").match(/\(([\d.]+)%, (\d+)\)\s*$/), a = S.ini.alerts || {};
-    return !!m && +m[2] >= (+a.stock_min_feedback || 1000) && +m[1] >= (+a.stock_min_feedback_pct || 99); })();
+  const stockOnly = stockDownOnly(f, d);
   if (stockOnly && !d.stock) d.stock = "you said: stock photo";
   if (f && f.verdict === "bad" && !stockOnly && !unhid && !(isWrong(f.reason) && f.reason === "edition" && (DC.map[d.url] || {}).v)){ Object.assign(d, {hidden: "you rated it bad", hidden_by: "you", hidden_cat: f.reason || "other", hidden_detail: `You gave it a thumbs down${f.note ? ': "' + f.note + '"' : ""}`}); return; }
   const need = +((S.ini.deals || {}).default_deal_pct) || 20;
