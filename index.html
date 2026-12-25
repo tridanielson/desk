@@ -2700,7 +2700,7 @@ function openBought(d, done, title){
   const cond = (d.condition || "").replace("?", "").toUpperCase();
   openModal(`<h3>${title || (done ? "🏆 I Won This Snipe" : "🛒 I Bought This")}</h3><div class="mut" style="font-size:13px">${esc(d.card)} · ${esc((d.title || "").slice(0, 90))}</div>
     <div class="grid">
-      <div><label for="bPaid">Total paid each ($, incl. shipping & tax)</label><input id="bPaid" inputmode="decimal" value="${esc((+d.price_now && isAuction(d) ? +d.price_now + (+d.ship || 0) : +d.total || 0).toFixed(2))}"></div>
+      <div><label for="bPaid">Total paid each ($, incl. shipping & tax)</label><input id="bPaid" inputmode="decimal" title="Price + shipping + sales tax at your rate (Settings). The order email corrects it to the exact total." value="${esc((() => { const t = +d.price_now && isAuction(d) ? +d.price_now + (+d.ship || 0) : +d.total || 0, item = Math.max(0, t - (+d.ship || 0)); return t + item * buyTaxPct() / 100; })().toFixed(2))}"></div>
       <div><label for="bQty">Quantity</label><input id="bQty" type="number" min="1" value="1"></div>
       <div><label for="bCond">Condition</label><select id="bCond"><option>NM</option><option>LP</option><option>MP</option><option>HP</option><option>DMG</option></select></div>
       <div><label for="bDate">Bought On</label><input id="bDate" type="date" value="${todayAZ()}"></div>
@@ -7292,8 +7292,25 @@ document.addEventListener("click", e => {
 });
 // what this line cost: the order's total when it is the only item, else its own price x quantity
 function ebayPaid(o){
-  const alone = (COL.ebay || []).filter(x => x.order === o.order).length < 2;
-  return (alone && numOrNull(o.total)) || (numOrNull(o.price) || 0) * (parseInt(o.qty, 10) || 1);
+  const grp = (COL.ebay || []).filter(x => x.order === o.order), own = (numOrNull(o.price) || 0) * (parseInt(o.qty, 10) || 1);
+  if (grp.length < 2) return numOrNull(o.total) || own;
+  // several items on one order: the email states one shipping, one tax and one total for all of them - each line carries its share by price
+  const tot = grp.map(x => numOrNull(x.total)).find(v => v), sum = grp.reduce((a, x) => a + (numOrNull(x.price) || 0) * (parseInt(x.qty, 10) || 1), 0);
+  return tot && sum ? Math.round(own / sum * tot * 100) / 100 : own;
+}
+// What you paid includes the sales tax (Josh, Dec 25 2026). "Bought" on a deal can only estimate the tax; when the order email arrives
+// it states the real total, and a cost that is still the untaxed price (or the estimate) becomes that total. A cost you typed yourself is left alone.
+const buyTaxPct = () => { const F = S.ini.flip || {}; return F.buy_tax_pct === undefined || F.buy_tax_pct === "" ? 9.1 : +F.buy_tax_pct; };
+function ebayTaxFix(){
+  if (READONLY || !COL.loaded || COL._taxfix || !(COL.ebay || []).length) return 0; COL._taxfix = true; let n = 0;
+  for (const o of COL.ebay){ const id = String(o.item_id || ""); if (!/^\d{9,}$/.test(id) || /cancel|refund/i.test(o.status || "")) continue;
+    const q = Math.max(1, parseInt(o.qty, 10) || 1), paid = Math.round(ebayPaid(o) / q * 100) / 100, price = numOrNull(o.price) || 0; if (!(paid > 0) || !(price > 0)) continue;
+    const rows = COL.inv.filter(r => String(r.ref || "").includes("/itm/" + id) && /ebay/i.test(r.source || "")); if (rows.length !== 1) continue;
+    const r = rows[0], c = numOrNull(r.cost_each); if (c == null || Math.abs(c - paid) < 0.015 || !(paid > c)) continue;
+    const gap = paid - c, tax = price * buyTaxPct() / 100;   // the gap has to look like the tax (or the estimate's rounding), nothing else
+    if (gap <= tax * 1.25 + 0.05){ r.cost_each = paid.toFixed(2); n++; } }
+  if (n){ markDirty("collection"); toast(`${n} eBay purchase${n === 1 ? "" : "s"}: the cost now includes the sales tax from the order email.`, 6000); }
+  return n;
 }
 // a nudge against double entry: how many copies of the card named in the title the desk already holds
 function ebayOwnHint(o){
@@ -7309,6 +7326,7 @@ function ordHave(i){ const n = String(i.name || "").toLowerCase(), st = String(i
 const WAITPOS = {top: 0, rest: false};
 function renderColWaiting(){
   const box = $("#colWaiting"); if (!box) return;
+  try{ ebayTaxFix(); }catch(e){}
   const ebay = colItems().filter(i => i.status === "ordered" && i.left > 0);
   const sl = COL.binder ? [] : (SL.orders && SL.orders.lines || []).filter(l => !l.dead && /shipped|delivered/i.test(l.status) && !isReceived(l));
   const mail = COL.binder || READONLY ? [] : ebayPending();
