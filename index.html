@@ -1838,7 +1838,7 @@ async function saveAll(){
         rows => { const mine = new Set(PIMP.dec.map(r => r.key)); rows.forEach(r => { if (r.key && !mine.has(r.key)) PIMP.dec.push(r); }); }, "Photo import answers (Price Desk)"); }
     if (S.dirty.has("dealcond")){ S.dirty.delete("dealcond");
       DC.sha = await putMerged("collection/deal_condition.csv", DC.sha, () => toCSV(DC_COLS, Object.entries(DC.map).map(([url, v]) => ({url, condition: v.c || "", card: v.card || "", at: v.at || "", listed: v.listed || "", ai: v.ai || "", seller: v.seller || "", title: v.title || "", note: v.note || "", fault: v.fault || "", variant: v.v || "", variant_price: v.vp || "", marks: v.m || ""}))),
-        rows => rows.forEach(r => { if (r.url && !DC.map[r.url]) DC.map[r.url] = {c: r.condition, card: r.card, at: r.at, listed: r.listed, ai: r.ai, seller: r.seller, title: r.title, note: r.note, fault: r.fault, v: r.variant || "", vp: r.variant_price || "", m: r.marks || ""}; }), "Adjust deal conditions (Price Desk)"); }
+        rows => rows.forEach(r => { if (r.url && !DC.map.__raw[r.url]) DC.map.__raw[r.url] = {c: r.condition, card: r.card, at: r.at, listed: r.listed, ai: r.ai, seller: r.seller, title: r.title, note: r.note, fault: r.fault, v: r.variant || "", vp: r.variant_price || "", m: r.marks || ""}; }), "Adjust deal conditions (Price Desk)"); }
     if (S.dirty.has("feedback")){ S.dirty.delete("feedback");
       FB.sha = await putMerged("collection/deal_feedback.csv", FB.sha, () => toCSV(FB_COLS, FB.rows),
         rows => { const have = new Set(FB.rows.map(r => r.at + "|" + r.url)); FB.rows = rows.filter(r => !have.has(r.at + "|" + r.url)).concat(FB.rows).sort((a, b) => (a.at || "").localeCompare(b.at || "")); }, "Deal reviews (Price Desk)"); }
@@ -4953,9 +4953,16 @@ function wireAudItem(d, q){
 }
 // ---- adjust a deal's condition yourself: fair value and % off recalculate (saved to collection/deal_condition.csv)
 const COND_LIST = ["NM", "LP", "MP", "HP", "DMG"], DC_COLS = ["url", "condition", "card", "at", "listed", "ai", "seller", "title", "note", "fault", "variant", "variant_price", "marks"];
-const DC = {map: {}, sha: null, loaded: false};
+// A condition you set belongs to the eBay listing (its item number), not to the search link it was found through: the same
+// listing found again by another search has a different link, and your answer has to follow it there.
+function dcMap(o){ let by = {}, n = -1;   // item number -> the newest row for it; rebuilt when rows come or go
+  const key = (t, k) => { if (typeof k !== "string" || k in t) return k; const id = itemId({url: k}); if (!id) return k;
+    const ks = Object.keys(t); if (ks.length !== n){ n = ks.length; by = {}; for (const u of ks){ const i = itemId({url: u}); if (i && (!by[i] || ((t[u] || {}).at || "") >= ((t[by[i]] || {}).at || ""))) by[i] = u; } }
+    return by[id] !== undefined && by[id] in t ? by[id] : k; };
+  return new Proxy(o, {get: (t, k) => k === "__raw" ? t : t[key(t, k)], has: (t, k) => key(t, k) in t, set: (t, k, v) => { t[key(t, k)] = v; n = -1; return true; }, deleteProperty: (t, k) => { delete t[key(t, k)]; n = -1; return true; }}); }
+const DC = {map: dcMap({}), sha: null, loaded: false};
 function loadDC(x){
-  try{ (x && x.text ? parseCSV(x.text) : []).forEach(r => { if (r.url && (COND_LIST.includes(r.condition) || r.variant)) DC.map[r.url] = {c: COND_LIST.includes(r.condition) ? r.condition : "", card: r.card, at: r.at, listed: r.listed, ai: r.ai, seller: r.seller, title: r.title, note: r.note, fault: r.fault, v: r.variant || "", vp: r.variant_price || "", m: r.marks || ""}; }); }catch(e){}
+  try{ (x && x.text ? parseCSV(x.text) : []).forEach(r => { if (r.url && (COND_LIST.includes(r.condition) || r.variant)) DC.map.__raw[r.url] = {c: COND_LIST.includes(r.condition) ? r.condition : "", card: r.card, at: r.at, listed: r.listed, ai: r.ai, seller: r.seller, title: r.title, note: r.note, fault: r.fault, v: r.variant || "", vp: r.variant_price || "", m: r.marks || ""}; }); }catch(e){}
   DC.sha = x ? x.sha : null; DC.loaded = true;
 }
 const DEF_MULT = {NM: 1, LP: .85, MP: .7, HP: .5, DMG: .35};
@@ -5136,7 +5143,7 @@ function vinTag(d){   // which condition table priced this deal - tap for the ma
   return ` <span class="vin${vin ? " on" : ""}" title="${esc(`${money(nm)} NM x ${Math.round(m * 100)}% (${vin ? "vintage" : "standard"} ${c}) = ${money(+d.fair)}${vin ? ` - sets released before ${vintageYear()} use the vintage condition values (Settings)` : ""}`)}">${vin ? "vintage %" : "standard %"}</span>`;
 }
 function applyCond(d){
-  if (READONLY && !DC.guest){ DC.guest = true; try{ DC.map = JSON.parse(store.get("dealCond") || "{}"); }catch(e){} }
+  if (READONLY && !DC.guest){ DC.guest = true; try{ DC.map = dcMap(JSON.parse(store.get("dealCond") || "{}")); }catch(e){} }
   if (!("_f0" in d) && (READONLY || ROLE !== "owner") && +d.fair_tcg > 0){   // a guest never sees a PriceCharting number: the TCGplayer value, and % off against it (the server sends it this way too)
     d.fair = d.fair_tcg; d.discount_pct = (((+d.fair_tcg) - (+d.total || 0)) / (+d.fair_tcg) * 100).toFixed(1); d.fair_src = "vintage"; d.fair_tcg = ""; }
   if (!("_f0" in d)){ d._ft0 = +d.fair_tcg || 0; d._graded = /psa|bgs|cgc|sgc|beckett|ace|tag|grade/i.test(d.condition || "") && !/^not graded/i.test((DC.map[d.url] || {}).note || ""); d._f0 = +d.fair || 0; d._p0 = d.discount_pct; d._c0 = d.condition; d._b0 = d.below_buylist; d._t0 = +d.total || 0; }
