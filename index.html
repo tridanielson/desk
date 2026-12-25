@@ -5241,7 +5241,12 @@ function applyMyReview(d){
   if ((lgF || lgP) && !unhid){ const L = lgF ? (lgF.note ? langName(lgF.note) : "foreign-language") : lgP;
     Object.assign(d, {hidden: "it's a foreign-language copy", hidden_by: lgF ? "you" : "auto", hidden_cat: "language", hidden_detail: `${L} copy - the value shown is the English card's, and there is no price for the ${L} one`}); return; }
   if (FB.loaded && d.seller && sellerBlocked(String(d.seller).split(" (")[0])){ Object.assign(d, {hidden: "seller blocked", hidden_by: "you", hidden_cat: "seller", hidden_detail: "You blocked this seller"}); return; }
-  if (f && f.verdict === "bad" && !unhid && !(isWrong(f.reason) && f.reason === "edition" && (DC.map[d.url] || {}).v)){ Object.assign(d, {hidden: "you rated it bad", hidden_by: "you", hidden_cat: f.reason || "other", hidden_detail: `You gave it a thumbs down${f.note ? ': "' + f.note + '"' : ""}`}); return; }
+  // a thumbs down whose only reason is "stock photo", on a seller who passes your stock-photo rule: a fact about the photos, not a
+  // reason to hide it (Josh, Dec 25 2026). It stays on the list with its Stock tag and still has to clear the deal bar.
+  const stockOnly = f && f.verdict === "bad" && f.reason === "stock" && (() => { const m = String(d.seller || "").match(/\(([\d.]+)%, (\d+)\)\s*$/), a = S.ini.alerts || {};
+    return !!m && +m[2] >= (+a.stock_min_feedback || 1000) && +m[1] >= (+a.stock_min_feedback_pct || 99); })();
+  if (stockOnly && !d.stock) d.stock = "you said: stock photo";
+  if (f && f.verdict === "bad" && !stockOnly && !unhid && !(isWrong(f.reason) && f.reason === "edition" && (DC.map[d.url] || {}).v)){ Object.assign(d, {hidden: "you rated it bad", hidden_by: "you", hidden_cat: f.reason || "other", hidden_detail: `You gave it a thumbs down${f.note ? ': "' + f.note + '"' : ""}`}); return; }
   const need = +((S.ini.deals || {}).default_deal_pct) || 20;
   if ((d._adj || d._priceMoved === "up") && +d.discount_pct < need){
     d._notDeal = true;
