@@ -1007,6 +1007,7 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
     <div id="dElse" style="margin-top:12px"></div>
   </details>
   <div class="panel" id="dFilters">
+    <div class="row owner-only" id="dPresets" style="margin-bottom:10px;gap:6px"></div>
     <div class="row">
     <input type="hidden" id="dDays" value="7"><input type="hidden" id="dMin" value="0"><!-- always the last 7 days (what the scanner re-checks), no minimum -->
     <select id="dShow" aria-label="Show"><option value="">Show: Active Deals</option><option value="ended">Show: Ended, Bought &amp; Hidden by You Too</option><option value="hidden" class="owner-only">Show: Only Hidden &amp; Rejected</option><option value="all">Show: Everything</option></select>
@@ -2916,6 +2917,7 @@ const DEAL_DEFAULTS = {"#dDays": "7", "#dMin": "0"};
   $("#dHowShow").addEventListener("click", e => { e.preventDefault(); how.hidden = false; how.scrollIntoView({block: "nearest"}); });
 })();
 function showActiveFilters(){
+  if (typeof dpreRender === "function") try{ dpreRender(); }catch(e){}
   const box = $("#dActive"); if (!box) return;
   if (typeof dealCombosSync === "function") dealCombosSync();
   const on = DEAL_FILTERS.filter(s => { const el = $(s); if (!el || (el.hidden && s !== "#dRej")) return false; return el.type === "checkbox" ? el.checked : String(el.value) !== (DEAL_DEFAULTS[s] ?? (el.tagName === "SELECT" ? el.options[0].value : "")); })
@@ -2956,6 +2958,36 @@ DEAL_FILTERS.forEach(s => $(s).addEventListener("input", () => {
   store.set("pd_dealfilters", JSON.stringify(Object.fromEntries(DEAL_FILTERS.filter(x => x !== "#dSearch").map(x => [x, $(x).type === "checkbox" ? $(x).checked : $(x).value]))));
   renderDeals();
 }));
+// ---- filter presets (Josh, Dec 25 2026): name the filters as they are set, then one tap puts them all back. Kept on this device,
+// like the filters themselves. The card-name search is not part of a preset.
+const DPRE = {list: (() => { try{ const l = JSON.parse(store.get("pd_dealpresets") || "[]"); return Array.isArray(l) ? l : []; }catch(e){ return []; } })()};
+const dpreNow = () => ({f: Object.fromEntries(DEAL_FILTERS.filter(x => x !== "#dSearch").map(x => [x, $(x).type === "checkbox" ? $(x).checked : $(x).value])), sort: $("#dSortSel") ? $("#dSortSel").value : ""});
+const dpreSame = (a, b) => DEAL_FILTERS.every(x => x === "#dSearch" || String(a.f[x] ?? "") === String(b.f[x] ?? "")) && (a.sort || "") === (b.sort || "");
+function dpreRender(){ const box = $("#dPresets"); if (!box) return; const now = dpreNow();
+  box.innerHTML = `<span class="mut" style="font-size:12px">Presets</span>` + DPRE.list.map((p, i) => `<button type="button" class="btn small${dpreSame(p, now) ? "" : " ghost"}" data-dpre="${i}">${esc(p.name)}</button>`).join("")
+    + `<button type="button" class="btn small ghost" id="dPreAdd" title="Save the filters as they are set now under a name, or remove a preset">+ Preset</button>`; }
+function dpreApply(p){
+  DEAL_FILTERS.forEach(x => { const el = $(x); if (!el || x === "#dSearch") return; const v = p.f[x];
+    if (el.type === "checkbox") el.checked = v === true; else { el.value = v == null ? (DEAL_DEFAULTS[x] ?? (el.tagName === "SELECT" ? el.options[0].value : "")) : v; if (el.tagName === "SELECT" && el.selectedIndex < 0) el.selectedIndex = 0; } });
+  store.set("pd_dealfilters", JSON.stringify(dpreNow().f)); dealCombosSync(); DFREEZE.order = null;
+  const ss = $("#dSortSel"); if (ss && ss.value !== (p.sort || "") && [...ss.options].some(o => o.value === (p.sort || ""))){ ss.value = p.sort || ""; ss.dispatchEvent(new Event("change")); }
+  $("#dSet").dispatchEvent(new Event("input"));   // the set button's label, and the list itself
+}
+function dpreSave(){ store.set("pd_dealpresets", JSON.stringify(DPRE.list)); dpreRender(); }
+function dpreOpen(){
+  openModal(`<h3>Filter Presets</h3><div class="mut" style="font-size:13px">Set the filters and the sort the way you want them first. Then name them here. Tap a preset on the Deals page to put them all back. Presets stay on this device.</div>
+    <div class="row" style="margin-top:12px"><input id="dpName" maxlength="30" placeholder="Name, e.g. All Deals" style="flex:1;min-width:160px"><button class="btn" id="dpSave" type="button">Save Preset</button></div>
+    <div id="dpList" style="margin-top:12px"></div><div class="acts"><button class="btn ghost" id="dpClose" type="button">Done</button></div>`);
+  const list = () => { $("#dpList").innerHTML = DPRE.list.map((p, i) => `<div class="bdl-row" style="cursor:default"><span><b>${esc(p.name)}</b></span><span style="margin-left:auto"><span class="btn ghost small" role="button" data-dpdel="${i}">Remove</span></span></div>`).join(""); };
+  list();
+  const save = () => { const n = $("#dpName").value.trim(); if (!n) return toast("Give the preset a name."); const cur = Object.assign({name: n}, dpreNow()), at = DPRE.list.findIndex(p => p.name.toLowerCase() === n.toLowerCase());
+    if (at >= 0) DPRE.list[at] = cur; else DPRE.list.push(cur); dpreSave(); closeModal(); toast(at >= 0 ? `"${n}" updated to the filters as they are now.` : `Preset "${n}" saved.`, 3500); };
+  $("#dpSave").addEventListener("click", save); $("#dpName").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); save(); } });
+  $("#dpList").addEventListener("click", e => { const b = e.target.closest("[data-dpdel]"); if (!b) return; DPRE.list.splice(+b.dataset.dpdel, 1); dpreSave(); list(); });
+  $("#dpClose").addEventListener("click", closeModal); $("#dpName").focus();
+}
+document.addEventListener("click", e => { if (e.target.closest("#dPreAdd")) return dpreOpen(); const b = e.target.closest("[data-dpre]"); if (b && DPRE.list[+b.dataset.dpre]) dpreApply(DPRE.list[+b.dataset.dpre]); });
+dpreRender();
 
 // ---------------------------------------------------------------- Rules
 function renderRules_(){
