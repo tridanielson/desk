@@ -2916,8 +2916,11 @@ const DEAL_DEFAULTS = {"#dDays": "7", "#dMin": "0"};
   $("#dHowOk").addEventListener("click", () => { how.hidden = true; store.set("pd_howto", "1"); });
   $("#dHowShow").addEventListener("click", e => { e.preventDefault(); how.hidden = false; how.scrollIntoView({block: "nearest"}); });
 })();
+let DFILT_ON = false;
+document.addEventListener("click", e => { if (!e.target.closest("#dReset")) return; e.preventDefault();
+  DEAL_FILTERS.forEach(s => { const el = $(s); if (!el) return; if (el.type === "checkbox") el.checked = false; else el.value = DEAL_DEFAULTS[s] ?? (el.tagName === "SELECT" ? el.options[0].value : ""); });
+  store.set("pd_dealfilters", "{}"); dealCombosSync(); $("#dSet").dispatchEvent(new Event("input")); });
 function showActiveFilters(){
-  if (typeof dpreRender === "function") try{ dpreRender(); }catch(e){}
   const box = $("#dActive"); if (!box) return;
   if (typeof dealCombosSync === "function") dealCombosSync();
   const on = DEAL_FILTERS.filter(s => { const el = $(s); if (!el || (el.hidden && s !== "#dRej")) return false; return el.type === "checkbox" ? el.checked : String(el.value) !== (DEAL_DEFAULTS[s] ?? (el.tagName === "SELECT" ? el.options[0].value : "")); })
@@ -2926,10 +2929,9 @@ function showActiveFilters(){
   const showTxt = $("#dShow") && $("#dShow").value ? $("#dShow").options[$("#dShow").selectedIndex].text.replace(/^Show: /, "") : "";
   const on2 = on.filter(t => t !== "Include Ended, Bought & Hidden by You" && !/^(Everything|Only Hidden)/.test(t)); if (showTxt) on2.unshift(showTxt);
   on.length = 0; on.push(...on2);
-  box.innerHTML = on.length ? `<span class="fon-bar">Filtered: ${on.map(esc).join(", ")}</span><button type="button" class="fclear" id="dReset">✕ Clear Filters</button>` : "";
-  if ($("#dReset")) $("#dReset").addEventListener("click", e => { e.preventDefault();
-    DEAL_FILTERS.forEach(s => { const el = $(s); if (!el) return; if (el.type === "checkbox") el.checked = false; else el.value = DEAL_DEFAULTS[s] ?? (el.tagName === "SELECT" ? el.options[0].value : ""); });
-    store.set("pd_dealfilters", "{}"); dealCombosSync(); renderDeals(); });
+  // Clear Filters sits in the Presets row, next to + Preset, and only shows while a filter is on (Josh, Dec 25 2026)
+  box.innerHTML = on.length ? `<span class="fon-bar">Filtered: ${on.map(esc).join(", ")}</span>${$("#dPresets") && !READONLY ? "" : `<button type="button" class="fclear" id="dReset">✕ Clear Filters</button>`}` : "";
+  DFILT_ON = on.length > 0; if (typeof dpreRender === "function") try{ dpreRender(); }catch(e){}
   // the More Filters button says how many of its filters are on, so a folded-away filter never surprises you
   const MORE = ["#dPref", "#dBuy", "#dSus", "#dStar", "#dSet", "#dLang", "#dSigned", "#dGraded", "#dBy", "#dWhy"];
   const nMore = MORE.filter(x => { const el = $(x); if (!el) return false; if (el.type === "checkbox") return el.checked; if (x === "#dBy" || x === "#dWhy") return !el.hidden && el.value; return String(el.value) !== (el.tagName === "SELECT" ? el.options[0].value : ""); }).length;
@@ -2965,7 +2967,8 @@ const dpreNow = () => ({f: Object.fromEntries(DEAL_FILTERS.filter(x => x !== "#d
 const dpreSame = (a, b) => DEAL_FILTERS.every(x => x === "#dSearch" || String(a.f[x] ?? "") === String(b.f[x] ?? "")) && (a.sort || "") === (b.sort || "");
 function dpreRender(){ const box = $("#dPresets"); if (!box) return; const now = dpreNow();
   box.innerHTML = `<span class="mut" style="font-size:12px">Presets</span>` + DPRE.list.map((p, i) => `<button type="button" class="btn small${dpreSame(p, now) ? "" : " ghost"}" data-dpre="${i}">${esc(p.name)}</button>`).join("")
-    + `<button type="button" class="btn small ghost" id="dPreAdd" title="Save the filters as they are set now under a name, or remove a preset">+ Preset</button>`; }
+    + `<button type="button" class="btn small ghost" id="dPreAdd" title="Save the filters as they are set now under a name, or remove a preset">+ Preset</button>`
+    + (DFILT_ON ? `<button type="button" class="btn small ghost" id="dReset" title="Puts every filter back to its default">✕ Clear Filters</button>` : ""); }
 function dpreApply(p){
   DPRE.cur = p.name;
   DEAL_FILTERS.forEach(x => { const el = $(x); if (!el || x === "#dSearch") return; const v = p.f[x];
