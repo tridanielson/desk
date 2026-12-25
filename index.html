@@ -1009,10 +1009,11 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
   <div class="panel" id="dFilters">
     <div class="row">
     <input type="hidden" id="dDays" value="7"><input type="hidden" id="dMin" value="0"><!-- always the last 7 days (what the scanner re-checks), no minimum -->
+    <select id="dShow" aria-label="Show"><option value="">Show: Active Deals</option><option value="ended">Show: Ended, Bought &amp; Hidden by You Too</option><option value="hidden" class="owner-only">Show: Only Hidden &amp; Rejected</option><option value="all">Show: Everything</option></select>
     <select id="dRvw" class="owner-only" aria-label="Reviewed" title="Deals you haven't reviewed yet"><option value="">All</option><option value="done">Reviewed</option><option value="todo">Not Reviewed</option></select>
     <select id="dCond" aria-label="Condition"><option value="">Any Condition</option><option value="MP">MP or Better</option><option value="LP">LP or Better</option><option value="NM">Near Mint Only</option></select>
     <select id="dSortSel" aria-label="Sort by"><option value="Best Value|-1">Sort: Best Value</option><option value="">Sort: Newest First</option><option value="Listed|-1">Sort: Newest Listed</option><option value="% Off|-1">Sort: Biggest % Off</option><option value="Price + Ship|1">Sort: Cheapest</option><option value="Price + Ship|-1">Sort: Most Expensive</option><option value="Fair Value|-1">Sort: Highest Value</option><option value="Type / Ends|1">Sort: Ending Soonest</option><option value="Condition|-1">Sort: Best Condition</option><option value="Card|1">Sort: Card A-Z</option></select>
-    <select id="dType" aria-label="Listing type" title="Auction Only = sorted by ending soonest, ended ones hidden"><option value="bin">Buy It Now Only</option><option value="auction">Auction Only</option><option value="">Buy It Now + Auction</option><option value="offer">🤝 Takes Offers</option><option value="sniped">🎯 My Snipes</option><option value="offers">🤝 My Offers</option></select>
+    <select id="dType" aria-label="Listing type" title="Auction Only = sorted by ending soonest, ended ones hidden"><option value="">Buy It Now + Auction</option><option value="bin">Buy It Now Only</option><option value="auction">Auction Only</option><option value="offer">🤝 Takes Offers</option><option value="sniped">🎯 My Snipes</option><option value="offers">🤝 My Offers</option></select>
     <input id="dSearch" placeholder="Card name..." style="flex:1;min-width:160px">
     <label class="fchk" title="Only listings that ship from your country (Settings > My Country) - foreign ones have import fees on top"><input type="checkbox" id="dUSA"> <span id="dUSAlbl">My Country Only</span></label>
     <button class="btn ghost small" id="dMoreBtn" type="button">More Filters ▾</button>
@@ -1020,7 +1021,6 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
     </div>
     <div class="row" id="dMore" hidden style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
     <span class="msel" id="dSetWrap"><button type="button" class="btn ghost" id="dSetBtn" aria-haspopup="true">All Sets ▾</button><div class="msel-pop" id="dSetPop" hidden></div><input type="hidden" id="dSet" value=""></span>
-    <select id="dShow" aria-label="Show"><option value="">Show: Active Deals</option><option value="ended">Show: Ended, Bought &amp; Hidden by You Too</option><option value="hidden" class="owner-only">Show: Only Hidden &amp; Rejected</option><option value="all">Show: Everything</option></select>
     <select id="dOnly" aria-label="Only"><option value="">All Deals</option><option value="top">★ Top Picks Only</option><option value="star">⭐ Starred Sellers Only</option><option value="buy">Below Buylist Only</option><option value="sus">Hide "Too Cheap?" Listings</option><option value="stock">📷 Stock Photos Only</option><option value="nostock">Hide Stock Photos</option></select>
     <select id="dStock" hidden aria-hidden="true"><option value=""></option><option value="only"></option><option value="hide"></option></select>
     <span hidden><input type="checkbox" id="dBuy" aria-label="Below Buylist Only"><input type="checkbox" id="dSus" aria-label="Hide Too Cheap? Listings"><input type="checkbox" id="dStar" aria-label="Starred Sellers Only"></span>
@@ -2902,7 +2902,8 @@ function renderDeals_(){
   wireFB(t, rows);
 }
 const DEAL_FILTERS = ["#dStock", "#dBuy", "#dSus", "#dStar", "#dRej", "#dBy", "#dSigned", "#dSearch", "#dPref", "#dUSA", "#dCond", "#dGraded", "#dRvw", "#dType", "#dEnded", "#dLang", "#dSet"];
-try{ const saved = JSON.parse(store.get("pd_dealfilters") || "{}"); DEAL_FILTERS.forEach(s => { if (saved[s] == null) return; const el = $(s); if (el.type === "checkbox") el.checked = saved[s]; else el.value = saved[s]; if (el.tagName === "SELECT" && el.selectedIndex < 0) el.selectedIndex = 0; }); }catch{}
+try{ const saved = JSON.parse(store.get("pd_dealfilters") || "{}"); if (store.get("pd_type_both") !== "1"){ delete saved["#dType"]; store.set("pd_dealfilters", JSON.stringify(saved)); store.set("pd_type_both", "1"); }   // Buy It Now + Auction is the default now (Josh, Dec 25 2026): the old default is not carried over
+  DEAL_FILTERS.forEach(s => { if (saved[s] == null) return; const el = $(s); if (el.type === "checkbox") el.checked = saved[s]; else el.value = saved[s]; if (el.tagName === "SELECT" && el.selectedIndex < 0) el.selectedIndex = 0; }); }catch{}
 // which filters are hiding things, with a one-tap reset (filters are remembered between visits, so they're easy to forget)
 const DEAL_DEFAULTS = {"#dDays": "7", "#dMin": "0"};
 // calmer page: secondary filters fold under "More Filters"; the how-it-works card shows until you dismiss it
@@ -2928,7 +2929,7 @@ function showActiveFilters(){
     DEAL_FILTERS.forEach(s => { const el = $(s); if (!el) return; if (el.type === "checkbox") el.checked = false; else el.value = DEAL_DEFAULTS[s] ?? (el.tagName === "SELECT" ? el.options[0].value : ""); });
     store.set("pd_dealfilters", "{}"); dealCombosSync(); renderDeals(); });
   // the More Filters button says how many of its filters are on, so a folded-away filter never surprises you
-  const MORE = ["#dShow", "#dPref", "#dBuy", "#dSus", "#dStar", "#dSet", "#dLang", "#dSigned", "#dGraded", "#dBy", "#dWhy"];
+  const MORE = ["#dPref", "#dBuy", "#dSus", "#dStar", "#dSet", "#dLang", "#dSigned", "#dGraded", "#dBy", "#dWhy"];
   const nMore = MORE.filter(x => { const el = $(x); if (!el) return false; if (el.type === "checkbox") return el.checked; if (x === "#dBy" || x === "#dWhy") return !el.hidden && el.value; return String(el.value) !== (el.tagName === "SELECT" ? el.options[0].value : ""); }).length;
   // every filter that isn't on its default glows, so a set filter is never easy to miss
   ["#dRvw", "#dCond", "#dType", "#dShow", "#dOnly", "#dSigned", "#dLang", "#dGraded", "#dWhy", "#dBy"].forEach(x => { const el = $(x); if (el) el.classList.toggle("fon", !el.hidden && el.selectedIndex > 0); });
