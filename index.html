@@ -1826,10 +1826,14 @@ async function saveAll(){
       // keep rows added elsewhere, keep yours, drop only the ones you removed here
       const keyS = r => r.id || r.item_id + "|" + r.date, base = COL.base || {inv: new Set(), sales: new Set()};
       COL.invSha = await putMerged("collection/inventory.csv", COL.invSha, () => toCSV(INV_COLS, COL.inv),
-        rows => { const mine = new Set(COL.inv.map(r => r.id)); rows.forEach(r => { if (r.id && !mine.has(r.id) && !base.inv.has(r.id)) COL.inv.push(r); }); }, "Update collection (Price Desk)");
+        rows => { const mine = new Map(COL.inv.map(r => [r.id, r])), was = base.rows || new Map();
+          rows.forEach(r => { if (!r.id) return; const m = mine.get(r.id);
+            if (!m){ if (!base.inv.has(r.id)) COL.inv.push(r); }
+            else if (was.get(r.id) === invKey(m) && invKey(r) !== invKey(m)) INV_COLS.forEach(c => { m[c] = r[c] || ""; });   // a row this page never touched: the other side's edit stands
+          }); }, "Update collection (Price Desk)");
       COL.salesSha = await putMerged("collection/sales.csv", COL.salesSha, () => toCSV(SALE_COLS, COL.sales),
         rows => { const mine = new Set(COL.sales.map(keyS)); rows.forEach(r => { if (!mine.has(keyS(r)) && !base.sales.has(keyS(r))) COL.sales.push(r); }); }, "Update sales (Price Desk)");
-      COL.base = {inv: new Set(COL.inv.map(r => r.id)), sales: new Set(COL.sales.map(keyS))};
+      COL.base = {inv: new Set(COL.inv.map(r => r.id)), sales: new Set(COL.sales.map(keyS)), rows: invSnap()};
       COL.recSha = await putIfChanged("collection/sl_received.csv", toCSV(REC_COLS, COL.rec), COL.recSha, "Mark Secret Lair items received (Price Desk)");
       COL.goalsSha = await putMerged("collection/sets.csv", COL.goalsSha, () => toCSV(GOAL_COLS, COL.goals),
         rows => rows.forEach(r => { if (r.set && !COL.goals.some(x => (x.set || "").toLowerCase() === r.set.toLowerCase())) COL.goals.push(r); }), "Update set goals (Price Desk)");
@@ -2691,8 +2695,11 @@ function fbHTML(d){
   return `<span class="fb"><button class="btn ghost small" data-fb="good" data-u="${esc(d.url)}" title="Good deal">👍</button><button class="btn ghost small" data-fb="bad" data-u="${esc(d.url)}" title="Bad deal - tell it why">👎</button>${buy}</span>`;
 }
 // ---- "I bought it": add the deal to Collection as Ordered (on the way); mark received there when it arrives
+const invKey = r => JSON.stringify(INV_COLS.map(c => r[c] == null ? "" : String(r[c])));
+const invSnap = () => new Map(COL.inv.map(r => [r.id, invKey(r)]));   // each row as GitHub has it, so a save can tell which rows this page changed
 async function saveCollectionNow(msg){
   COL.invSha = await GH.putFile("collection/inventory.csv", toCSV(INV_COLS, COL.inv), COL.invSha, msg);
+  if (COL.base) COL.base.rows = invSnap();
   S.dirty.delete("collection");
 }
 function openBought(d, done, title){
@@ -6422,7 +6429,7 @@ async function loadCOL(force){
     const g = (k) => f[k] || {text: null, sha: null};
     COL.inv = g("collection/inventory.csv").text ? parseCSV(g("collection/inventory.csv").text) : []; COL.invSha = g("collection/inventory.csv").sha;
     COL.sales = g("collection/sales.csv").text ? parseCSV(g("collection/sales.csv").text) : []; COL.salesSha = g("collection/sales.csv").sha;
-    COL.base = {inv: new Set(COL.inv.map(r => r.id)), sales: new Set(COL.sales.map(r => r.id || r.item_id + "|" + r.date))};   // what this page loaded (to merge, not overwrite)
+    COL.base = {inv: new Set(COL.inv.map(r => r.id)), sales: new Set(COL.sales.map(r => r.id || r.item_id + "|" + r.date)), rows: invSnap()};   // what this page loaded (to merge, not overwrite)
     COL.rec = g("collection/sl_received.csv").text ? parseCSV(g("collection/sl_received.csv").text) : []; COL.recSha = g("collection/sl_received.csv").sha;
     COL.goals = g("collection/sets.csv").text ? parseCSV(g("collection/sets.csv").text) : []; COL.goalsSha = g("collection/sets.csv").sha;
     if (mergeGoals() | mergeDupRows()) markDirty("collection");   // a set is completed in every version: one goal per set (non-foil + foil + etched)
