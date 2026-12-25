@@ -7133,7 +7133,37 @@ function ebayHave(o){
   if (COL.inv.some(has) || (SD.rows || []).some(has)) return true;
   const t = String(o.title || "").toLowerCase(), day = d => Date.parse((d || "") + "T12:00:00Z"), near = d => Math.abs(day(d) - day(o.date)) <= 864e5 * 1.5;
   const same = c => { const n = numOrNull(c); return n != null && [o.price, o.total].some(x => Math.abs(n - (numOrNull(x) || -9)) <= 0.011); };
-  return COL.inv.some(r => near(r.acquired) && same(r.cost_each) && r.name && t.includes(String(r.name).toLowerCase())) || (SD.rows || []).some(r => near(r.acquired) && same(r.cost_each));
+  if (COL.inv.some(r => near(r.acquired) && same(r.cost_each) && r.name && t.includes(String(r.name).toLowerCase())) || (SD.rows || []).some(r => near(r.acquired) && same(r.cost_each))) return true;
+  // entered by hand after it arrived: the same card in the same set, added in the three weeks after the purchase, with no price or about the same price
+  const set = ebaySetGuess(o.title), after = d => { const x = day(d) - day(o.date); return x >= -864e5 * 1.5 && x <= 864e5 * 21; };
+  const about = c => { const n = numOrNull(c); return n == null || [o.price, o.total].some(x => Math.abs(n - (numOrNull(x) || -9)) <= 1); };
+  return !!set && COL.inv.some(r => r.name && String(r.set || "").toLowerCase() === set && after(r.acquired) && about(r.cost_each) && t.includes(String(r.name).toLowerCase()));
+}
+// read from the listing's title - only ever a starting point in the window you confirm, never saved by itself
+const ebaySetGuess = t => { t = String(t || ""); return /\bunlimited\b/i.test(t) ? "2ed" : /\bbeta\b/i.test(t) ? "leb" : /\balpha\b/i.test(t) ? "lea" : /\blegends\b/i.test(t) ? "leg" : /\bantiquities\b/i.test(t) ? "atq" : /\barabian nights\b/i.test(t) ? "arn" : /\bthe dark\b/i.test(t) ? "drk" : /\bfallen empires\b/i.test(t) ? "fem" : /\brevised\b/i.test(t) ? "3ed" : /\burza'?s saga\b/i.test(t) ? "usg" : ""; };
+const ebayCondGuess = t => { const m = String(t || "").match(/\b(NM|LP|MP|HP|DMG)\b|\b(near mint|lightly played|light play|moderately played|heavily played|damaged)\b/i); if (!m) return "";
+  return m[1] ? m[1].toUpperCase() : {"near mint": "NM", "lightly played": "LP", "light play": "LP", "moderately played": "MP", "heavily played": "HP", "damaged": "DMG"}[m[2].toLowerCase()]; };
+const ebayGradeGuess = t => { const m = String(t || "").match(/\b(PSA|BGS|CGC|SGC)\s*(10|[1-9](?:\.5)?)\b/i); return m ? m[1].toUpperCase() + " " + m[2] : ""; };
+// Only trading cards belong on the list (Josh, Dec 25 2026): a card or sealed card product. A cooler, a video game, a playmat or a toy is folded away below it.
+const EB_TCG = /\b(mtg|magic|secret lair|pok[eé]mon|yu-?gi-?oh|lorcana|weiss|tcg|ccg|booster|commander deck)\b/i, EB_NOT = /\b(play ?mat|sleeves?|deck ?box|binder|playset|cpu|cooler)\b/i;
+const EB_SETWORD = /\b(alpha|beta|unlimited|revised|legends|antiquities|arabian nights|the dark|fallen empires|urza'?s|foil|nm|lp|mp|hp)\b/i;
+const EB_SEALED = /\b(sealed|secret lair|booster|bundle|box|presale|pre-?order|commander deck|kit|display|case)\b/i;
+const ebayIsTCG = o => { const t = String(o.title || ""); return !EB_NOT.test(t) && (EB_TCG.test(t) || (!!ebayGuessName(o) && EB_SETWORD.test(t))); };
+const EBKIND = {};   // a row's Card / Sealed chip when you flip it (this visit only)
+const ebayKind = o => EBKIND[o.item_id] || (EB_SEALED.test(String(o.title || "")) && !ebayGradeGuess(o.title) ? "sealed" : "card");
+// Mark Received on a purchase from your order emails: the full window, filled in from the listing, and nothing is in your cards until you confirm it there
+function ebayReceive(o){
+  const qty = Math.max(1, parseInt(o.qty) || 1), each = Math.round(ebayPaid(o) / qty * 100) / 100 || "", note = [ebayNote(o), "received " + todayAZ()].join(" · ");
+  if (ebayKind(o) === "sealed"){ if (!SL.data && typeof loadSL === "function") loadSL(); return openSDEdit(null, {product: o.title, cost_each: String(each), acquired: o.date || todayAZ(), source: "eBay", notes: note, qty: String(qty)}); }
+  const url = "https://www.ebay.com/itm/" + o.item_id;
+  openColEdit(null, {name: ebayGuessName(o), set: ebaySetGuess(o.title), condition: ebayCondGuess(o.title) || "LP", grade: ebayGradeGuess(o.title), qty: String(qty), cost_each: String(each), acquired: o.date || todayAZ(), source: "eBay", status: "owned", notes: note, ref: url},
+    {after: async row => {   // what you set in hand is the most reliable lesson: it is saved against the listing when the desk knows that listing
+      try{ if (!FB.loaded) await loadFB(); const d = S.deals.find(x => itemId(x) === String(o.item_id)); if (!d || !AUD.loaded || !COND_LIST.includes(row.condition) || row.grade) return;
+        const m = String(d.card || "").match(/\[([A-Za-z0-9]+)\]/), ok = !!m && m[1].toLowerCase() === String(row.set || "").toLowerCase(), old = audOf(d) || {};
+        AUD.rows[d.url] = Object.assign({}, old, {url: d.url, card: d.card, at: new Date().toISOString().slice(0, 16), ai_verdict: d.ai_verdict || "", ai_edition: d.ai_edition || "", ai_condition: String(d.ai_condition || "").toUpperCase(), ai_model: d.ai_model || "", ai_reason: (d.ai_reason || "").slice(0, 600),
+          verdict: ok ? "ok" : "reject", edition: ok ? "matches" : "wrong", condition: row.condition, listed: String(d._c0 || d.condition || "").replace("?", ""), title: (d.title || "").slice(0, 150), how: "in hand"});
+        markDirty("audit"); }catch(e){} },
+     back: () => renderColWaiting()});
 }
 const ebayPending = () => (COL.ebay || []).filter(o => !/cancel|refund/i.test(o.status || "") && !ebayHave(o)).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
 const ebayNote = o => `eBay order ${o.order || ""} · https://www.ebay.com/itm/${o.item_id}`.replace("order  ·", "·");
@@ -7160,10 +7190,10 @@ function ebayAddCard(o){
   if ($("#ebName").value.trim()) find();
 }
 document.addEventListener("click", e => {
-  const b = e.target.closest("[data-ebcard], [data-ebsealed], [data-ebskip]"); if (!b || READONLY) return; e.preventDefault();
-  const id = b.dataset.ebcard || b.dataset.ebsealed || b.dataset.ebskip, o = (COL.ebay || []).find(x => String(x.item_id) === id); if (!o) return;
-  if (b.dataset.ebcard) return ebayAddCard(o);
-  if (b.dataset.ebsealed){ if (!SL.data && typeof loadSL === "function") loadSL(); return openSDEdit(null, {product: o.title, cost_each: String(numOrNull(o.total) || numOrNull(o.price) || ""), acquired: o.date || todayAZ(), source: "eBay", notes: ebayNote(o), qty: String(Math.max(1, parseInt(o.qty) || 1))}); }
+  const b = e.target.closest("[data-ebrecv], [data-ebkind], [data-ebskip]"); if (!b || READONLY) return; e.preventDefault();
+  const id = b.dataset.ebrecv || b.dataset.ebkind || b.dataset.ebskip, o = (COL.ebay || []).find(x => String(x.item_id) === id); if (!o) return;
+  if (b.dataset.ebrecv) return ebayReceive(o);
+  if (b.dataset.ebkind){ EBKIND[id] = ebayKind(o) === "sealed" ? "card" : "sealed"; return renderColWaiting(); }
   COL.rec.push({line_id: ebaySkipKey(o), qty: "0", date: todayAZ()}); markDirty("collection"); toast("Left out. It won't be offered again.", 3500); renderColWaiting();
 });
 // what this line cost: the order's total when it is the only item, else its own price x quantity
@@ -7183,16 +7213,20 @@ function renderColWaiting(){
   const ebay = colItems().filter(i => i.status === "ordered" && i.left > 0);
   const sl = COL.binder ? [] : (SL.orders && SL.orders.lines || []).filter(l => !l.dead && /shipped|delivered/i.test(l.status) && !isReceived(l));
   const mail = COL.binder || READONLY ? [] : ebayPending();
-  const mailHTML = mail.length ? `<details class="panel cv-wait" style="border-left:4px solid var(--accent)" open><summary><b>🛒 Bought on eBay, not in the desk yet (${mail.length})</b> <span class="mut" style="font-size:12px">- from your eBay order emails. Add each one, or leave it out.</span></summary>
-    <div class="bdl-list" style="margin-top:8px;max-height:360px;overflow:auto">${mail.map(o => `<div class="bdl-row" style="flex-wrap:wrap;cursor:default"><span style="flex:1 1 260px;min-width:0"><a href="https://www.ebay.com/itm/${esc(o.item_id)}" target="_blank" rel="noopener"><b>${esc(o.title)}</b></a> <span class="mut">· paid ${money(ebayPaid(o))} · ${esc(o.seller || "")} · ${esc(o.date || "")}</span>${ebayOwnHint(o)}</span>
-      <span style="white-space:nowrap"><span class="btn small" role="button" data-ebcard="${esc(o.item_id)}">Add as Card</span> <span class="btn ghost small" role="button" data-ebsealed="${esc(o.item_id)}">Add as Sealed</span> <span class="btn ghost small" role="button" data-ebskip="${esc(o.item_id)}" title="Not a card or sealed product for the desk">Leave Out</span></span></div>`).join("")}</div></details>` : "";
-  if (!ebay.length && !sl.length){ box.innerHTML = mailHTML; return; }
-  const row = (name, sub, btn) => `<div class="bdl-row"><span><b>${esc(name)}</b> <span class="mut">${sub}</span></span><span style="margin-left:auto;white-space:nowrap">${btn}</span></div>`;
-  // starts folded (tap the title to open); remembered on this device
-  box.innerHTML = mailHTML + `<details class="panel cv-wait" id="cvWait" style="border-left:4px solid #d08a2c"${store.get("pd_wait_closed") === "0" ? " open" : ""}><summary><b>📦 Not marked received yet (${ebay.length + sl.length})</b> <span class="mut" style="font-size:12px">- arrived? Mark it so it counts as yours.</span></summary>
-    <div class="bdl-list" style="margin-top:8px;max-height:320px;overflow:auto">
-      ${ebay.map(i => row(i.name, `${esc(i.set)} · ${esc(i.condition)} · eBay buy · paid ${money(i.cost_each)}${i.acquired ? " · " + esc(i.acquired) : ""}`, `<span class="btn small" role="button" data-recv="${esc(i.id)}">Mark Received</span>`)).join("")}
-      ${sl.map(l => row(l.product.replace(/^Secret Lair x /i, ""), `Secret Lair · ×${l.qty}${recQty(l) ? ` (${recQty(l)} in)` : ""} · ${esc(acctLabel(l.account))} · ${esc(l.status)}${l.ship_date ? " " + esc(l.ship_date) : ""}${l.tracking ? " · " + trackLinks(l.tracking) : ""}`, `<span class="btn small" role="button" data-colmark="${esc(l.line_id)}">${l.components ? "Mark Bundle Received" : "Mark Received"}</span>`)).join("")}
+  const tcg = mail.filter(ebayIsTCG), rest = mail.filter(o => !ebayIsTCG(o)), n = ebay.length + sl.length + tcg.length;
+  if (!n && !rest.length){ box.innerHTML = ""; return; }
+  const row = (name, sub, btn) => `<div class="bdl-row" style="flex-wrap:wrap;cursor:default"><span style="flex:1 1 260px;min-width:0"><b>${name}</b> <span class="mut">${sub}</span></span><span style="margin-left:auto;white-space:nowrap">${btn}</span></div>`;
+  // an order email's purchase: shown by itself as on its way (tracking only). Mark Received opens the full window; it is in your cards once you confirm there.
+  const mrow = o => row(`<a href="https://www.ebay.com/itm/${esc(o.item_id)}" target="_blank" rel="noopener">${esc(o.title)}</a>`,
+    `· <span role="button" data-ebkind="${esc(o.item_id)}" title="Tap to switch between Card and Sealed" style="cursor:pointer;text-decoration:underline dotted">${ebayKind(o) === "sealed" ? "Sealed" : "Card"}</span> · eBay buy · paid ${money(ebayPaid(o))} · ${esc(o.seller || "")} · ${esc(o.date || "")}${o.status ? " · " + esc(o.status) : ""}${ebayOwnHint(o)}`,
+    `<span class="btn small" role="button" data-ebrecv="${esc(o.item_id)}">Mark Received</span> <span class="btn ghost small" role="button" data-ebskip="${esc(o.item_id)}" title="Not something for the desk - it won't be offered again">Leave Out</span>`);
+  // one list (Josh, Dec 25 2026). Starts folded (tap the title to open); remembered on this device
+  box.innerHTML = `<details class="panel cv-wait" id="cvWait" style="border-left:4px solid #d08a2c"${store.get("pd_wait_closed") === "0" ? " open" : ""}><summary><b>📦 Ordered, Not Received Yet (${n})</b> <span class="mut" style="font-size:12px">- arrived? Mark it received, check it in hand, and it counts as yours.</span></summary>
+    <div class="bdl-list" style="margin-top:8px;max-height:420px;overflow:auto">
+      ${ebay.map(i => row(esc(i.name), `${esc(i.set)} · ${esc(i.condition)} · eBay buy · paid ${money(i.cost_each)}${i.acquired ? " · " + esc(i.acquired) : ""}`, `<span class="btn small" role="button" data-recv="${esc(i.id)}">Mark Received</span>`)).join("")}
+      ${tcg.map(mrow).join("")}
+      ${sl.map(l => row(esc(l.product.replace(/^Secret Lair x /i, "")), `Secret Lair · ×${l.qty}${recQty(l) ? ` (${recQty(l)} in)` : ""} · ${esc(acctLabel(l.account))} · ${esc(l.status)}${l.ship_date ? " " + esc(l.ship_date) : ""}${l.tracking ? " · " + trackLinks(l.tracking) : ""}`, `<span class="btn small" role="button" data-colmark="${esc(l.line_id)}">${l.components ? "Mark Bundle Received" : "Mark Received"}</span>`)).join("")}
+      ${rest.length ? `<details style="margin-top:8px"><summary class="mut" style="font-size:12px;cursor:pointer">${rest.length} other eBay purchase${rest.length === 1 ? "" : "s"} that ${rest.length === 1 ? "doesn't" : "don't"} look like trading cards</summary>${rest.map(mrow).join("")}</details>` : ""}
     </div></details>`;
   box.querySelector("#cvWait").addEventListener("toggle", e => store.set("pd_wait_closed", e.target.open ? "0" : "1"));
 }
