@@ -6989,7 +6989,7 @@ function colItems(b){
       value: each == null ? null : Math.round(each * left * 100) / 100, cost_left: Math.round(cost * left * 100) / 100,
       pending: !val.has(r.id) && !(v.lent && v.value_each != null) && !approxSL && r.proof !== "artist", approx: !!v.approx || approxSL, url: v.url || "", list_price: numOrNull(r.list_price), notes: r.notes || "", acquired: r.acquired || "",
       base_each: v.base_each ?? null, base_at: v.base_at || "", idx, sid: r.scryfall_id || v.sid || "", binder: binderOf(r),
-      tl: v.tl || "", ci: v.ci, rar: v.rar || "", mv: v.mv, yr: v.yr || "", art: v.art || "", rl: !!v.rl, lang: (r.language || "EN").toUpperCase(), signed: r.signed || "", grade: r.grade || "", proof: r.proof || "", variant: r.variant || ""};   // idx: order added (newest = highest)   // its value when first priced: "since added"
+      tl: v.tl || "", ci: v.ci, rar: v.rar || "", mv: v.mv, yr: v.yr || "", art: v.art || "", rl: !!v.rl, fn: v.fn || "", ft: v.ft || "", tr: v.tr || "", lang: (r.language || "EN").toUpperCase(), signed: r.signed || "", grade: r.grade || "", proof: r.proof || "", variant: r.variant || ""};   // idx: order added (newest = highest)   // its value when first priced: "since added"
   });
 }
 // ---- ⬇ Export to Excel: My Cards / Sealed Product / Secret Lair orders, one sheet each (or all together with a Summary)
@@ -7049,7 +7049,7 @@ async function exportXLS(kind){
   const out = {}, sumWS = kind === "all" ? wb.addWorksheet("Summary", {views: [{state: "frozen", ySplit: 2}]}) : null;   // Summary goes first
   if (kind === "all" || kind === "cards"){
     const rows = colItems().filter(i => i.left > 0 && i.kind !== "sealed").sort((a, b) => (a.set + a.name).localeCompare(b.set + b.name)).map(i => ({
-      name: i.name, set: i.set_name || i.set, code: i.set, num: i.number, fin: FIN(i.finish), cond: i.condition, lang: i.row.language || "EN", qty: i.left,
+      name: i.name, set: i.set_name || i.set, code: i.set, num: i.number, fin: FIN(i.ft && i.finish === "foil" ? i.ft : i.finish) + (i.tr ? ", " + titleCaseW(i.tr) : ""), cond: i.condition, lang: i.row.language || "EN", qty: i.left,
       ce: num(i.cost_each), ct: num(i.cost_left), ve: num(i.value_each), vt: num(i.value), gain: i.value == null ? null : num(i.value - i.cost_left),
       status: titleCaseW(i.status), acq: i.acquired, src: i.source, notes: /^https?:/.test(i.notes) ? "" : i.notes, link: i.url}));
     out.cards = sheet("My Cards", "My Cards", [{k: "name", h: "Card", w: 30}, {k: "set", h: "Set", w: 24}, {k: "code", h: "Set Code", w: 9}, {k: "num", h: "#", w: 7}, {k: "fin", h: "Finish", w: 9},
@@ -7407,12 +7407,12 @@ function renderCOLList(){
   if ($("#colSelAll")){ const ids = COL.viewRows.filter(i => i.kind === "card").flatMap(colSelIds); $("#colSelAll").textContent = COL.sel && ids.length && ids.every(x => COL.sel.has(x)) ? "Select None" : "Select All"; }
   const bulkEnd = rows.length <= COL.limit ? bulk : [];   // the Bulk tile closes the list: only once every dearer card above it is showing
   const worth = i => i.value == null ? (i.pending ? '<span class="mut">next run</span>' : '<span class="mut">not priced</span>') : (i.approx ? "≈ " : "") + money(i.value);
-  const meta = i => i.kind === "sealed" ? "Sealed · " + esc(i.meta) : `${esc(i.set_name || i.set)}${i.number ? " #" + esc(i.number) : ""} · ${esc(i.finish)} · ${esc(i.condition)}${(i.row && i.row.language || "EN").toUpperCase() !== "EN" ? " · <b>" + esc(langName(i.row.language)) + "</b>" : ""}${i.row && (i.row.signed || i.row.proof || i.row.grade || i.row.variant) ? " " + colSpecial(i.row) : ""}${dkTagHTML(i)}`;
+  const meta = i => i.kind === "sealed" ? "Sealed · " + esc(i.meta) : `${i.fn ? esc(i.name) + " · " : ""}${esc(i.set_name || i.set)}${i.number ? " #" + esc(i.number) : ""} · ${esc(colFin(i))} · ${esc(i.condition)}${(i.row && i.row.language || "EN").toUpperCase() !== "EN" ? " · <b>" + esc(langName(i.row.language)) + "</b>" : ""}${i.row && (i.row.signed || i.row.proof || i.row.grade || i.row.variant) ? " " + colSpecial(i.row) : ""}${dkTagHTML(i)}`;
   const acts = i => i.kind === "sealed" ? `<span class="btn ghost small" role="button" data-tosealed="${esc(i.name)}" title="Mark opened, given or sold on the Sealed tab">On Sealed tab</span>`
     : `<button class="btn ghost small" data-crem="${esc(i.id)}">Remove</button> <button class="btn ghost small" data-edit="${esc(i.id)}">Edit</button>`;
   $("#colTable").innerHTML = `<thead><tr><th class="nosort">Item</th><th class="r nosort">Have</th><th class="r nosort">Paid Each</th><th class="r nosort">Worth Each</th><th class="r nosort" title="Market price change over the last 30 days - tap it for the price history">30d</th><th class="r nosort">Worth</th><th class="r nosort" title="Against what you paid when you entered it, otherwise since you added it">Change</th><th class="nosort"></th></tr></thead><tbody>` +
     (show.map(i => { const many = i.lots && i.lots.length > 1, isOpen = many && open.has(i.gkey);
-      const line = (x, lot) => `<tr${lot ? ' class="cv-lot"' : ""}><td><div class="cname">${lot ? `<span class="mut">↳ ${esc(x.source || "Unspecified")}${x.acquired ? " · " + esc(x.acquired) : ""}</span>` : x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>` : esc(x.name)}</div>${lot ? "" : `<div class="cset">${meta(x)}</div>`}</td>
+      const line = (x, lot) => `<tr${lot ? ' class="cv-lot"' : ""}><td><div class="cname">${lot ? `<span class="mut">↳ ${esc(x.source || "Unspecified")}${x.acquired ? " · " + esc(x.acquired) : ""}</span>` : x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(colName(x))}</a>` : esc(colName(x))}</div>${lot ? "" : `<div class="cset">${meta(x)}</div>`}</td>
       <td class="r">${x.left}</td><td class="r">${x.cost_each > 0 ? money(x.cost_each) : x.cost_each < 0 ? '<span class="mut">mixed</span>' : '<span class="mut" title="Not entered">–</span>'}</td>
       <td class="r">${x.value_each == null ? "–" : money(x.value_each)}</td><td class="r">${lot ? "" : myTrend(x, i)}</td><td class="r">${worth(x)}</td><td class="r">${many && !lot ? colChangeSum(x.lots) : colChange(x)}</td>
       <td class="mk" style="white-space:nowrap">${many && !lot ? `<button class="btn ghost small" type="button" data-cgrp="${esc(i.gkey)}">${isOpen ? "▴" : "▾"} ${x.lots.length} lots</button>` : acts(x)}</td></tr>`;
@@ -7420,7 +7420,7 @@ function renderCOLList(){
       + (bulk.length ? `<tr class="cv-bulk"><td><b>Bulk under ${"$" + BULK_EACH}</b> <span class="mut">· ${bulk.reduce((t, i) => t + i.left, 0)} cards</span></td><td></td><td></td><td></td><td></td><td class="r"><b>${money(Math.round(bulk.reduce((t, i) => t + (i.value || 0), 0) * 100) / 100)}</b></td><td></td><td class="mk"><button class="btn ghost small" type="button" data-showbulk="1">Show Bulk</button></td></tr>` : "") ||
      '<tr><td colspan="8" class="empty">Nothing here yet. Add cards, import a CSV, or mark Secret Lair orders received.</td></tr>') + "</tbody>";
   $("#colTiles").innerHTML = show.map(i => { const many = i.lots && i.lots.length > 1, isOpen = many && open.has(i.gkey);
-    const tile = (x, lot) => `<div class="tile${lot ? " cv-lot" : ""}"><div class="t-main"><div class="t-name">${lot ? `↳ ${esc(x.source || "Unspecified")}` : esc(x.name)}</div><div class="t-sub">${lot ? esc(x.acquired || "") : meta(x)}</div>
+    const tile = (x, lot) => `<div class="tile${lot ? " cv-lot" : ""}"><div class="t-main"><div class="t-name">${lot ? `↳ ${esc(x.source || "Unspecified")}` : esc(colName(x))}</div><div class="t-sub">${lot ? esc(x.acquired || "") : meta(x)}</div>
       <div class="t-sub">Have ${x.left}${x.own > x.left ? " · own " + x.own : ""}${x.cost_each > 0 ? ` · paid ${money(x.cost_each)} each` : x.cost_each < 0 ? " · paid: mixed" : ""}</div><div class="t-chips mk">${many && !lot ? `<button class="btn ghost small" type="button" data-cgrp="${esc(i.gkey)}">${isOpen ? "▴" : "▾"} ${x.lots.length} lots</button>` : acts(x)}</div></div>
       <div class="t-right"><div class="t-price">${worth(x)}</div>${x.value == null ? "" : `<div style="font-size:12px">${many && !lot ? colChangeSum(x.lots) : colChange(x)}</div>`}${!lot && myP(x) && myP(x).c30 != null && !(x.row && x.row.proof === "artist") ? `<div style="font-size:12px">30d ${myTrend(x, i)}</div>` : ""}</div></div>`;
     return tile(i, false) + (isOpen ? i.lots.map(l => tile(l, true)).join("") : ""); }).join("")
@@ -7491,16 +7491,20 @@ function colBinderHTML(show, bulk){
     return `<button type="button" class="pocket${on ? " picked" : ""}" data-pocket="${k}" title="${esc(i.name)}"${COL.sel ? ` aria-pressed="${!!on}"` : ""}>
       <span class="pk-card">${COL.sel ? `<span class="pk-tick">${on ? "✓" : ""}</span>` : ""}${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<span class="pk-fallback">${esc(i.name)}${i.kind === "sealed" ? "<br><small>Sealed</small>" : ""}</span>
         ${i.kind === "card" ? `<span class="pk-cond" style="background:${bg};color:${fg}">${isGrade(c) ? "🏅 " : ""}${esc(c)}${i.left > 1 ? " ×" + i.left : ""}${i.own > i.left ? " · own " + i.own : ""}</span>` : i.left > 1 ? `<span class="pk-cond" style="background:#ece6dc;color:#1b120a">×${i.left}</span>` : ""}
-        ${i.finish && i.finish !== "nonfoil" ? `<span class="pk-foil">${i.finish === "etched" ? "ETCHED" : "FOIL"}</span>` : ""}
+        ${i.finish && i.finish !== "nonfoil" ? `<span class="pk-foil">${i.finish === "etched" ? "ETCHED" : esc((i.ft || "foil").toUpperCase())}</span>` : ""}
         ${lang !== "EN" ? `<span class="pk-lang">${esc(langName(lang).toUpperCase())}</span>` : ""}
         ${i.row && (i.row.signed || i.row.proof || variantOf(i.row.variant)) ? `<span class="pk-sp">${i.row.proof === "artist" ? "AP" : ""}${variantOf(i.row.variant) ? " " + variantOf(i.row.variant)[2] : ""}${i.row.signed ? " ✍" : ""}</span>` : ""}</span>
-      <span class="pk-row"><span class="pk-name">${esc(i.name)}</span><b>${i.value == null ? "–" : (i.approx ? "≈" : "") + money(i.value)}</b></span>
+      <span class="pk-row"><span class="pk-name">${esc(colName(i))}</span><b>${i.value == null ? "–" : (i.approx ? "≈" : "") + money(i.value)}</b></span>
       <span class="pk-sub">${i.kind === "sealed" ? "Sealed" : esc((i.set || "").toUpperCase()) + (i.number ? " #" + esc(i.number) : "")}${i.left > 1 && i.value_each != null ? " · " + money(i.value_each) + " each" : ""}</span>${i.kind === "card" && dkTagOf(i) ? `<span class="pk-sub dk-pktag">🃏 ${esc(dkTagOf(i))}</span>` : ""}</button>`; };
   return show.map(pocket).join("") + (bulk.length ? `<button type="button" class="pocket" data-showbulk="1"><span class="pk-card pk-bulk"><b>${bulk.reduce((t, i) => t + i.left, 0)}</b><small>cards under $${BULK_EACH}</small><u>Open Bulk</u></span>
       <span class="pk-row"><span class="pk-name">Bulk</span><b>${money(Math.round(bulk.reduce((t, i) => t + (i.value || 0), 0) * 100) / 100)}</b></span></button>` : "")
     || '<p class="empty">Nothing here yet.</p>';
 }
 // My Cards price history (data/my_card_prices.json: every card you own, from the daily price run)
+// A flavor name is the name printed on the card ("Fangorn Forest" on Yavimaya, Cradle of Growth): it leads, the real card name follows.
+// A special foil (surge foil...) is its own printing, so it is named as what it is, not just "foil".
+const colName = i => (i && i.fn) || (i && i.name) || "";
+const colFin = i => (i && i.ft && i.finish === "foil" ? i.ft : (i && i.finish) || "") + (i && i.tr ? " · " + i.tr : "");   // + borderless, showcase, extended art...
 const myP = i => COL.mp && i && i.sid ? COL.mp[i.sid + "|" + (i.finish || "nonfoil")] || null : null;
 function myTrend(x, g){ const m = x.row && x.row.proof === "artist" ? null : myP(x); if (!m || m.c30 == null) return '<span class="mut">–</span>';
   return `<button type="button" class="linkbtn" data-trend="${esc((g || x).gkey || (g || x).id)}" title="Price history">${pct(m.c30)}</button>`; }
@@ -7535,7 +7539,7 @@ function openPocket(i){
   const tot = lots.reduce((t, l) => t + l.left, 0), vals = lots.map(l => l.value).filter(x => x != null), worthAll = i.allLots ? (vals.length ? Math.round(vals.reduce((t, x) => t + x, 0) * 100) / 100 : null) : i.value;
   const stat = (label, v) => `<div class="stat"><span>${label}</span><b>${v}</b></div>`;
   openModal(`<div style="display:flex;gap:14px;flex-wrap:wrap">${img ? `<img src="${esc(img)}" alt="" class="zoomable" data-big="${esc(img.replace("/normal/", "/large/"))}" style="width:180px;height:auto;align-self:flex-start;border-radius:9px;cursor:zoom-in">` : ""}
-    <div style="flex:1;min-width:220px"><h3 style="margin:0">${esc(i.name)}</h3><p class="mut" style="margin:2px 0 10px">${esc(i.set_name || i.set || "")}${i.number ? " #" + esc(i.number) : ""} · ${esc(i.finish || "")} · ${esc(i.condition || "")}${i.kind === "card" && i.set ? " " + tpBtn({card: `${i.name} [${String(i.set).toUpperCase()}]` + ((i.finish || "nonfoil") === "nonfoil" ? "" : ` (${i.finish})`), condition: i.condition || "NM"}) : ""}</p>
+    <div style="flex:1;min-width:220px"><h3 style="margin:0">${esc(colName(i))}</h3><p class="mut" style="margin:2px 0 10px">${i.fn ? esc(i.name) + " · " : ""}${esc(i.set_name || i.set || "")}${i.number ? " #" + esc(i.number) : ""} · ${esc(colFin(i))} · ${esc(i.condition || "")}${i.kind === "card" && i.set ? " " + tpBtn({card: `${i.name} [${String(i.set).toUpperCase()}]` + ((i.finish || "nonfoil") === "nonfoil" ? "" : ` (${i.finish})`), condition: i.condition || "NM"}) : ""}</p>
       ${dkTagOf(i) ? `<p style="margin:0 0 8px">${dkTagHTML(i)}</p>` : ""}
       <p style="margin:0 0 10px">Have <b>${i.allLots ? tot : i.left}</b> · worth <b>${worthAll == null ? "–" : money(worthAll)}</b>${i.value_each != null ? ` (${money(i.value_each)} each)` : ""}</p>
       ${i.kind === "card" && i.set && i.number ? `<p style="margin:0 0 10px;font-size:13px" data-found="${esc([i.set, i.number, i.finish || "nonfoil"].join("|"))}"></p>` : ""}
@@ -7786,6 +7790,9 @@ document.addEventListener("mouseout", e => { if (e.target.closest && e.target.cl
 document.addEventListener("click", e => { const i = e.target.closest && e.target.closest("img.zoomable"); if (!i) return; prPopHide();
   const lb = $("#lightbox"), li = $("#lightboxImg"); if (lb && li){ li.src = i.dataset.big || i.src; lb.classList.add("on"); } });
 window.addEventListener("scroll", prPopHide, true);   // any scroll - the page, the window or the printing grid
+// a surge foil (galaxy foil...) is its own printing: the Finish box names it instead of plain "Foil"
+const foilName = p => { const x = ((p && p.promo_types) || []).find(t => /foil$/.test(t) && t !== "foil"); return x ? x.replace(/foil$/, "").replace(/^\w/, c => c.toUpperCase()) + " Foil" : "Foil"; };
+const finOpt = p => { const o = $("#eFin") && [...$("#eFin").options].find(x => x.value === "foil"); if (o) o.textContent = foilName(p); };
 async function colPrints(name, r){
   const box = $("#ePrints"); if (!box) return;
   const my = (colPrints.seq = (colPrints.seq || 0) + 1);
@@ -7809,11 +7816,11 @@ async function colPrints(name, r){
       const img = (p.image_uris || (p.card_faces || [{}])[0].image_uris || {}).small || "";
       const price = fin === "foil" ? p.prices.usd_foil : fin === "etched" ? p.prices.usd_etched : p.prices.usd;
       const b = document.createElement("button"); const mine = isMine(p, fin); b.className = "print" + (picked === p.id + fin || mine ? " on" : ""); b.type = "button"; b.dataset.k = p.id + fin;
-      if (mine){ if (!wN && $("#eNum")) $("#eNum").value = p.collector_number; if (!r.scryfall_id) r.scryfall_id = p.id; }   // the set's only printing: its number is a fact, not a guess
-      b.innerHTML = `${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ""}<div class="cname" style="font-size:12px">${esc(p.set_name)}${p.lang && p.lang !== "en" ? ` <span class="mut">· ${esc(langName(p.lang))} only</span>` : ""}</div><div class="cset">${esc(p.set.toUpperCase())} #${esc(p.collector_number)} · ${esc((p.released_at || "").slice(0, 4))}</div><div class="cset">${fin === "nonfoil" ? "Non-foil" : fin === "foil" ? "Foil" : "Etched"} · ${price ? money(+price) : "no price"}</div>`;
+      if (mine){ finOpt(p); if (!wN && $("#eNum")) $("#eNum").value = p.collector_number; if (!r.scryfall_id) r.scryfall_id = p.id; }   // the set's only printing: its number is a fact, not a guess
+      b.innerHTML = `${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ""}<div class="cname" style="font-size:12px">${esc(p.set_name)}${p.lang && p.lang !== "en" ? ` <span class="mut">· ${esc(langName(p.lang))} only</span>` : ""}</div><div class="cset">${esc(p.set.toUpperCase())} #${esc(p.collector_number)} · ${esc((p.released_at || "").slice(0, 4))}</div><div class="cset">${fin === "nonfoil" ? "Non-foil" : fin === "foil" ? foilName(p) : "Etched"} · ${price ? money(+price) : "no price"}</div>`;
       const big = (p.image_uris || (p.card_faces || [{}])[0].image_uris || {}).normal;
       if (big){ b.addEventListener("mouseenter", () => prPopShow(b, big)); b.addEventListener("mouseleave", prPopHide); }
-      b.addEventListener("click", () => { prPopHide(); $("#eName").value = p.name; $("#eSet").value = p.set; $("#eNum").value = p.collector_number; $("#eFin").value = fin;
+      b.addEventListener("click", () => { prPopHide(); $("#eName").value = p.name; $("#eSet").value = p.set; $("#eNum").value = p.collector_number; $("#eFin").value = fin; finOpt(p);
         if (p.lang && $("#eLang")){ const lg = p.lang.toUpperCase(); if (![...$("#eLang").options].some(o => o.value === lg)) $("#eLang").insertAdjacentHTML("beforeend", `<option value="${esc(lg)}">${esc(lg)}</option>`); $("#eLang").value = lg; }
         r.scryfall_id = p.id; grid.querySelectorAll(".print").forEach(x => x.classList.toggle("on", x === b));
         const q2 = $("#eQty") || $("#eCost"); q2.focus(); if (q2.select) q2.select(); });
@@ -8009,8 +8016,8 @@ function cqMatcher(q, copies){
   const recent = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), cmp = (a, op, b) => a == null || isNaN(b) ? false : op === ">" ? a > b : op === "<" ? a < b : op === ">=" ? a >= b : op === "<=" ? a <= b : a === b;
   const scmp = (a, op, v) => !a ? false : op === ":" || op === "=" ? a.startsWith(v) : op === ">" ? a > v : op === ">=" ? a >= v : op === "<=" ? a <= v : a < v;
   const one = (i, t, v) => { const k = t.key;
-    if (!k) return (i.name + " " + (i.set || "") + " " + (i.set_name || "") + " " + (i.notes || "") + " " + (i.meta || "")).toLowerCase().includes(v);
-    if (k === "!") return (i.name || "").toLowerCase() === v;
+    if (!k) return (i.name + " " + (i.fn || "") + " " + (i.ft || "") + " " + (i.tr || "") + " " + (i.set || "") + " " + (i.set_name || "") + " " + (i.notes || "") + " " + (i.meta || "")).toLowerCase().includes(v);
+    if (k === "!") return (i.name || "").toLowerCase() === v || (i.fn || "").toLowerCase() === v;
     if (CQ_NUM[k]) return cmp(CQ_NUM[k](i), t.op, parseFloat(v.replace(/[$,]/g, "")));
     if (k === "s") return (i.set || "").toLowerCase() === v || (i.set_name || "").toLowerCase().includes(v);
     if (k === "t") return (i.tl || i.meta || "").toLowerCase().includes(v);
@@ -8027,6 +8034,8 @@ function cqMatcher(q, copies){
     if (k === "b") return (i.binder || "") === v || binderName(i.binder || "").toLowerCase().includes(v);
     if (k === "cn") return String(i.number || "").toLowerCase() === v;
     if (k === "date") return scmp(i.acquired || "", t.op, v);
+    if (k === "is" && /^(surge|surgefoil|galaxy|borderless|showcase|extended|extendedart|fullart|serialized|textless|inverted|flavor)/.test(v))   // is:surge, is:borderless, is:showcase... the versions of a card
+      return v === "flavor" ? !!i.fn : ((i.ft || "") + " " + (i.tr || "")).replace(/ /g, "").includes(v.replace(/foil$/, "").replace(/ /g, ""));
     if (k === "is") return v === "foil" ? (i.finish || "nonfoil") === "foil" : v === "nonfoil" ? (i.finish || "nonfoil") === "nonfoil" : v === "etched" ? i.finish === "etched"
       : v === "rl" || v.startsWith("res") ? !!i.rl : v.startsWith("sig") ? !!i.signed : v.startsWith("gr") ? !!i.grade
       : v === "dup" ? (copies[(i.name + "|" + i.set).toLowerCase()] || 0) >= 2 : v === "new" ? i.kind === "card" && colNewest(i) >= recent : v.startsWith("list") ? i.status === "listed"
