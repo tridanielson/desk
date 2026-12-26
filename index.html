@@ -2534,7 +2534,7 @@ const tpBtn = (d, tile) => { let t; try{ t = tcgFor(d); }catch(e){ return ""; } 
   const tip = `TCGplayer: ${t.name} copies of this printing`;
   return tile ? `<span class="sf-link tp-link" role="link" tabindex="0" data-sf="${esc(t.u)}" title="${esc(tip)}" aria-label="${esc(tip)}">${TP_ICON}</span>`
               : `<a class="sf-link tp-link" href="${esc(t.u)}" target="_blank" rel="noopener" title="${esc(tip)}" aria-label="${esc(tip)}">${TP_ICON}</a>`; };
-const PC_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><mask id="pcM"><rect width="16" height="16" fill="#fff"/><path d="M10.6 5.9A3 3 0 1 0 10.6 10.1" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round"/></mask><circle cx="8" cy="8" r="7" fill="currentColor" mask="url(#pcM)"/></svg>';
+const PC_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1ZM10.65 5.35A3.75 3.75 0 1 0 10.65 10.65L9.59 9.59A2.25 2.25 0 1 1 9.59 6.41Z"/></svg>';   // one path, no mask: a mask id repeated on every row went blank on the computer (the first copy sits in the hidden phone tiles)
 // the C next to the P: this card and set on PriceCharting, which lists actual sold prices (a link only - the desk reads nothing from it)
 const pcBtn = (d, tile) => { if (!d || !d.card) return ""; const u = priceChartingLink(d.card), tip = "PriceCharting: what this card has actually sold for";
   return tile ? `<span class="sf-link tp-link" role="link" tabindex="0" data-sf="${esc(u)}" title="${esc(tip)}" aria-label="${esc(tip)}">${PC_ICON}</span>`
