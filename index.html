@@ -2521,20 +2521,20 @@ function sfLinkFor(d){
   const m = /^(.*) \[([A-Z0-9]+)\]/.exec(d.card || "");
   return m ? `https://scryfall.com/search?q=${encodeURIComponent(`!"${m[1]}" set:${m[2].toLowerCase()}`)}` : "";
 }
-const SF_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm0 2.2a1.1 1.1 0 1 1 0 2.2 1.1 1.1 0 0 1 0-2.2ZM9.6 12H6.4v-1h.8V7.6h-.8v-1h2.4V11h.8v1Z"/></svg>';
+const SF_ICON = '<svg viewBox="0 0 128 128" width="15" height="15" aria-hidden="true"><circle cx="50" cy="50" r="28" fill="none" stroke="currentColor" stroke-width="16"/><line x1="72" y1="72" x2="102" y2="102" stroke="currentColor" stroke-width="18" stroke-linecap="round"/></svg>';   // Josh's artwork (Dec 25 2026): magnifying glass = Scryfall, price tag = TCGplayer, chart line = PriceCharting. Drawn in the text colour so they read in light and dark.
 // picture of the exact printing a deal is priced against (bigger Scryfall image; falls back to Scryfall's name + set lookup)
 function sfImgFor(d){
   const c = dealCard(d); if (c && c.img) return c.img.replace("/small/", "/normal/");
   const m = /^(.*) \[([A-Z0-9]+)\]/.exec(d.card || "");
   return m ? `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(m[1])}&set=${m[2].toLowerCase()}&format=image&version=normal` : "";
 }
-const TP_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1ZM5.9 4.2h2.5c1.6 0 2.6.9 2.6 2.3s-1 2.3-2.6 2.3H7.3v3H5.9V4.2Zm1.4 1.2v2.2h1c.8 0 1.3-.4 1.3-1.1s-.5-1.1-1.3-1.1h-1Z"/></svg>';
+const TP_ICON = '<svg viewBox="0 0 128 128" width="15" height="15" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M26 20H60L108 68L68 108L20 60V26A6 6 0 0 1 26 20ZM44 36A8 8 0 1 0 44 52A8 8 0 1 0 44 36Z"/></svg>';
 // the P next to the i: this exact printing on TCGplayer, at the condition the deal is in (what copies in that condition sell for)
 const tpBtn = (d, tile) => { let t; try{ t = tcgFor(d); }catch(e){ return ""; } if (!t.u) return "";
   const tip = `TCGplayer: ${t.name} copies of this printing`;
   return tile ? `<span class="sf-link tp-link" role="link" tabindex="0" data-sf="${esc(t.u)}" title="${esc(tip)}" aria-label="${esc(tip)}">${TP_ICON}</span>`
               : `<a class="sf-link tp-link" href="${esc(t.u)}" target="_blank" rel="noopener" title="${esc(tip)}" aria-label="${esc(tip)}">${TP_ICON}</a>`; };
-const PC_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1ZM10.65 5.35A3.75 3.75 0 1 0 10.65 10.65L9.59 9.59A2.25 2.25 0 1 1 9.59 6.41Z"/></svg>';   // one path, no mask: a mask id repeated on every row went blank on the computer (the first copy sits in the hidden phone tiles)
+const PC_ICON = '<svg viewBox="0 0 128 128" width="15" height="15" aria-hidden="true"><path d="M18 92L50 60L72 78L106 36" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M82 36H106V60" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 // the C next to the P: this card and set on PriceCharting, which lists actual sold prices (a link only - the desk reads nothing from it)
 const pcBtn = (d, tile) => { if (!d || !d.card) return ""; const u = priceChartingLink(d.card), tip = "PriceCharting: what this card has actually sold for";
   return tile ? `<span class="sf-link tp-link" role="link" tabindex="0" data-sf="${esc(u)}" title="${esc(tip)}" aria-label="${esc(tip)}">${PC_ICON}</span>`
