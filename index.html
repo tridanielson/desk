@@ -2509,7 +2509,7 @@ const sniperAge = d => { const t = listedMs(d) ?? foundMs(d), age = Date.now() -
 function listedHTML(d, short){
   const t = listedMs(d); if (t == null) return '<span class="mut" title="Not recorded (deals found before Nov 14 by the 3-hour scan)">–</span>';
   const f = foundMs(d), lag = isNaN(f) ? null : f - t;
-  return `<span title="Listed ${esc(whenAZ(new Date(t).toISOString()))}${lag != null ? ` · found ${agoTxt(lag)} after it went live` : ""}">${short === "lag" && lag != null ? (lag < 6e4 ? "listed just before it was found" : lag < 2 * 864e5 ? "listed " + agoTxt(lag) + " before it was found" : "listed " + new Date(t).toLocaleDateString("en-US", {month: "short", day: "numeric", year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : "numeric"}) + " · older listing") : short ? "listed " + agoTxt(Date.now() - t) + " ago" : esc(whenAZ(new Date(t).toISOString()))}${!short && lag != null ? `<br><span class="mut" style="font-size:11px">found +${agoTxt(lag)}</span>` : ""}</span>`;
+  return `<span title="Listed ${esc(whenAZ(new Date(t).toISOString()))}${lag != null ? ` · found ${agoTxt(lag)} after it went live` : ""}">${short === "lag" && lag != null ? (lag < 6e4 ? "listed just before it was found" : lag < 2 * 864e5 ? "listed " + agoTxt(lag) + " before it was found" : "listed " + new Date(t).toLocaleDateString("en-US", {month: "short", day: "numeric", year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : "numeric"}) + " · older listing") : short ? "listed " + agoTxt(Date.now() - t) : esc(whenAZ(new Date(t).toISOString()))}${!short && lag != null ? `<br><span class="mut" style="font-size:11px">found +${agoTxt(lag)}</span>` : ""}</span>`;
 }
 const dealWhen = d => { const t = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(d.found_at) ? d.found_at : d.found_at + "Z"); return isNaN(t) ? d.found_at : whenAZ(new Date(t).toISOString()); };
 // quality badges: damage words, look-alike reprints, SlaveAI verdict
@@ -6692,9 +6692,9 @@ function renderSD(){
   const stat = (label, v, sub) => `<div class="stat"><span>${label}</span><b>${v}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
   const kinds = [...new Set(items.map(i => i.kind))];
   const lite = !COSTS();
-  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-end"><div><h2>Sealed</h2>
-      <p class="sub" style="margin:0">${lite ? "Unopened product you hold and what it's worth now" : "Unopened product you hold, with what you paid"} - Secret Lairs, booster boxes, packs, decks. Worth = TCGplayer market price${SD.vals ? `, from ${esc(azFmt(SD.vals.updated, {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}))} AZ` : ""}. Only you can see this.</p></div>
-      <div class="row">${costsTogHTML()}<button class="btn small" id="sdAdd">+ Add Sealed</button>${lite ? "" : `<button class="btn ghost small xls-btn" type="button" title="Download as an Excel file">⬇ Export to Excel</button>`}</div></div>
+  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Sealed</h2>
+      <div class="row">${costsTogHTML()}<button class="btn small" id="sdAdd">+ Add Sealed</button>${lite ? "" : `<button class="btn ghost small xls-btn" type="button" title="Download as an Excel file">⬇ Export</button>`}</div></div>
+    <p class="sub" style="margin:4px 0 0">${lite ? "Unopened product you hold and what it's worth now" : "Unopened product you hold, with what you paid"} - Secret Lairs, booster boxes, packs, decks. Worth = TCGplayer market price${SD.vals ? `, from ${esc(azFmt(SD.vals.updated, {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}))} AZ` : ""}.</p>
     <div class="stats" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin:14px 0${lite ? ";display:none" : ""}">
       ${stat("Sealed", `${sum(held, i => i.qty)} items`, `${sdGroups(held).length} products`)}
       ${stat("You paid", money(sum(held, i => i.cost)), "for what's still sealed")}
