@@ -7935,7 +7935,10 @@ function openColEdit(id, pre, hooks){   // hooks {after(row), back()}: opened fr
         upd.grade = $("#eGraded").checked || gn ? ($("#eGradeCo").value + (gn ? " " + gn : "")) : "";   // a grade typed in counts even if the box wasn't ticked
  } }
     let added = null;
-    if (id) Object.assign(r, upd); else added = colAddRow(Object.assign({}, r, upd, {id: newId("c-")}));
+    if (id){ const got = r.status === "ordered" && upd.status === "owned";   // just received: it goes to the top of Recently Added
+      if (got && !/received \d{4}-\d\d-\d\d/.test(upd.notes)) upd.notes = [upd.notes, "received " + todayAZ()].filter(Boolean).join(" · ");
+      Object.assign(r, upd); if (got){ COL.inv.splice(COL.inv.indexOf(r), 1); COL.inv.push(r); } }
+    else added = colAddRow(Object.assign({}, r, upd, {id: newId("c-")}));
     if (hooks && hooks.after && added) hooks.after(added);
     if (added) quickPrice([added]);
     markDirty("collection"); renderCOL(); if (document.querySelector("#tab-sets.on")) renderSETS();
