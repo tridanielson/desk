@@ -2987,9 +2987,33 @@ function dpreApply(p){
   const ss = $("#dSortSel"); if (ss && ss.value !== (p.sort || "") && [...ss.options].some(o => o.value === (p.sort || ""))){ ss.value = p.sort || ""; ss.dispatchEvent(new Event("change")); }
   $("#dSet").dispatchEvent(new Event("input"));   // the set button's label, and the list itself
 }
-function dpreSave(){ store.set("pd_dealpresets", JSON.stringify(DPRE.list)); dpreRender(); }
+function dpreSave(){ store.set("pd_dealpresets", JSON.stringify(DPRE.list)); dpreRender(); dprePush(); }
+// Presets belong to the account, not the device (Josh, Dec 25 2026): collection/presets.csv, so the phone and the computer show the same ones.
+// The copy on the device is only a cache for the moment before the account's list arrives.
+const DPRE_FILE = "collection/presets.csv", dpreMine = () => ROLE === "owner" || ROLE === "user";
+const dpreCSV = () => toCSV(["name", "sort", "filters"], DPRE.list.map(p => ({name: p.name, sort: p.sort || "", filters: JSON.stringify(p.f || {})})));
+async function dprePush(){
+  if (!dpreMine()) return;
+  const my = (DPRE.seq = (DPRE.seq || 0) + 1); while (DPRE.busy) await DPRE.busy; if (my !== DPRE.seq) return;   // only the latest list is sent
+  DPRE.busy = (async () => {
+    try{ DPRE.sha = await GH.putFile(DPRE_FILE, dpreCSV(), DPRE.sha, "Update filter presets (Price Desk)"); }
+    catch(e){ try{ const f = (await rawServer("readFiles", AUTH.token, [DPRE_FILE]))[DPRE_FILE] || {}; DPRE.sha = await GH.putFile(DPRE_FILE, dpreCSV(), f.sha || null, "Update filter presets (Price Desk)"); }
+      catch(e2){ toast("Couldn't save your presets to your account - they're kept on this device for now.", 6000); } }
+    store.set("pd_dealpresets_acct", "1");
+  })(); await DPRE.busy; DPRE.busy = null;
+}
+async function dpreLoad(){
+  if (!dpreMine()) return;
+  try{ const f = (await GH.readFiles([DPRE_FILE]))[DPRE_FILE] || {}; DPRE.sha = f.sha || null;
+    const acct = (f.text ? parseCSV(f.text) : []).map(r => { try{ return {name: r.name, sort: r.sort || "", f: JSON.parse(r.filters || "{}")}; }catch(e){ return null; } }).filter(x => x && x.name);
+    // a device that has never synced still holds presets made on it: they join the account's list once
+    const add = store.get("pd_dealpresets_acct") === "1" ? [] : DPRE.list.filter(p => p && p.name && !acct.some(a => a.name.toLowerCase() === p.name.toLowerCase()));
+    DPRE.list = acct.concat(add); store.set("pd_dealpresets", JSON.stringify(DPRE.list)); dpreRender();
+    if (add.length || (f.text == null && DPRE.list.length)) await dprePush(); else store.set("pd_dealpresets_acct", "1");
+  }catch(e){}
+}
 function dpreOpen(){
-  openModal(`<h3>Filter Presets</h3><div class="mut" style="font-size:13px">Set the filters and the sort the way you want them first. Then name them here. Tap a preset on the Deals page to put them all back. Presets stay on this device.</div>
+  openModal(`<h3>Filter Presets</h3><div class="mut" style="font-size:13px">Set the filters and the sort the way you want them first. Then name them here. Pick a preset on the Deals page to put them all back. Presets are saved to your account, so every device shows the same ones.</div>
     <div class="row" style="margin-top:12px"><input id="dpName" maxlength="30" placeholder="Name, e.g. All Deals" style="flex:1;min-width:160px"><button class="btn" id="dpSave" type="button">Save Preset</button></div>
     <div id="dpList" style="margin-top:12px"></div><div class="acts"><button class="btn ghost" id="dpClose" type="button">Done</button></div>`);
   let arm = -1;   // the preset whose Save was tapped once: its name is in the box, the second tap overwrites it
@@ -6652,7 +6676,7 @@ function renderSD(){
   box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-end"><div><h2>${lite ? "Sealed" : "Sealed Costs"}</h2>
       <p class="sub" style="margin:0">${lite ? "Unopened product you hold and what it's worth now" : "Unopened product you hold, with what you paid"} - Secret Lairs, booster boxes, packs, decks. Worth = TCGplayer market price${SD.vals ? `, from ${esc(azFmt(SD.vals.updated, {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}))} AZ` : ""}. Only you can see this.</p></div>
       <div class="row"><button class="btn small" id="sdAdd">+ Add Sealed</button>${lite ? "" : `<button class="btn ghost small xls-btn" type="button" title="Download as an Excel file">⬇ Export to Excel</button>`}</div></div>
-    <div class="stats" ${lite ? "hidden " : ""}style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin:14px 0">
+    <div class="stats" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin:14px 0${lite ? ";display:none" : ""}">
       ${stat("Sealed", `${sum(held, i => i.qty)} items`, `${sdGroups(held).length} products`)}
       ${stat("You paid", money(sum(held, i => i.cost)), "for what's still sealed")}
       ${stat("Worth Now", money(sum(priced, i => i.value)), held.length - priced.length ? `${held.length - priced.length} rows Unknown` : "")}
@@ -6662,7 +6686,7 @@ function renderSD(){
       ${stat("Sold profit", gainHTML(sum(sold, i => (i.sold || 0) * i.qty - i.fees - i.cost)), `${sum(sold, i => i.qty)} sold`)}
     </div>
     <div class="panel row"${lite ? ' style="margin-top:14px"' : ""}><input id="sdQ" placeholder="Search sealed…" value="${esc(SD.q)}" style="flex:1;min-width:180px">
-      <select id="sdStatus"${lite ? " hidden" : ""}><option value="sealed">Still Sealed</option><option value="opened">Opened</option><option value="sold">Sold</option><option value="given">Given Away</option><option value="">Everything</option></select>
+      <select id="sdStatus"${lite ? ' style="display:none"' : ""}><option value="sealed">Still Sealed</option><option value="opened">Opened</option><option value="sold">Sold</option><option value="given">Given Away</option><option value="">Everything</option></select>
       <select id="sdKind"><option value="">All Kinds</option>${kinds.map(k => `<option value="${esc(k)}">${esc(sdKindLabel(k))}</option>`).join("")}</select>
       <span class="status" id="sdCount"></span></div>
     ${sdRadarHTML()}
@@ -6929,7 +6953,7 @@ function openSDEdit(id, pre){
       <div><label for="sdeKind">Kind</label><select id="sdeKind">${Object.entries(SD_KINDS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></div>
       <div><label for="sdeFin">Finish</label><select id="sdeFin"><option value="nonfoil">Non-Foil</option><option value="foil">Foil</option></select></div>
       <div><label for="sdeQty">Quantity</label><input id="sdeQty" type="number" min="1" value="${esc(r.qty)}"></div>
-      <div${SD.money ? "" : " hidden"}><label for="sdeCost">Paid each ($) <span class="btn ghost small" role="button" id="sdeMsrp" hidden title="Fill in Wizards' retail price - e.g. a friend bought it for you at MSRP"></span></label><input id="sdeCost" inputmode="decimal" value="${esc(r.cost_each)}"></div>
+      <div${SD.money ? "" : ' style="display:none"'}><label for="sdeCost">Paid each ($) <span class="btn ghost small" role="button" id="sdeMsrp" hidden title="Fill in Wizards' retail price - e.g. a friend bought it for you at MSRP"></span></label><input id="sdeCost" inputmode="decimal" value="${esc(r.cost_each)}"></div>
       <div><label for="sdeAcq">Acquired</label><input id="sdeAcq" type="date" value="${esc(r.acquired)}"></div>
       <div><label for="sdeSrc">Where From</label><input id="sdeSrc" value="${esc(r.source)}" list="sdeSrcs" placeholder="e.g. eBay, LGS, Wizards"><datalist id="sdeSrcs">${srcs.map(x => `<option value="${esc(x)}">`).join("")}</datalist></div>
       <div><label for="sdeLoc">Storage location (optional)</label><input id="sdeLoc" value="${esc(r.location)}"></div>
@@ -10363,6 +10387,7 @@ async function loadAll(){
   if (GONE.loaded) applyGone();
   markNewSinceLastVisit();
   READONLY = !d0.canEdit; ROLE = d0.canEdit ? "owner" : (d0.role === "user" ? "user" : d0.role === "peek" ? "peek" : "viewer");
+  try{ dpreLoad(); }catch(e){}   // filter presets follow the account
   document.body.classList.toggle("readonly", READONLY); document.body.classList.toggle("user", ROLE === "user"); document.body.classList.toggle("peek", ROLE === "peek");
   document.body.classList.toggle("nodeals", !d0.canEdit && !d0.dealsPublic);
   $("#acctName").textContent = d0.name || "";
