@@ -7896,7 +7896,10 @@ function openColEdit(id, pre, hooks){   // hooks {after(row), back()}: opened fr
       <div class="full"><label for="eNotes">Notes</label><input id="eNotes" value="${esc(r.notes)}"></div>
     </div>
     <div class="acts">${id ? '<button class="btn ghost" id="eDel" type="button" style="margin-right:auto">Delete</button>' : ""}<button class="btn ghost" id="eCancel" type="button">Cancel</button>${id ? "" : '<button class="btn" id="eMore" type="button" title="Add this one, then keep the window open for another (same card filled in - change the condition, quantity or price)">Another Copy</button><button class="btn ghost" id="eNext" type="button" title="Add this one and start the next card (Enter)">Add &amp; Next Card</button>'}<button class="btn" id="eOk" type="button">${id ? "Save" : "Add &amp; Done"}</button></div>`);
-  $("#eFin").value = r.finish || "nonfoil"; if ($("#eCond")) $("#eCond").value = r.condition || "NM";
+  $("#eFin").value = r.finish || "nonfoil";
+  { const it = id && ((COL.data || {}).items || []).find(x => x.id === id), o = [...$("#eFin").options].find(x => x.value === "foil");   // a surge foil says so in the Finish box
+    if (it && it.ft && o) o.textContent = it.ft.replace(/\b\w/g, c => c.toUpperCase()); }
+  if ($("#eCond")) $("#eCond").value = r.condition || "NM";
   if ($("#eLang")){ const lg = (r.language || "EN").toUpperCase(); if (!COL_LANGS.some(x => x[0] === lg)) $("#eLang").insertAdjacentHTML("beforeend", `<option value="${esc(lg)}">${esc(lg)}</option>`); $("#eLang").value = lg; } $("#eStat").value = ["listed", "ordered"].includes(r.status) ? r.status : "owned";
   // the collector # belongs to one card: when the name changes (e.g. "Add & Add Another" from a set, then a new name typed),
   // look the new card up in the same set, or clear the number - otherwise it saves as the previous card's number and counts as that card
