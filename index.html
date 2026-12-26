@@ -10057,6 +10057,12 @@ function nextRun(k){   // matches the schedule in .github/workflows/price-tracke
   else { t.setUTCMinutes(45, 0, 0); while (t <= n || t.getUTCHours() % 3) t.setTime(t.getTime() + 36e5); }
   return t.toISOString();
 }
+// The header's "sniper live" was judged from the moment the page loaded, so a page left open 5 minutes showed a warning for a sniper
+// that was running fine (Josh's phone, Dec 25 2026). Ask for its last sweep every 2 minutes while the page is in view.
+setInterval(async () => { if (document.hidden || READONLY || !S.sniper || !S.sniper.on) return;
+  try{ const r = await rawServer("sniperPulse", AUTH.token); if (r && r.status){ S.sniper.status = r.status; renderUpdated(); } }catch(e){} }, 2 * 6e4);
+document.addEventListener("visibilitychange", async () => { if (document.hidden || READONLY || !S.sniper || !S.sniper.on) return;
+  try{ const r = await rawServer("sniperPulse", AUTH.token); if (r && r.status){ S.sniper.status = r.status; renderUpdated(); } }catch(e){} });
 function renderUpdated(msg){
   const el = $("#updated"); if (!el) return;
   if (msg){ el.textContent = msg; return; }
