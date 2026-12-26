@@ -855,11 +855,12 @@ header .gamesw a:not(.on):hover{background:rgba(255,255,255,.14)}
     <button data-tab="market" data-group="deals" title="What's moving: your tracked cards' biggest price changes, sets trending, cards near their low">Market</button>
     <button data-tab="all" data-group="deals" hidden title="Every card priced daily">All Prices</button>
     <button data-tab="col" data-group="mine" title="What you own, what it is worth, and profit on sales">Collection</button>
+    <button data-tab="sealed" data-group="mine" title="Unopened product you hold and what it is worth now: Secret Lairs, booster boxes, packs, decks">Sealed</button>
     <button data-tab="sets" data-group="mine" title="Every set you own cards from, and the ones you are completing">Sets</button>
     <button data-tab="decks" data-group="mine" title="Paste a deck list: every printing, prices, and what you still need">Decks</button>
     <button data-tab="packs" data-group="packs" title="Everything each booster of a set can hold - odds and value, sortable">Packs</button>
     <button data-tab="sl" data-group="extra" class="owner-only" title="Every Secret Lair drop, upcoming dates, and your orders">Secret Lair</button>
-    <button data-tab="sealed" data-group="extra" class="owner-only" title="Unopened product you hold: Secret Lairs, booster boxes, packs, decks">Sealed</button>
+    <button data-tab="sealedx" data-group="extra" class="owner-only" title="Sealed product with the money: what you paid, gain, opened, sold, given">Sealed Costs</button>
     <button data-tab="comics" data-group="extra" class="owner-only" title="Every Magic comic, and which ones you have">Comics</button>
     <button data-tab="dboxes" data-group="extra" class="owner-only" title="Every Magic deck box, and which ones you have">Deck Boxes</button>
     <button data-tab="dice" data-group="extra" class="owner-only" title="Every Magic spindown life counter, with pictures, and which ones you have">Dice</button>
@@ -1211,6 +1212,7 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
 <section class="tab" id="tab-sealed">
   <div id="sdBody"><p class="empty loadmsg">Loading…</p></div>
 </section>
+<section class="tab" id="tab-sealedx"></section>
 
 <section class="tab" id="tab-packs">
   <div id="pkBody"><p class="empty loadmsg">Loading…</p></div>
@@ -6439,7 +6441,7 @@ async function loadCOL(force){
     COL.loaded = true; pimpLoad();
     try{ quickPrice(colItems("*").filter(i => i.pending && i.kind === "card").slice(0, 80).map(i => i.row)); }catch(e){}   // added on the phone, looking on the PC
   }catch(e){ COL.error = e.message; }
-  COL.loading = false; renderCOL(); if (document.querySelector("#tab-sets.on")) renderSETS(); if (document.querySelector("#tab-sealed.on")) renderSD(); if (document.querySelector("#tab-decks.on") && typeof renderDECKS === "function") renderDECKS();
+  COL.loading = false; renderCOL(); if (document.querySelector("#tab-sets.on")) renderSETS(); if (document.querySelector("#tab-sealed.on, #tab-sealedx.on")) renderSD(); if (document.querySelector("#tab-decks.on") && typeof renderDECKS === "function") renderDECKS();
   if (typeof renderSLOrders === "function") renderSLOrders();
 }
 // how many of a line have arrived (a line can arrive in parts: "1 of 2")
@@ -6646,10 +6648,11 @@ function renderSD(){
   const sold = items.filter(i => i.status === "sold"), opened = items.filter(i => i.status === "opened");
   const stat = (label, v, sub) => `<div class="stat"><span>${label}</span><b>${v}</b>${sub ? `<span>${sub}</span>` : ""}</div>`;
   const kinds = [...new Set(items.map(i => i.kind))];
-  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-end"><div><h2>Sealed</h2>
-      <p class="sub" style="margin:0">Unopened product you hold - Secret Lairs, booster boxes, packs, decks. Worth = TCGplayer market price${SD.vals ? `, from ${esc(azFmt(SD.vals.updated, {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}))} AZ` : ""}. Only you can see this.</p></div>
-      <div class="row"><button class="btn small" id="sdAdd">+ Add Sealed</button><button class="btn ghost small xls-btn" type="button" title="Download as an Excel file">⬇ Export to Excel</button></div></div>
-    <div class="stats" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin:14px 0">
+  const lite = !SD.money;
+  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:flex-end"><div><h2>${lite ? "Sealed" : "Sealed Costs"}</h2>
+      <p class="sub" style="margin:0">${lite ? "Unopened product you hold and what it's worth now" : "Unopened product you hold, with what you paid"} - Secret Lairs, booster boxes, packs, decks. Worth = TCGplayer market price${SD.vals ? `, from ${esc(azFmt(SD.vals.updated, {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}))} AZ` : ""}. Only you can see this.</p></div>
+      <div class="row"><button class="btn small" id="sdAdd">+ Add Sealed</button>${lite ? "" : `<button class="btn ghost small xls-btn" type="button" title="Download as an Excel file">⬇ Export to Excel</button>`}</div></div>
+    <div class="stats" ${lite ? "hidden " : ""}style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin:14px 0">
       ${stat("Sealed", `${sum(held, i => i.qty)} items`, `${sdGroups(held).length} products`)}
       ${stat("You paid", money(sum(held, i => i.cost)), "for what's still sealed")}
       ${stat("Worth Now", money(sum(priced, i => i.value)), held.length - priced.length ? `${held.length - priced.length} rows Unknown` : "")}
@@ -6658,8 +6661,8 @@ function renderSD(){
       ${(() => { const gv = items.filter(i => i.status === "given"); return gv.length ? stat("Given away", `${sum(gv, i => i.qty)}`, `worth ${money(sum(gv, i => i.value))} · not in your totals`) : ""; })()}
       ${stat("Sold profit", gainHTML(sum(sold, i => (i.sold || 0) * i.qty - i.fees - i.cost)), `${sum(sold, i => i.qty)} sold`)}
     </div>
-    <div class="panel row"><input id="sdQ" placeholder="Search sealed…" value="${esc(SD.q)}" style="flex:1;min-width:180px">
-      <select id="sdStatus"><option value="sealed">Still Sealed</option><option value="opened">Opened</option><option value="sold">Sold</option><option value="given">Given Away</option><option value="">Everything</option></select>
+    <div class="panel row"${lite ? ' style="margin-top:14px"' : ""}><input id="sdQ" placeholder="Search sealed…" value="${esc(SD.q)}" style="flex:1;min-width:180px">
+      <select id="sdStatus"${lite ? " hidden" : ""}><option value="sealed">Still Sealed</option><option value="opened">Opened</option><option value="sold">Sold</option><option value="given">Given Away</option><option value="">Everything</option></select>
       <select id="sdKind"><option value="">All Kinds</option>${kinds.map(k => `<option value="${esc(k)}">${esc(sdKindLabel(k))}</option>`).join("")}</select>
       <span class="status" id="sdCount"></span></div>
     ${sdRadarHTML()}
@@ -6700,18 +6703,19 @@ function sdRecentHTML(){
   const cut = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
   // Secret Lairs you confirm as received count as added (not the ones moved over in bulk when the Sealed tab started)
   const when = r => r.status === "opened" ? r.opened_at : r.status === "sold" ? r.sold_at : r.status === "given" ? r.given_at : r.ref && sdTs(r) < SL_RECENT_SINCE ? "" : sdAddedAt(r);
-  const rec = SD.rows.filter(r => (when(r) || "") >= cut)
+  const lite = !SD.money;
+  const rec = SD.rows.filter(r => (when(r) || "") >= cut && (!lite || (r.status || "sealed") === "sealed" || r.status === "opened"))
     .sort((a, b) => (when(b) + "|" + String(sdTs(b)).padStart(14, "0")).localeCompare(when(a) + "|" + String(sdTs(a)).padStart(14, "0"))).slice(0, 60);
   if (!rec.length) return "";
-  return `<details class="panel" id="sdRecentBox" style="padding:10px 14px"${store.get("pd_sdrecent_open") === "1" ? " open" : ""}><summary style="cursor:pointer"><b style="font-size:13px">Recently added, opened, sold or given (${rec.length})</b> <span class="mut" style="font-size:12px">- ↩ Undo takes it back (an add is removed; an open, sale or gift goes back to sealed)</span></summary>
+  return `<details class="panel" id="sdRecentBox" style="padding:10px 14px"${store.get("pd_sdrecent_open") === "1" ? " open" : ""}><summary style="cursor:pointer"><b style="font-size:13px">${lite ? "Recently added or removed" : "Recently added, opened, sold or given"} (${rec.length})</b> <span class="mut" style="font-size:12px">- ${lite ? "↩ Undo puts a removed one back" : "↩ Undo takes it back (an add is removed; an open, sale or gift goes back to sealed)"}</span></summary>
     <div class="bdl-list sd-recent" style="margin-top:6px">${rec.map(r => { const n = COL.inv.filter(c => c.ref === r.id).length;
-      return `<div class="bdl-row"><span><b>${r.status === "sold" ? "Sold" : r.status === "given" ? "Given" + (r.given_to ? " to " + esc(r.given_to) : "") : r.status === "sealed" ? (r.ref ? "Received" : "Added") : "Opened"}</b> ${esc(when(r))} · <a href="#" class="sd-find" data-sdfind="${esc(r.id)}" title="Show it in the list below to mark it opened, sold or given">${esc(r.product.replace(/^Secret Lair x /i, ""))}</a> ×${esc(r.qty)}${n ? ` <span class="mut">· ${n} card row${n > 1 ? "s" : ""} in Collection</span>` : ""}</span><span style="margin-left:auto;padding-left:8px;display:flex;gap:6px;align-items:center"><span class="btn ghost small" role="button" style="white-space:nowrap" data-sdedit="${esc(r.id)}" title="Change the price, quantity, where from, date...">✎ Edit</span>${r.status === "sealed" ? (r.ref ? '<span class="mut" style="font-size:12px;white-space:nowrap">undo on Secret Lair tab</span>' : `<span class="btn ghost small" role="button" style="white-space:nowrap" data-sdunadd="${esc(r.id)}" title="Added by mistake? Remove it">↩ Undo</span>`)
+      return `<div class="bdl-row"><span><b>${r.status === "sold" ? "Sold" : r.status === "given" ? "Given" + (r.given_to ? " to " + esc(r.given_to) : "") : r.status === "sealed" ? (r.ref ? "Received" : "Added") : lite ? "Removed" : "Opened"}</b> ${esc(when(r))} · <a href="#" class="sd-find" data-sdfind="${esc(r.id)}" title="Show it in the list below to mark it opened, sold or given">${esc(r.product.replace(/^Secret Lair x /i, ""))}</a> ×${esc(r.qty)}${n ? ` <span class="mut">· ${n} card row${n > 1 ? "s" : ""} in Collection</span>` : ""}</span><span style="margin-left:auto;padding-left:8px;display:flex;gap:6px;align-items:center"><span class="btn ghost small" role="button" style="white-space:nowrap" data-sdedit="${esc(r.id)}" title="Change the price, quantity, where from, date...">✎ Edit</span>${r.status === "sealed" ? (r.ref ? '<span class="mut" style="font-size:12px;white-space:nowrap">undo on Secret Lair tab</span>' : `<span class="btn ghost small" role="button" style="white-space:nowrap" data-sdunadd="${esc(r.id)}" title="Added by mistake? Remove it">↩ Undo</span>`)
         : `<span class="btn ghost small" role="button" style="white-space:nowrap" data-sdundoid="${esc(r.id)}">${r.status === "given" ? "↩ Back to me" : "↩ Undo"}</span>`}</span></div>`; }).join("")}</div></details>`;
 }
 function renderSDList(){
   if ($("#sdRecent")){ $("#sdRecent").innerHTML = SD.status === "sealed" ? sdRecentHTML() : "";
     const rb = $("#sdRecentBox"); if (rb) rb.addEventListener("toggle", () => store.set("pd_sdrecent_open", rb.open ? "1" : "0")); }
-  const q = SD.q.trim().toLowerCase();
+  const q = SD.q.trim().toLowerCase(), lite = !SD.money;
   const items = sdItems().filter(i => i.qty > 0 && (!SD.status || i.status === SD.status) && (!SD.kind || i.kind === SD.kind) &&
     (!q || (i.product + " " + sdKindLabel(i.kind) + " " + (i.row.source || "") + " " + (i.row.notes || "") + " " + (i.row.location || "")).toLowerCase().includes(q)));
   const groups = sdGroups(items).sort((a, b) => (b.value ?? -1) - (a.value ?? -1) || a.first.product.localeCompare(b.first.product));
@@ -6720,11 +6724,22 @@ function renderSDList(){
   const worth = g => g.value == null ? `<span class="mut unk" title="${esc(g.items.find(i => i.why)?.why || "")}">Unknown ⓘ</span>` : (g.est ? '<span title="No sealed price on TCGplayer yet - this is what its cards are worth">≈ </span>' : "") + money(g.value);
   const badge = g => g.first.status === "opened" ? ' <span class="badge b-out">OPENED</span>' : g.first.status === "sold" ? ' <span class="badge b-up">SOLD</span>'
     : g.first.status === "given" ? ` <span class="badge b-src">GIVEN${[...new Set(g.items.map(i => i.row.given_to).filter(Boolean))].length ? " TO " + esc([...new Set(g.items.map(i => i.row.given_to).filter(Boolean))].join(", ").toUpperCase()) : ""}</span>` : "";
-  const meta = g => `${esc(sdKindLabel(g.first.kind))}${g.first.finish && g.first.kind === "secret_lair" ? " · " + esc(g.first.finish === "foil" ? "Foil" : "Non-Foil") : ""}${g.items.length > 1 ? ` · ${[...new Set(g.items.map(i => i.cost_each))].length > 1 ? "paid " + g.items.map(i => (i.qty > 1 ? i.qty + "×" : "") + money(i.cost_each)).join(" + ") : g.items.length + " entries"}` : g.first.row.source ? " · " + esc(g.first.row.source) : ""}${g.first.row.location ? " · 📍" + esc(g.first.row.location) : ""}`;
+  const meta = g => `${esc(sdKindLabel(g.first.kind))}${g.first.finish && g.first.kind === "secret_lair" ? " · " + esc(g.first.finish === "foil" ? "Foil" : "Non-Foil") : ""}${lite ? "" : g.items.length > 1 ? ` · ${[...new Set(g.items.map(i => i.cost_each))].length > 1 ? "paid " + g.items.map(i => (i.qty > 1 ? i.qty + "×" : "") + money(i.cost_each)).join(" + ") : g.items.length + " entries"}` : g.first.row.source ? " · " + esc(g.first.row.source) : ""}${g.first.row.location ? " · 📍" + esc(g.first.row.location) : ""}`;
   const acts = g => { const st = g.first.status;
+    if (lite) return `<span class="btn small" role="button" data-sdremove="${esc(g.key)}" title="Opened it, sold it or let it go: it leaves your list. ↩ Undo is under Recently added or removed.">Remove</span> <span class="btn ghost small" role="button" data-sdmore="${esc(g.key)}" title="Got another one? Add it">+1 More</span> `
+      + (g.items.length > 1 ? `<span class="btn ghost small" role="button" data-sdlist="${esc(g.key)}">${SD.openG.has(g.key) ? "▾" : "▸"} ${g.items.length}</span>` : `<span class="btn ghost small" role="button" data-sdedit="${esc(g.first.id)}">Edit</span>`);
     return (st === "sealed" ? `<span class="btn small" role="button" data-sdopen="${esc(g.key)}" title="You opened it: it leaves your sealed totals (kept in history). A Secret Lair lets you pick which cards go to Collection.">Mark Opened</span> <span class="btn small" role="button" data-sdsell="${esc(g.key)}" title="Record the sale and your profit">Mark Sold</span> <span class="btn small" role="button" data-sdgive="${esc(g.key)}" title="Gave it to someone (still sealed): it leaves your totals, and ↩ Back to me returns it">Mark Given</span> <span class="btn ghost small" role="button" data-sdmore="${esc(g.key)}" title="Bought another one? Add it with its own price">+1 More</span> ` : g.items.length === 1 ? `<span class="btn ghost small" role="button" data-sdundoid="${esc(g.first.id)}" title="Back to sealed">${st === "given" ? "↩ Back to me" : "↩ Undo"}</span> ` : "")
       + (g.items.length > 1 ? `<span class="btn ghost small" role="button" data-sdlist="${esc(g.key)}">${SD.openG.has(g.key) ? "▾" : "▸"} ${g.items.length}</span>` : `<span class="btn ghost small" role="button" data-sdedit="${esc(g.first.id)}">Edit</span>`); };
-  const sub = g => SD.openG.has(g.key) && g.items.length > 1 ? `<tr class="bdl-tr"><td colspan="7"><div class="bdl-list">${g.items.map(i => `<div class="bdl-row"><span>×${i.qty} · ${money(i.cost_each)} each · ${esc(i.row.acquired || "")}${i.row.account ? " · " + esc(acctLabel(i.row.account)) : ""}${i.row.source ? " · " + esc(i.row.source) : ""}${i.row.notes ? ` · <span class="mut">${esc(i.row.notes.slice(0, 60))}</span>` : ""}</span><span style="margin-left:auto">${i.status !== "sealed" ? `<span class="btn ghost small" role="button" data-sdundoid="${esc(i.id)}">${i.status === "given" ? "↩ Back to me" : "↩ Undo"}</span> ` : ""}${i.row.given_to ? `<span class="mut" style="font-size:12px">to ${esc(i.row.given_to)} ${esc(i.row.given_at || "")}</span> ` : ""}<span class="btn ghost small" role="button" data-sdedit="${esc(i.id)}">Edit</span></span></div>`).join("")}</div></td></tr>` : "";
+  const sub = g => SD.openG.has(g.key) && g.items.length > 1 ? `<tr class="bdl-tr"><td colspan="7"><div class="bdl-list">${g.items.map(i => `<div class="bdl-row"><span>×${i.qty}${lite ? "" : ` · ${money(i.cost_each)} each`} · ${esc(i.row.acquired || "")}${i.row.account ? " · " + esc(acctLabel(i.row.account)) : ""}${i.row.source ? " · " + esc(i.row.source) : ""}${i.row.notes ? ` · <span class="mut">${esc(i.row.notes.slice(0, 60))}</span>` : ""}</span><span style="margin-left:auto">${i.status !== "sealed" ? `<span class="btn ghost small" role="button" data-sdundoid="${esc(i.id)}">${i.status === "given" ? "↩ Back to me" : "↩ Undo"}</span> ` : ""}${i.row.given_to ? `<span class="mut" style="font-size:12px">to ${esc(i.row.given_to)} ${esc(i.row.given_at || "")}</span> ` : ""}<span class="btn ghost small" role="button" data-sdedit="${esc(i.id)}">Edit</span></span></div>`).join("")}</div></td></tr>` : "";
+  if (lite){   // My Cards: what you hold and what it is worth - no costs, no gain
+    $("#sdTable").innerHTML = `<thead><tr><th class="nosort">Product</th><th class="r nosort">Qty</th><th class="r nosort">Worth Each</th><th class="r nosort">Worth</th><th class="nosort"></th></tr></thead><tbody>` +
+      (groups.map(g => `<tr><td><div class="cname">${g.first.url ? `<a href="${esc(g.first.url)}" target="_blank" rel="noopener">${esc(g.first.product)}</a>` : esc(g.first.product)}</div><div class="cset">${meta(g)}</div></td>
+        <td class="r">${g.qty}</td><td class="r">${g.first.each == null ? "–" : (g.est ? "≈ " : "") + money(g.first.each)}</td><td class="r">${worth(g)}</td><td class="mk" style="white-space:nowrap">${acts(g)}</td></tr>${sub(g).replace('colspan="7"', 'colspan="5"')}`).join("")
+       || `<tr><td colspan="5" class="empty">${SD.rows.length ? "Nothing matches." : "Nothing here yet. Tap + Add Sealed for a Secret Lair, booster box, pack or deck you hold."}</td></tr>`) + "</tbody>";
+    $("#sdTiles").innerHTML = groups.map(g => `<div class="tile"><div class="t-main"><div class="t-name">${esc(g.first.product)}</div><div class="t-sub">${meta(g)}</div>
+        <div class="t-sub">×${g.qty}${g.first.each == null || g.qty < 2 ? "" : " · " + money(g.first.each) + " each"}</div><div class="t-chips mk">${acts(g)}</div>${SD.openG.has(g.key) ? sub(g).replace(/<\/?(tr|td)[^>]*>/g, "") : ""}</div>
+        <div class="t-right"><div class="t-price">${worth(g)}</div></div></div>`).join("") || '<p class="empty">Nothing here yet.</p>';
+    return; }
   $("#sdTable").innerHTML = `<thead><tr><th class="nosort">Product</th><th class="r nosort">Qty</th><th class="r nosort">Paid</th><th class="r nosort">Worth Each</th><th class="r nosort">${SD.status === "sold" ? "Sold Profit" : "Worth"}</th><th class="r nosort">Gain</th><th class="nosort"></th></tr></thead><tbody>` +
     (groups.map(g => `<tr><td><div class="cname">${g.first.url ? `<a href="${esc(g.first.url)}" target="_blank" rel="noopener">${esc(g.first.product)}</a>` : esc(g.first.product)}${badge(g)}</div><div class="cset">${meta(g)}</div></td>
       <td class="r">${g.qty}</td><td class="r">${money(g.cost)}</td><td class="r">${g.first.each == null ? "–" : (g.est ? "≈ " : "") + money(g.first.each)}</td>
@@ -6747,8 +6762,9 @@ document.addEventListener("click", e => {
     toast("Showing " + r.product.slice(0, 50) + " - clear the search box to see everything again.", 4000);
     return;
   }
-  const b = e.target.closest("#sdBody [data-sdopen], #sdBody [data-sdsell], #sdBody [data-sdundoid], #sdBody [data-sdlist], #sdBody [data-sdedit], #sdBody [data-sdmore], #sdBody [data-sdgive], #sdBody [data-sdunadd]"); if (!b) return;
-  e.preventDefault(); const g = (SD._groups || {})[b.dataset.sdopen || b.dataset.sdsell || b.dataset.sdundo || b.dataset.sdlist || b.dataset.sdmore || b.dataset.sdgive];
+  const b = e.target.closest("#sdBody [data-sdopen], #sdBody [data-sdsell], #sdBody [data-sdundoid], #sdBody [data-sdlist], #sdBody [data-sdedit], #sdBody [data-sdmore], #sdBody [data-sdgive], #sdBody [data-sdunadd], #sdBody [data-sdremove]"); if (!b) return;
+  e.preventDefault(); const g = (SD._groups || {})[b.dataset.sdopen || b.dataset.sdsell || b.dataset.sdundo || b.dataset.sdlist || b.dataset.sdmore || b.dataset.sdgive || b.dataset.sdremove];
+  if (g && b.dataset.sdremove) return sdRemove(g);
   if (b.dataset.sdunadd){ const r = SD.rows.find(x => x.id === b.dataset.sdunadd); if (r && !r.ref && (r.status || "sealed") === "sealed"){ SD.rows = SD.rows.filter(x => x !== r); markDirty("collection"); renderSD(); toast(`Removed ${r.product.slice(0, 50)}.`); } return; }
   if (b.dataset.sdundoid){ const r = SD.rows.find(x => x.id === b.dataset.sdundoid); if (r) sdUndo([r]); return; }
   if (b.dataset.sdedit) openSDEdit(b.dataset.sdedit);
@@ -6770,6 +6786,15 @@ function sdTake(g, n, upd){
     n -= k;
   }
   return out;
+}
+// Remove (My Cards view): it leaves the list - opened, sold, traded, whatever happened to it. Kept in history, so ↩ Undo brings it back.
+function sdRemove(g){
+  const go = n => { sdTake(g, n, {status: "opened", opened_at: todayAZ()}); markDirty("collection"); closeModal(); renderSD(); toast(`Removed ${n > 1 ? n + " × " : ""}${g.first.product.slice(0, 50)}. ↩ Undo is under Recently added or removed.`, 5000); };
+  if (g.qty <= 1) return go(1);
+  openModal(`<h3>Remove: ${esc(g.first.product)}</h3><div class="grid"><div><label for="sdrQty">How many of your ${g.qty}</label><input id="sdrQty" type="number" min="1" max="${g.qty}" value="1"></div></div>
+    <div class="acts"><button class="btn ghost" id="sdrCancel" type="button">Cancel</button><button class="btn" id="sdrOk" type="button">Remove</button></div>`);
+  $("#sdrCancel").addEventListener("click", closeModal);
+  $("#sdrOk").addEventListener("click", () => go(Math.min(g.qty, Math.max(1, parseInt($("#sdrQty").value) || 1))));
 }
 function sdUndo(rows){
   const ids = new Set(rows.map(r => r.id));
@@ -6904,7 +6929,7 @@ function openSDEdit(id, pre){
       <div><label for="sdeKind">Kind</label><select id="sdeKind">${Object.entries(SD_KINDS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></div>
       <div><label for="sdeFin">Finish</label><select id="sdeFin"><option value="nonfoil">Non-Foil</option><option value="foil">Foil</option></select></div>
       <div><label for="sdeQty">Quantity</label><input id="sdeQty" type="number" min="1" value="${esc(r.qty)}"></div>
-      <div><label for="sdeCost">Paid each ($) <span class="btn ghost small" role="button" id="sdeMsrp" hidden title="Fill in Wizards' retail price - e.g. a friend bought it for you at MSRP"></span></label><input id="sdeCost" inputmode="decimal" value="${esc(r.cost_each)}"></div>
+      <div${SD.money ? "" : " hidden"}><label for="sdeCost">Paid each ($) <span class="btn ghost small" role="button" id="sdeMsrp" hidden title="Fill in Wizards' retail price - e.g. a friend bought it for you at MSRP"></span></label><input id="sdeCost" inputmode="decimal" value="${esc(r.cost_each)}"></div>
       <div><label for="sdeAcq">Acquired</label><input id="sdeAcq" type="date" value="${esc(r.acquired)}"></div>
       <div><label for="sdeSrc">Where From</label><input id="sdeSrc" value="${esc(r.source)}" list="sdeSrcs" placeholder="e.g. eBay, LGS, Wizards"><datalist id="sdeSrcs">${srcs.map(x => `<option value="${esc(x)}">`).join("")}</datalist></div>
       <div><label for="sdeLoc">Storage location (optional)</label><input id="sdeLoc" value="${esc(r.location)}"></div>
@@ -10298,7 +10323,9 @@ function switchTab(name){
   navSoon();
   const stale = k => Date.now() - (TABLOAD[k] || Date.now()) > 15 * 6e4;   // reopened after a while: quietly fetch fresh data (no Refresh buttons)
   if (name === "sl" && typeof loadSL === "function"){ loadSL(stale("sl")); TABLOAD.sl = Date.now(); if (!GUESTVIEW()) loadCOL(); }
-  if (name === "sealed" && typeof loadCOL === "function"){ loadCOL(stale("sealed") && !S.dirty.has("collection")); TABLOAD.sealed = Date.now(); if (typeof loadSL === "function") loadSL(); renderSD(); }
+  if (name === "sealed" || name === "sealedx"){ SD.money = name === "sealedx"; if (!SD.money) SD.status = "sealed";   // one sealed list, two views: My Cards (what you hold, what it is worth) and My Extras (with the money)
+    const sb = $("#sdBody"), home = $("#tab-" + name); if (sb && home && sb.parentNode !== home) home.appendChild(sb); }
+  if ((name === "sealed" || name === "sealedx") && typeof loadCOL === "function"){ loadCOL(stale("sealed") && !S.dirty.has("collection")); TABLOAD.sealed = Date.now(); if (typeof loadSL === "function") loadSL(); renderSD(); }
   if ((name === "col" || name === "sets") && MYCOL() && !DK.loaded && !DK.loading) loadDECKS().then(() => { renderCOL(); });   // "in Bello" tags
   if (name === "col" && typeof loadCOL === "function"){ loadCOL(stale("col") && !S.dirty.has("collection")); TABLOAD.col = Date.now(); if (!GUESTVIEW() && typeof loadSL === "function") loadSL(); }
   if (name === "connect" && !READONLY){ loadAccounts(); loadHours(); }
