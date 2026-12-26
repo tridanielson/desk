@@ -7957,7 +7957,7 @@ function openColEdit(id, pre, hooks){   // hooks {after(row), back()}: opened fr
   const isSL = (r.kind || "") === "secret_lair";
   openModal(`<h3>${id ? "Edit" : "Add card"}</h3>${isSL ? '<div class="mut" style="font-size:13px">Secret Lair item - valued from its drop.</div>' : '<div class="mut" style="font-size:13px">Set code and collector number are optional but pick the exact printing (shown on Scryfall).</div>'}
     <div class="grid">
-      <div class="full ac" style="min-width:0"><label for="eName">Card / Product</label><input id="eName" value="${esc(r.name)}" autocomplete="off" spellcheck="false" ${isSL ? "readonly" : ""} placeholder="Start typing a card name"><ul id="eAc" hidden></ul></div>
+      <div class="full ac" style="min-width:0"><label for="eName">Card / Product</label><input id="eName" value="${esc(r.name)}" autocomplete="off" spellcheck="false" ${isSL ? "readonly" : ""} placeholder="Start typing a card name"><ul id="eAc" hidden></ul>${(() => { const it = id && ((COL.data || {}).items || []).find(x => x.id === id); return it && it.fn ? `<div id="eFn" style="margin-top:6px;font-size:13.5px">Printed on this card as <b>${esc(it.fn)}</b> <span class="mut" style="font-size:12px">- the name above is the real card it is a version of</span></div>` : ""; })()}</div>
       ${isSL ? "" : `<div class="full" id="ePrints"></div>`}
       ${isSL ? "" : `<div><label for="eSet">Set Code</label><input id="eSet" value="${esc(r.set)}" placeholder="e.g. 3ed"></div><div><label for="eNum">Collector #</label><input id="eNum" value="${esc(r.number)}"></div>`}
       <div><label for="eFin">Finish</label><select id="eFin"><option value="nonfoil">Non-Foil</option><option value="foil">Foil</option><option value="etched">Etched</option></select></div>
