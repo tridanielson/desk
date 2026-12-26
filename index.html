@@ -1000,12 +1000,6 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
       <li><b>More Filters</b> has everything else. The line next to the deal count shows which filters are on.</li>
     </ol>
   </div>
-  <details class="panel owner-only" id="dNearWrap"><summary><b>🚧 Blocked by Your Rules</b> <span class="mut" style="font-size:13px" id="dNearCount">- deals on price that a rule passed on</span></summary>
-    <div id="dNear" style="margin-top:10px"><p class="mut loadmsg">Loading…</p></div></details>
-  <details class="panel owner-only" id="dLearnWrap"><summary><b>Learning &amp; Scorecards</b> <span class="mut" style="font-size:13px">- rules from your comments, SlaveAI teaching, sniper scorecard</span></summary>
-    <div id="dLearned" style="margin-top:10px"></div>
-    <div id="dElse" style="margin-top:12px"></div>
-  </details>
   <div class="panel" id="dFilters">
     <div class="row owner-only" id="dPresets" style="margin-bottom:10px;gap:6px"></div>
     <div class="row">
@@ -1042,6 +1036,12 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
   <h2 style="margin:0">Results</h2>
   <p class="sub">How Loupe (free) and SlaveAI (paid) are doing against your answers. Loupe's numbers update after every scan; SlaveAI's the moment you save a review.</p>
   <div id="trainBody"><p class="empty loadmsg">Loading…</p></div>
+  <details class="panel owner-only" id="dNearWrap"><summary><b>🚧 Blocked by Your Rules</b> <span class="mut" style="font-size:13px" id="dNearCount">- deals on price that a rule passed on</span></summary>
+    <div id="dNear" style="margin-top:10px"><p class="mut loadmsg">Loading…</p></div></details>
+  <details class="panel owner-only" id="dLearnWrap"><summary><b>Learning &amp; Scorecards</b> <span class="mut" style="font-size:13px">- rules from your comments, SlaveAI teaching, sniper scorecard</span></summary>
+    <div id="dLearned" style="margin-top:10px"></div>
+    <div id="dElse" style="margin-top:12px"></div>
+  </details>
 </section>
 
 <section class="tab" id="tab-quick">
@@ -2973,7 +2973,8 @@ const DPRE = {list: (() => { try{ const l = JSON.parse(store.get("pd_dealpresets
 const dpreNow = () => ({f: Object.fromEntries(DEAL_FILTERS.filter(x => x !== "#dSearch").map(x => [x, $(x).type === "checkbox" ? $(x).checked : $(x).value])), sort: $("#dSortSel") ? $("#dSortSel").value : ""});
 const dpreSame = (a, b) => DEAL_FILTERS.every(x => x === "#dSearch" || String(a.f[x] ?? "") === String(b.f[x] ?? "")) && (a.sort || "") === (b.sort || "");
 function dpreRender(){ const box = $("#dPresets"); if (!box) return; const now = dpreNow();
-  box.innerHTML = `<span class="mut" style="font-size:12px">Presets</span>` + DPRE.list.map((p, i) => `<button type="button" class="btn small${dpreSame(p, now) ? "" : " ghost"}" data-dpre="${i}">${esc(p.name)}</button>`).join("")
+  const cur = DPRE.list.findIndex(p => dpreSame(p, now));   // a drop-down, a size up from the filters so it stands out
+  box.innerHTML = `<label for="dPreSel" style="margin:0;font-weight:700;font-size:15px">Presets</label><select id="dPreSel" style="font-size:16px;font-weight:600;padding:8px 10px;min-width:190px${cur >= 0 ? ";border-color:var(--accent,#3b82f6)" : ""}"><option value=""${cur < 0 ? " selected" : ""}>${DPRE.list.length ? "Choose a Preset…" : "None Saved Yet"}</option>${DPRE.list.map((p, i) => `<option value="${i}"${i === cur ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>`
     + `<button type="button" class="btn small ghost" id="dPreAdd" title="Save the filters as they are set now under a name, or remove a preset">+ Preset</button>`
     + (DFILT_ON ? `<button type="button" class="btn small ghost" id="dReset" title="Puts every filter back to its default">✕ Clear Filters</button>` : ""); }
 function dpreApply(p){
@@ -3006,7 +3007,8 @@ function dpreOpen(){
     const nm = e.target.closest("[data-dpname]"); if (nm && DPRE.list[+nm.dataset.dpname]){ $("#dpName").value = DPRE.list[+nm.dataset.dpname].name; $("#dpName").focus(); } });
   $("#dpClose").addEventListener("click", closeModal); $("#dpName").focus();
 }
-document.addEventListener("click", e => { if (e.target.closest("#dPreAdd")) return dpreOpen(); const b = e.target.closest("[data-dpre]"); if (b && DPRE.list[+b.dataset.dpre]) dpreApply(DPRE.list[+b.dataset.dpre]); });
+document.addEventListener("click", e => { if (e.target.closest("#dPreAdd")) return dpreOpen(); });
+document.addEventListener("change", e => { const b = e.target.closest("#dPreSel"); if (b && b.value !== "" && DPRE.list[+b.value]) dpreApply(DPRE.list[+b.value]); });
 dpreRender();
 
 // ---------------------------------------------------------------- Rules
