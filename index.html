@@ -2548,7 +2548,7 @@ const MINE_ICON = '<svg class="ic-mine" viewBox="0 0 128 128" width="15" height=
 const mineBtn = d => { if (!d || !d.card || !SEES_OWNER() && ROLE !== "user") return ""; const nm = String(d.card).replace(/\s*\[[^\]]*\].*$/, "").split(" // ")[0], tip = "My Cards: what you have of " + nm;
   return `<span class="sf-link tp-link" role="link" tabindex="0" data-mine="${esc(nm)}" title="${esc(tip)}" aria-label="${esc(tip)}">${MINE_ICON}</span>`; };
 document.addEventListener("click", e => { const b = e.target.closest("[data-mine]"); if (!b) return; e.preventDefault(); e.stopPropagation();
-  try{ closeModal(); }catch(e2){} COL.q = b.dataset.mine; COL.view = "all"; COL.binder = ""; COL.limit = 150; switchTab("col"); window.scrollTo(0, 0); try{ if (COL.loaded) renderCOL(); }catch(e2){} }, true);
+  try{ closeModal(); }catch(e2){} COL.q = b.dataset.mine; COL.view = "all"; COL.limit = 150; switchTab("col"); window.scrollTo(0, 0); try{ if (COL.loaded) renderCOL(); }catch(e2){} }, true);
 const sfBtn = (d, tile) => { const u = sfLinkFor(d); if (!u) return tpBtn(d, tile) + pcBtn(d, tile) + mineBtn(d); const im = sfImgFor(d);
   return (tile ? `<span class="sf-link" role="link" tabindex="0" data-sf="${esc(u)}" data-sfimg="${esc(im)}" data-sfname="${esc(d.card)}">${SF_ICON}</span>`
               : `<a class="sf-link" href="${esc(u)}" target="_blank" rel="noopener" data-sfimg="${esc(im)}" data-sfname="${esc(d.card)}">${SF_ICON}</a>`) + tpBtn(d, tile) + pcBtn(d, tile) + mineBtn(d); };
@@ -7239,13 +7239,14 @@ function renderCOL(){
     <div id="colWaiting"></div>
     <div class="cv-views" role="group" aria-label="Views">${VIEWS.map(([k, l, n, tip]) => `<button type="button" class="btn small${COL.view === k ? "" : " ghost"}" data-cview="${k}" title="${esc(tip)}">${l}${n != null ? ` <b>${n}</b>` : ""}</button>`).join("")}
       ${COL.layout === "binder" && !READONLY ? `<button type="button" class="btn small${COL.sel ? "" : " ghost"}" id="colSelBtn" style="margin-left:auto" title="Tick several cards, then move them to another binder">${COL.sel ? "Done Selecting" : "Select"}</button>${COL.sel ? `<button type="button" class="btn small ghost" id="colSelAll" title="Every card in this view - the ones behind Show More and in Bulk too">Select All</button>` : ""}` : ""}<span class="seg cv-layout" role="group" aria-label="Layout"${COL.layout === "binder" && !READONLY ? "" : ' style="margin-left:auto"'}><button type="button" class="btn small${COL.layout === "binder" ? " ghost" : ""}" data-clayout="list">☰ List</button><button type="button" class="btn small${COL.layout === "binder" ? "" : " ghost"}" data-clayout="binder">▦ Binder</button></span>
-      <input id="colQ" type="search" placeholder="Find a card…  s:leg  usd>50" value="${esc(COL.q)}" style="min-width:160px;flex:0 1 240px" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" class="btn ghost small" id="colQHelp" title="Search words">?</button></div>
+      <input id="colQ" type="search" placeholder="Find a card…  s:leg  usd>50" value="${esc(COL.q)}" style="min-width:160px;flex:0 1 240px" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" class="btn ghost small" id="colQHelp" title="Search words">?</button>${binderList().length > 1 ? `<select id="colQScope" title="Where a search looks" style="flex:none"><option value="all"${colQScope() === "all" ? " selected" : ""}>Search All Binders</option><option value="one"${colQScope() === "one" ? " selected" : ""}>Search This Binder</option></select>` : ""}</div>
     ${COL.back ? `<div class="row" style="gap:8px;margin:6px 0 0"><span class="mut" style="font-size:12.5px">Showing your copies of <b>${esc(COL.q)}</b> · Back returns to ${esc(COL.back.name)}</span></div>` : ""}
     <p class="mut" id="colViewTip" style="font-size:12px;margin:4px 0 8px">${esc((VIEWS.find(v => v[0] === COL.view) || [])[3] || "")}</p>
     <div class="panel scroll${COL.layout === "binder" ? " is-binder" : ""}" id="colPanel"><span class="status" id="colCount"></span><div class="tiles" id="colTiles"></div><table id="colTable" class="desk-table"></table><div class="binder" id="colBinder"></div>
       <div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost small" id="colMore" hidden>Show More</button></div></div>`;
   if ($("#colSumTog")) $("#colSumTog").addEventListener("click", () => { COL.sumOpen = !COL.sumOpen; store.set("pd_col_sum", COL.sumOpen ? "1" : ""); renderCOL(); });
   $("#colQ").addEventListener("input", e => { COL.q = e.target.value; COL.limit = 150; renderCOLList(); });
+  if ($("#colQScope")) $("#colQScope").addEventListener("change", e => { store.set("pd_colqscope", e.target.value); COL.limit = 150; renderCOLList(); });
   $("#colQHelp").addEventListener("click", openSearchWords);
   // picking a view (again) drops any column sort you clicked, so each view shows its own order - Recently added = the order you entered them
   box.querySelectorAll("[data-cview]").forEach(b => b.addEventListener("click", () => { COL.view = b.dataset.cview; COL.limit = 150; COL.showBulk = false; delete TSORT["colTable"]; renderCOL(); }));
@@ -7280,6 +7281,7 @@ function colSellable(i){
   return (i.cost_each > 0 && i.value_each >= 2.5 * i.cost_each) || (i.base_each > 0 && i.value_each >= 1.5 * i.base_each);
 }
 // singles (Collection rows) + sealed product (Sealed tab rows still sealed), in one list
+const colQScope = () => store.get("pd_colqscope") === "one" ? "one" : "all";
 function colAll(){
   const cards = colItems().filter(i => i.left > 0).map(i => Object.assign(i, {kind: i.kind === "secret_lair" ? "card" : i.kind, ordered: i.status === "ordered"}));
   const sealed = (SD.loaded && !COL.binder ? sdItems() : []).filter(i => i.status === "sealed" && i.qty > 0).map(i => ({id: i.id, kind: "sealed", name: i.product, left: i.qty, qty: i.qty,
@@ -7455,7 +7457,10 @@ function renderCOLList(){
     : v === "recent" ? i.kind === "card" && colNewest(i) >= recent : v === "listed" ? i.status === "listed" : v === "sealed" ? i.kind === "sealed"
     : v === "bulk" ? i.kind === "card" && i.value_each != null && i.value_each < BULK_EACH : true;
   const hit = cqMatcher(COL.q, copies);
-  let rows = colAll().filter(i => !i.ordered && inView(i) && hit(i))
+  // a search looks through every binder (Josh, Dec 26 2026) unless the drop-down beside it says This Binder; each hit from another binder is tagged with its name
+  const wide = !!COL.q.trim() && colQScope() === "all" && binderList().length > 1;
+  const pool = wide ? colAll().concat(...binderList().map(([k]) => k).filter(k => k !== (COL.binder || "")).map(k => colItems(k).filter(i => i.left > 0).map(i => Object.assign(i, {kind: i.kind === "secret_lair" ? "card" : i.kind, ordered: i.status === "ordered", inBinder: binderName(k)})))) : colAll();
+  let rows = pool.filter(i => !i.ordered && inView(i) && hit(i))
     .sort(v === "recent" ? (a, b) => (b.idx ?? -1) - (a.idx ?? -1) : (a, b) => (b.value || 0) - (a.value || 0));
   // All, no search: the cheap cards fold into one Bulk line at the end (tap to open)
   const isBulk = i => i.kind === "card" && i.value_each != null && i.value_each < BULK_EACH;
@@ -7489,7 +7494,7 @@ function renderCOLList(){
   if ($("#colSelAll")){ const ids = COL.viewRows.filter(i => i.kind === "card").flatMap(colSelIds); $("#colSelAll").textContent = COL.sel && ids.length && ids.every(x => COL.sel.has(x)) ? "Select None" : "Select All"; }
   const bulkEnd = rows.length <= COL.limit ? bulk : [];   // the Bulk tile closes the list: only once every dearer card above it is showing
   const worth = i => i.value == null ? (i.pending ? '<span class="mut">next run</span>' : '<span class="mut">not priced</span>') : (i.approx ? "≈ " : "") + money(i.value);
-  const meta = i => i.kind === "sealed" ? "Sealed · " + esc(i.meta) : `${i.fn ? esc(i.name) + " · " : ""}${esc(i.set_name || i.set)}${i.number ? " #" + esc(i.number) : ""} · ${esc(colFin(i))} · ${esc(i.condition)}${(i.row && i.row.language || "EN").toUpperCase() !== "EN" ? " · <b>" + esc(langName(i.row.language)) + "</b>" : ""}${i.row && (i.row.signed || i.row.proof || i.row.grade || i.row.variant) ? " " + colSpecial(i.row) : ""}${dkTagHTML(i)}`;
+  const meta = i => i.kind === "sealed" ? "Sealed · " + esc(i.meta) : `${i.inBinder ? `<span class="flag" title="This copy is in another binder">${esc(i.inBinder)}</span> ` : ""}${i.fn ? esc(i.name) + " · " : ""}${esc(i.set_name || i.set)}${i.number ? " #" + esc(i.number) : ""} · ${esc(colFin(i))} · ${esc(i.condition)}${(i.row && i.row.language || "EN").toUpperCase() !== "EN" ? " · <b>" + esc(langName(i.row.language)) + "</b>" : ""}${i.row && (i.row.signed || i.row.proof || i.row.grade || i.row.variant) ? " " + colSpecial(i.row) : ""}${dkTagHTML(i)}`;
   const acts = i => i.kind === "sealed" ? `<span class="btn ghost small" role="button" data-tosealed="${esc(i.name)}" title="Mark opened, given or sold on the Sealed tab">On Sealed tab</span>`
     : `<button class="btn ghost small" data-crem="${esc(i.id)}">Remove</button> <button class="btn ghost small" data-edit="${esc(i.id)}">Edit</button>`;
   $("#colTable").innerHTML = `<thead><tr><th class="nosort">Item</th><th class="r nosort">Have</th><th class="r nosort cost">Paid Each</th><th class="r nosort">Worth Each</th><th class="r nosort" title="Market price change over the last 30 days - tap it for the price history">30d</th><th class="r nosort">Worth</th><th class="r nosort" title="Against what you paid when you entered it, otherwise since you added it">Change</th><th class="nosort"></th></tr></thead><tbody>` +
@@ -7500,14 +7505,14 @@ function renderCOLList(){
       <td class="mk" style="white-space:nowrap">${many && !lot ? `<button class="btn ghost small" type="button" data-cgrp="${esc(i.gkey)}">${isOpen ? "▴" : "▾"} ${x.lots.length} lots</button>` : acts(x)}</td></tr>`;
       return line(i, false) + (isOpen ? i.lots.map(l => line(l, true)).join("") : ""); }).join("")
       + (bulk.length ? `<tr class="cv-bulk"><td><b>Bulk under ${"$" + BULK_EACH}</b> <span class="mut">· ${bulk.reduce((t, i) => t + i.left, 0)} cards</span></td><td></td><td class="cost"></td><td></td><td></td><td class="r"><b>${money(Math.round(bulk.reduce((t, i) => t + (i.value || 0), 0) * 100) / 100)}</b></td><td></td><td class="mk"><button class="btn ghost small" type="button" data-showbulk="1">Show Bulk</button></td></tr>` : "") ||
-     '<tr><td colspan="8" class="empty">Nothing here yet. Add cards, import a CSV, or mark Secret Lair orders received.</td></tr>') + "</tbody>";
+     `<tr><td colspan="8" class="empty">${COL.q.trim() ? "Nothing you own matches." : "Nothing here yet. Add cards, import a CSV, or mark Secret Lair orders received."}</td></tr>`) + "</tbody>";
   $("#colTiles").innerHTML = show.map(i => { const many = i.lots && i.lots.length > 1, isOpen = many && open.has(i.gkey);
     const tile = (x, lot) => `<div class="tile${lot ? " cv-lot" : ""}"><div class="t-main"><div class="t-name">${lot ? `↳ ${esc(x.source || "Unspecified")}` : esc(colName(x))}</div><div class="t-sub">${lot ? esc(x.acquired || "") : meta(x)}</div>
       <div class="t-sub">Have ${x.left}${x.own > x.left ? " · own " + x.own : ""}${!COSTS() ? "" : x.cost_each > 0 ? ` · paid ${money(x.cost_each)} each` : x.cost_each < 0 ? " · paid: mixed" : ""}</div><div class="t-chips mk">${many && !lot ? `<button class="btn ghost small" type="button" data-cgrp="${esc(i.gkey)}">${isOpen ? "▴" : "▾"} ${x.lots.length} lots</button>` : acts(x)}</div></div>
       <div class="t-right"><div class="t-price">${worth(x)}</div>${x.value == null ? "" : `<div style="font-size:12px">${many && !lot ? colChangeSum(x.lots) : colChange(x)}</div>`}${!lot && myP(x) && myP(x).c30 != null && !(x.row && x.row.proof === "artist") ? `<div style="font-size:12px">30d ${myTrend(x, i)}</div>` : ""}</div></div>`;
     return tile(i, false) + (isOpen ? i.lots.map(l => tile(l, true)).join("") : ""); }).join("")
     + (bulkEnd.length ? `<div class="tile cv-bulk"><div class="t-main"><div class="t-name">Bulk under ${"$" + BULK_EACH}</div><div class="t-sub">${bulk.reduce((t, i) => t + i.left, 0)} cards</div><div class="t-chips"><button class="btn ghost small" type="button" data-showbulk="1">Show Bulk</button></div></div><div class="t-right"><div class="t-price">${money(Math.round(bulk.reduce((t, i) => t + (i.value || 0), 0) * 100) / 100)}</div></div></div>` : "")
-    || '<p class="empty">Nothing here yet.</p>';
+    || `<p class="empty">${COL.q.trim() ? "Nothing you own matches." : "Nothing here yet."}</p>`;
   // the binder holds singles only - sealed product lives on the Sealed tab (and in the List view)
   if (COL.layout === "binder") $("#colBinder").innerHTML = colBinderHTML(show.map((i, k) => Object.assign({}, i, {_k: k})).filter(i => i.kind === "card"), bulkEnd);
   document.querySelectorAll("#colBinder [data-pocket]").forEach(b => b.addEventListener("click", () => { const i = show[+b.dataset.pocket];
