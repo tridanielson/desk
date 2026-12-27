@@ -7477,12 +7477,6 @@ function renderCOLList(){
   const hit = cqMatcher(COL.q, copies);
   let rows = colAll().filter(i => !i.ordered && inView(i) && hit(i))
     .sort(v === "recent" ? (a, b) => (b.idx ?? -1) - (a.idx ?? -1) : (a, b) => (b.value || 0) - (a.value || 0));
-  // A plain search word puts the card with exactly that name first, then names with it as a whole word, then the rest
-  // (Josh, Dec 27 2026: "Clone" led with Cyclone and Shark Shredder, Killer Clone - both worth more than a Clone).
-  { const ql = COL.q.trim().toLowerCase();
-    if (ql && !/[:=<>!"]/.test(ql)){ const word = new RegExp("(^|[^a-z0-9])" + ql.replace(/[^a-z0-9 ]/g, c => "\\" + c) + "($|[^a-z0-9])");
-      const rank = i => { const n = String(i.name || "").toLowerCase(), f = String(i.fn || "").toLowerCase(); return n === ql || f === ql ? 0 : word.test(n) || word.test(f) ? 1 : 2; };
-      rows = rows.map((i, k) => [rank(i), k, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]); } }
   // All, no search: the cheap cards fold into one Bulk line at the end (tap to open)
   const isBulk = i => i.kind === "card" && i.value_each != null && i.value_each < BULK_EACH;
   const bulk = (v === "all" || v === "singles") && !q && !COL.showBulk ? rows.filter(isBulk) : [];
@@ -7498,6 +7492,12 @@ function renderCOLList(){
     out.forEach(x => { if (!x.lots || x.lots.length < 2) return; const cs = new Set(x.lots.map(l => l.cost_each)); x.cost_each = cs.size === 1 ? x.lots[0].cost_each : -1; x.value = x.value == null ? null : Math.round(x.value * 100) / 100; });
     rows = out.sort((a, b) => (b.value || 0) - (a.value || 0));
   }
+  // A plain search word puts the card with exactly that name first, then names with it as a whole word, then the rest
+  // (Josh, Dec 27 2026: "Clone" led with Cyclone and Shark Shredder, Killer Clone - both worth more than a Clone).
+  { const ql = COL.q.trim().toLowerCase();
+    if (ql && !/[:=<>!"]/.test(ql)){ const word = new RegExp("(^|[^a-z0-9])" + ql.replace(/[^a-z0-9 ]/g, c => "\\" + c) + "($|[^a-z0-9])");
+      const rank = i => { const n = String(i.name || "").toLowerCase(), f = String(i.fn || "").toLowerCase(); return n === ql || f === ql ? 0 : word.test(n) || word.test(f) ? 1 : 2; };
+      rows = rows.map((i, k) => [rank(i), k, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]); } }
   if (v === "recent"){   // each entry stays its own tile here - but it knows every copy you own of that card
     // ...except the same card (same condition) added the same day: one tile with the count (two Great Whale LP entries read as "LP, own 3" twice)
     const day = new Map();
