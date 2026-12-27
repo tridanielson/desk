@@ -2900,9 +2900,12 @@ function renderDeals_(){
   const removed = d => d.ai_verdict === "reject" || !!d.hidden;
   const why = view && $("#dWhy") ? $("#dWhy").value : "", byF = view && $("#dBy") ? $("#dBy").value : "";
   if ($("#dWhy")){ $("#dWhy").hidden = !view; $("#dBy").hidden = !view; }
+  // Ending Soonest means strictly by the clock (Josh, Dec 27 2026: a Clone sat out of order): a brand-new deal is not pinned
+  // to the top there, and the hold-still order does not apply - end times do not reshuffle, so nothing jumps anyway.
+  const byEnd = DSORT.k === "Type / Ends" || (!DSORT.k && $("#dType") && /auction|sniped/.test($("#dType").value));
   const rows = S.deals.filter(d => (view === "all" || (view === "only" ? removed(d) : !removed(d))) && (!why || (whyKind(d) || {}).cat === why) && (!byF || (whyKind(d) || {}).by === byF) && (!sg || (sg === "hide" ? !isSigned(d) : isSigned(d))) && (!stk || (stk === "only" ? isStock(d) : !isStock(d))) && (when(d) >= cutoff || (q && !isEnded(d)) || stillForSale(d)) && (+d.discount_pct >= min || d._adj) && (!onlyBuy || d.below_buylist) && (!hideSus || !d.suspicious) && (!q || d.card.toLowerCase().includes(q)) && dealExtraOK(d))
-    .sort((a, b) => (isNewDeal(b) - isNewDeal(a)) || dealCompare(a, b) || (!DSORT.k && $("#dType") && /auction|sniped/.test($("#dType").value) ? (endAt(a) ?? 9e15) - (endAt(b) ?? 9e15) : 0) || (prefOK(b) - prefOK(a)) || b.found_at.localeCompare(a.found_at));
-  if (DFREEZE.order){   // hold the order you were looking at
+    .sort((a, b) => (byEnd ? 0 : isNewDeal(b) - isNewDeal(a)) || dealCompare(a, b) || (!DSORT.k && $("#dType") && /auction|sniped/.test($("#dType").value) ? (endAt(a) ?? 9e15) - (endAt(b) ?? 9e15) : 0) || (prefOK(b) - prefOK(a)) || b.found_at.localeCompare(a.found_at));
+  if (DFREEZE.order && !byEnd){   // hold the order you were looking at
     const O = DFREEZE.order, inRows = new Set(rows), byUrl = new Map(S.deals.map(d => [d.url, d]));
     const kept = [...O.keys()].map(u => byUrl.get(u)).filter(d => d && inRows.has(d));   // sold, ended, re-priced out of a deal, hidden: it just leaves (no GONE / CHANGED tag - Josh, Dec 24 2026); a price change is judged at the new price
     const fresh = rows.filter(d => !O.has(d.url));
