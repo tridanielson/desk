@@ -5159,7 +5159,7 @@ async function printsOf(name){
       const card = S.byKey.get(k) || {k, n: c.name, s: String(c.set || "").toUpperCase(), sn: c.set_name, num: c.collector_number,
         p: +(pr.usd || pr.usd_foil || 0) || 0, pf: +(pr.usd_foil || pr.usd || 0) || 0, img: (c.image_uris || (c.card_faces || [{}])[0].image_uris || {}).small || ""};
       card.sn = card.sn || c.set_name; card.yr = (c.released_at || "").slice(0, 4);
-      card.hf = !!pr.usd_foil; card.surge = (c.promo_types || []).includes("surgefoil");   // a real foil price? surge foil?
+      card.hf = !!pr.usd_foil; card.nf = !(c.finishes || []).length || (c.finishes || []).includes("nonfoil"); card.surge = (c.promo_types || []).includes("surgefoil");   // a real foil price? surge foil?
       // What sets this version apart, in words - "1477★" alone doesn't say it's the rainbow-foil one (Josh, Dec 23 2026).
       const pfx = (c.promo_types || []).filter(x => /foil$/.test(x) && x !== "foil").map(x => x.replace(/foil$/, " foil")), fin = c.finishes || [];
       card.tr = [...pfx, !pfx.length && fin.length && !fin.includes("nonfoil") ? (fin.includes("etched") && !fin.includes("foil") ? "etched only" : "foil only") : "",
@@ -5192,7 +5192,10 @@ async function fillEditions(root, d){
   const nm = String(d.card || "").match(/^(.*?) \[([A-Z0-9]+)\]/) || [];   // "Krang, Utrom Warlord [TMT] (foil)" too
   const myNum = String(d.key || "").split("|")[2] || (audCard(d.card) || {}).num || "";   // sniper deals carry no key: the tracked card says which version
   try{   // every other printing - other sets, and other versions in the same set (Borderless #221 vs Showcase #300)
-    const all = (await printsOf(nm[1])).filter(c => !(myNum && c.s === nm[2] && c.num === myNum));   // version we track unknown (e.g. its set was paused): show every version in its set too
+    const prints = await printsOf(nm[1]), all = prints.filter(c => !(myNum && c.s === nm[2] && c.num === myNum));   // version we track unknown (e.g. its set was paused): show every version in its set too
+    // You track the foil and the photos show the regular copy of the very same printing (Josh, Dec 27 2026): that is a choice too
+    const plain = /\((foil|etched)\)/i.test(d.card || "") && myNum ? prints.find(c => c.s === nm[2] && c.num === myNum && c.nf && +c.p) : null;
+    if (plain) all.unshift(plain);
     if (!all.length){ box.innerHTML = `<span class="mut" style="font-size:13px">${esc(nm[1] || "This card")} was only ever printed in ${esc(nm[2] || "this set")} (in paper), so there's no other edition to pick. If it's a fake or proxy, choose that under "Is It the Card You Want?"; if it's foreign or something else, say so in the note.</span>`; return; }
     const lp0 = d.photo_says && d.photo_says !== "same" ? /^([A-Z0-9]+) #(\S+)/.exec(String(d.photo_pick || "")) : null, loupeHas = !!(lp0 && all.find(v => v.s === lp0[1] && String(v.num) === lp0[2]));
     const guess = !RV.sel.variant && !loupeHas && aiEd(d) === "wrong" ? aiNamedPrinting(all, d) : null;   // Loupe's read of the photos comes first; the older word-match is only a fallback
@@ -5201,7 +5204,7 @@ async function fillEditions(root, d){
     const lp = !RV.sel.variant && d.photo_says && d.photo_says !== "same" ? /^([A-Z0-9]+) #(\S+)/.exec(String(d.photo_pick || "")) : null, lv = lp ? all.find(v => v.s === lp[1] && String(v.num) === lp[2]) : null;
     if (lv){ RV.sel.variant = lv.k; const h = root.querySelector("#rvEdHint"); if (h) h.insertAdjacentHTML("afterbegin", `<b>🔍 Loupe's read: ${esc(lv.sn || lv.s)} #${esc(lv.num)}</b> - tap another if it's wrong. `); setTimeout(() => { try{ root.dispatchEvent(new Event("rvpick")); }catch(e){} }, 0); }
     const foilDeal = /\((foil|etched)\)/i.test(d.card || "") || /\bfoil\b/i.test(d.title || "");   // show the foil version and its price, not the non-foil one
-    box.innerHTML = all.map(v => `<button type="button" class="btn small${RV.sel.variant === v.k ? "" : " ghost"}" data-v="${esc(v.k)}" data-f="${esc(`${v.s} ${v.sn || ""} ${v.yr || ""} #${v.num}`.toLowerCase())}" title="${esc(v.sn || v.s)} ${esc(v.yr || "")} #${esc(v.num)}">${v.img ? `<img src="${esc(v.img)}" alt="" loading="lazy">` : ""}<span>${esc(v.s)} #${esc(v.num)}${v.yr ? " · " + esc(v.yr) : ""}${v.tr ? `<br><i style="font-style:normal;opacity:.8">${esc(v.tr)}</i>` : ""}</span><span>${foilDeal ? `${v.surge ? "Surge Foil" : "Foil"} · ${v.hf ? money(+v.pf) : "no price yet"}` : (v.p ? money(+v.p) : "no price yet")}</span></button>`).join("");
+    box.innerHTML = all.map(v => `<button type="button" class="btn small${RV.sel.variant === v.k ? "" : " ghost"}" data-v="${esc(v.k)}" data-f="${esc(`${v.s} ${v.sn || ""} ${v.yr || ""} #${v.num}`.toLowerCase())}" title="${esc(v.sn || v.s)} ${esc(v.yr || "")} #${esc(v.num)}">${v.img ? `<img src="${esc(v.img)}" alt="" loading="lazy">` : ""}<span>${esc(v.s)} #${esc(v.num)}${v.yr ? " · " + esc(v.yr) : ""}${v.tr ? `<br><i style="font-style:normal;opacity:.8">${esc(v.tr)}</i>` : ""}</span><span>${v === plain ? `<b>Not Foil</b> · ${money(+v.p)}` : foilDeal ? `${v.surge ? "Surge Foil" : "Foil"} · ${v.hf ? money(+v.pf) : "no price yet"}` : (v.p ? money(+v.p) : "no price yet")}</span></button>`).join("");
     box.classList.toggle("rv-edmany", all.length > 12);   // many printings (a basic land): they sit in their own short scrolling box, not down the whole page
     if (all.length > 6 && !root.querySelector("#rvEdFind")){   // many printings: type a set name, code, year or number to narrow them
       box.insertAdjacentHTML("beforebegin", `<input type="search" id="rvEdFind" class="rv-edfind" placeholder="Search ${all.length} printings: set name, code, year or number" autocomplete="off" autocapitalize="off" spellcheck="false">`);
@@ -5219,8 +5222,11 @@ function pcFair(d, cond, v){
   const m = /\[([A-Za-z0-9]+)\]/.exec(d.card || ""); if (!m || !pcSets().has(m[1].toLowerCase())) return {v, pc: false};
   const u = pcRaw(d); return u && u < v - 0.005 ? {v: u, pc: true} : {v, pc: false};
 }
+function samePrint(d, v){ const m = String(d.card || "").match(/^(.*?) \[([A-Z0-9]+)\]/) || [], num = String(d.key || "").split("|")[2] || (audCard(d.card) || {}).num || "";
+  return !!(v && num && v.s === m[2] && String(v.num) === String(num)); }
 function fairAt(d, cond, vc){
-  const card = vc || floorCard(d), foil = /\((foil|etched)\)/i.test(d.card || ""), cp = card ? +(foil && card.pf ? card.pf : card.p) : 0;
+  // the printing picked is the tracked one itself: that only happens for "Not Foil" on a card you track in foil
+  const card = vc || floorCard(d), foil = /\((foil|etched)\)/i.test(d.card || "") && !(vc && samePrint(d, vc)), cp = card ? +(foil && card.pf ? card.pf : card.p) : 0;
   const nm = cp ? cp : (((d._ft0 || d._f0) * (d._artX || 1)) || +d.fair) / (condMult(condCode(d._c0 || d.condition), d) || 1);   // _ft0: the TCGplayer value when the logged one is PriceCharting's
   const r = vc ? {v: nm * condMult(cond, d), pc: false} : pcFair(d, cond, nm * condMult(cond, d));   // another printing: its own TCGplayer price
   return {v: r.v, src: r.pc ? "pcavg" : isVintageDeal(d) ? "vintage" : "standard", pc: r.pc};
