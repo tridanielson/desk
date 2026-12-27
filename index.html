@@ -6397,7 +6397,10 @@ function binderSave(list){   // list without My Collection
   (S.ini.collection = S.ini.collection || {}).binders = list.map(([k, n]) => `${k}:${String(n).replace(/[|\r\n=\[\]]/g, " ").trim()}`).join(" || ");
   markDirty("settings");
 }
+// All Binders is where Collection opens unless you last tapped one binder
+function allBInit(){ if (COL.allB === undefined){ COL.allB = (() => { try{ return localStorage.getItem("pd_binder_all") !== "0"; }catch(e){ return true; } })(); if (COL.allB) COL.binder = ""; } }
 function binderChipsHTML(withAdd){
+  allBInit();
   const allOn = withAdd && COL.allB && binderList().length > 1, everything = withAdd && binderList().length > 1 ? colItems("*").filter(i => i.left > 0 && i.status !== "ordered") : [];
   // All Binders first, then each binder (Josh, Dec 26 2026): the one you tap is what the list, the totals and the search cover
   const allChip = everything.length || allOn ? `<button type="button" class="binder${allOn ? " on" : ""}" data-binder="*" role="tab" aria-selected="${allOn}"><b>All Binders</b><span>${everything.reduce((t, i) => t + i.left, 0)} cards · ${money(everything.reduce((t, i) => t + (i.value || 0), 0))}</span></button>` : "";
@@ -6475,8 +6478,6 @@ const colSpecial = r => (r && variantOf(r.variant) ? `<span class="chip" title="
 const SALE_COLS = ["id", "date", "item_id", "name", "qty", "price_each", "shipping_charged", "shipping_cost", "platform", "fees", "notes"];
 const REC_COLS = ["line_id", "qty", "date"];
 const COL = {binder: (() => { try{ const b = localStorage.getItem("pd_binder") || ""; return b === "sale" ? "trade" : String(b).toLowerCase(); }catch(e){ return ""; } })(), goals: [], goalsSha: null, loaded: false, loading: false, error: "", data: null, inv: [], invSha: null, sales: [], salesSha: null, rec: [], recSha: null,
-// All Binders is where Collection opens unless you last tapped one binder
-COL.allB = (() => { try{ return localStorage.getItem("pd_binder_all") !== "0"; }catch(e){ return true; } })(); if (COL.allB) COL.binder = "";
              q: "", src: "", status: "held", kind: "", limit: 150, sumOpen: store.get("pd_col_sum") === "1", showSales: false, view: "all", showBulk: false, layout: store.get("pd_col_layout") || "list"};
 const BULK_EACH = 5;   // under this each, a card folds into the one Bulk line
 const todayAZ = () => new Date().toLocaleDateString("en-CA", {timeZone: "America/Phoenix"});
@@ -7287,7 +7288,7 @@ function colSellable(i){
 }
 // singles (Collection rows) + sealed product (Sealed tab rows still sealed), in one list
 function colAll(){
-  const everyB = COL.allB && binderList().length > 1;   // All Binders: every binder's cards, each tagged with its binder when it isn't the main one
+  allBInit(); const everyB = COL.allB && binderList().length > 1;   // All Binders: every binder's cards, each tagged with its binder when it isn't the main one
   const cards = colItems(everyB ? "*" : undefined).filter(i => i.left > 0).map(i => Object.assign(i, {kind: i.kind === "secret_lair" ? "card" : i.kind, ordered: i.status === "ordered", inBinder: everyB && i.row && binderOf(i.row) ? binderName(binderOf(i.row)) : ""}));
   const sealed = (SD.loaded && !COL.binder ? sdItems() : []).filter(i => i.status === "sealed" && i.qty > 0).map(i => ({id: i.id, kind: "sealed", name: i.product, left: i.qty, qty: i.qty,
     cost_each: i.cost_each, cost_left: i.cost, value_each: i.each, value: i.value, approx: i.est, pending: i.each == null, url: i.url, source: i.row.source || "",
