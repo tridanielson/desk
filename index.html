@@ -2550,7 +2550,7 @@ const MINE_ICON = '<svg class="ic-mine" viewBox="0 0 128 128" width="15" height=
 const mineBtn = d => { if (!d || !d.card || !SEES_OWNER() && ROLE !== "user") return ""; const nm = String(d.card).replace(/\s*\[[^\]]*\].*$/, "").split(" // ")[0], tip = "My Cards: what you have of " + nm;
   return `<span class="sf-link tp-link" role="link" tabindex="0" data-mine="${esc(nm)}" title="${esc(tip)}" aria-label="${esc(tip)}">${MINE_ICON}</span>`; };
 document.addEventListener("click", e => { const b = e.target.closest("[data-mine]"); if (!b) return; e.preventDefault(); e.stopPropagation();
-  try{ closeModal(); }catch(e2){} COL.q = b.dataset.mine; COL.view = "all"; COL.allB = true; COL.binder = ""; COL.limit = 150; switchTab("col"); window.scrollTo(0, 0); try{ if (COL.loaded) renderCOL(); }catch(e2){} }, true);
+  try{ closeModal(); }catch(e2){} COL.q = '!"' + b.dataset.mine.replace(/"/g, "") + '"'; COL.view = "all"; COL.allB = true; COL.binder = ""; COL.limit = 150; switchTab("col"); window.scrollTo(0, 0); try{ if (COL.loaded) renderCOL(); }catch(e2){} }, true);
 const sfBtn = (d, tile) => { const u = sfLinkFor(d); if (!u) return tpBtn(d, tile) + pcBtn(d, tile) + mineBtn(d); const im = sfImgFor(d);
   return (tile ? `<span class="sf-link" role="link" tabindex="0" data-sf="${esc(u)}" data-sfimg="${esc(im)}" data-sfname="${esc(d.card)}">${SF_ICON}</span>`
               : `<a class="sf-link" href="${esc(u)}" target="_blank" rel="noopener" data-sfimg="${esc(im)}" data-sfname="${esc(d.card)}">${SF_ICON}</a>`) + tpBtn(d, tile) + pcBtn(d, tile) + mineBtn(d); };
@@ -7477,6 +7477,12 @@ function renderCOLList(){
   const hit = cqMatcher(COL.q, copies);
   let rows = colAll().filter(i => !i.ordered && inView(i) && hit(i))
     .sort(v === "recent" ? (a, b) => (b.idx ?? -1) - (a.idx ?? -1) : (a, b) => (b.value || 0) - (a.value || 0));
+  // A plain search word puts the card with exactly that name first, then names with it as a whole word, then the rest
+  // (Josh, Dec 27 2026: "Clone" led with Cyclone and Shark Shredder, Killer Clone - both worth more than a Clone).
+  { const ql = COL.q.trim().toLowerCase();
+    if (ql && !/[:=<>!"]/.test(ql)){ const word = new RegExp("(^|[^a-z0-9])" + ql.replace(/[^a-z0-9 ]/g, c => "\\" + c) + "($|[^a-z0-9])");
+      const rank = i => { const n = String(i.name || "").toLowerCase(), f = String(i.fn || "").toLowerCase(); return n === ql || f === ql ? 0 : word.test(n) || word.test(f) ? 1 : 2; };
+      rows = rows.map((i, k) => [rank(i), k, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]); } }
   // All, no search: the cheap cards fold into one Bulk line at the end (tap to open)
   const isBulk = i => i.kind === "card" && i.value_each != null && i.value_each < BULK_EACH;
   const bulk = (v === "all" || v === "singles") && !q && !COL.showBulk ? rows.filter(isBulk) : [];
