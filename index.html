@@ -2548,7 +2548,7 @@ const MINE_ICON = '<svg class="ic-mine" viewBox="0 0 128 128" width="15" height=
 const mineBtn = d => { if (!d || !d.card || !SEES_OWNER() && ROLE !== "user") return ""; const nm = String(d.card).replace(/\s*\[[^\]]*\].*$/, "").split(" // ")[0], tip = "My Cards: what you have of " + nm;
   return `<span class="sf-link tp-link" role="link" tabindex="0" data-mine="${esc(nm)}" title="${esc(tip)}" aria-label="${esc(tip)}">${MINE_ICON}</span>`; };
 document.addEventListener("click", e => { const b = e.target.closest("[data-mine]"); if (!b) return; e.preventDefault(); e.stopPropagation();
-  try{ closeModal(); }catch(e2){} COL.q = b.dataset.mine; COL.view = "all"; COL.limit = 150; switchTab("col"); window.scrollTo(0, 0); try{ if (COL.loaded) renderCOL(); }catch(e2){} }, true);
+  try{ closeModal(); }catch(e2){} COL.q = b.dataset.mine; COL.view = "all"; COL.allB = true; COL.binder = ""; COL.limit = 150; switchTab("col"); window.scrollTo(0, 0); try{ if (COL.loaded) renderCOL(); }catch(e2){} }, true);
 const sfBtn = (d, tile) => { const u = sfLinkFor(d); if (!u) return tpBtn(d, tile) + pcBtn(d, tile) + mineBtn(d); const im = sfImgFor(d);
   return (tile ? `<span class="sf-link" role="link" tabindex="0" data-sf="${esc(u)}" data-sfimg="${esc(im)}" data-sfname="${esc(d.card)}">${SF_ICON}</span>`
               : `<a class="sf-link" href="${esc(u)}" target="_blank" rel="noopener" data-sfimg="${esc(im)}" data-sfname="${esc(d.card)}">${SF_ICON}</a>`) + tpBtn(d, tile) + pcBtn(d, tile) + mineBtn(d); };
@@ -6398,14 +6398,18 @@ function binderSave(list){   // list without My Collection
   markDirty("settings");
 }
 function binderChipsHTML(withAdd){
-  return `<div class="binders" role="tablist" aria-label="Binders">${binderList().map(([k]) => { const its = colItems(k).filter(i => i.left > 0 && i.status !== "ordered"), c = its.reduce((t, i) => t + i.left, 0), v = its.reduce((t, i) => t + (i.value || 0), 0);
-      const on = (COL.binder || "") === k;
+  const allOn = withAdd && COL.allB && binderList().length > 1, everything = withAdd && binderList().length > 1 ? colItems("*").filter(i => i.left > 0 && i.status !== "ordered") : [];
+  // All Binders first, then each binder (Josh, Dec 26 2026): the one you tap is what the list, the totals and the search cover
+  const allChip = everything.length || allOn ? `<button type="button" class="binder${allOn ? " on" : ""}" data-binder="*" role="tab" aria-selected="${allOn}"><b>All Binders</b><span>${everything.reduce((t, i) => t + i.left, 0)} cards · ${money(everything.reduce((t, i) => t + (i.value || 0), 0))}</span></button>` : "";
+  return `<div class="binders" role="tablist" aria-label="Binders">${allChip}${binderList().map(([k]) => { const its = colItems(k).filter(i => i.left > 0 && i.status !== "ordered"), c = its.reduce((t, i) => t + i.left, 0), v = its.reduce((t, i) => t + (i.value || 0), 0);
+      const on = !allOn && (COL.binder || "") === k;
       return `<button type="button" class="binder${on ? " on" : ""}" data-binder="${k}" role="tab" aria-selected="${on}"><b>${esc(binderName(k))}${on ? ` <span class="brn" data-brename="${k}" role="button" title="Rename this binder">✎</span>` : ""}</b><span>${c} card${c === 1 ? "" : "s"} · ${money(v)}</span></button>`; }).join("")}${withAdd ? `<button type="button" class="binder binder-add" id="binderAdd" title="Add a binder"><b>+ New Binder</b></button>` : ""}</div>`;
 }
 function wireBinderChips(box, rerender){
   if (box.querySelector("#binderAdd")) box.querySelector("#binderAdd").addEventListener("click", addBinder);
   box.querySelectorAll("[data-brename]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); renameBinder(b.dataset.brename); }));
-  box.querySelectorAll("[data-binder]").forEach(b => b.addEventListener("click", () => { COL.sel = null; COL.binder = b.dataset.binder; try{ localStorage.setItem("pd_binder", COL.binder); }catch(e){} rerender(); }));
+  box.querySelectorAll("[data-binder]").forEach(b => b.addEventListener("click", () => { COL.sel = null; COL.allB = b.dataset.binder === "*"; COL.binder = COL.allB ? "" : b.dataset.binder;
+    try{ localStorage.setItem("pd_binder", COL.binder); localStorage.setItem("pd_binder_all", COL.allB ? "1" : "0"); }catch(e){} rerender(); }));
 }
 function renameBinder(b){
   const main = !b, count = COL.inv.filter(r => binderOf(r) === b).length, others = binderList().filter(([k]) => k !== b);
@@ -6447,7 +6451,7 @@ function addBinder(){
     <div class="acts"><button class="btn ghost" type="button" id="brCancel">Cancel</button><button class="btn" type="button" id="brOk">Add Binder</button></div>`);
   const put = () => { const v = $("#brName").value.replace(/[|\r\n=\[\]]/g, " ").trim(); if (!v) return toast("Give it a name.");
     const k = "b-" + Date.now().toString(36); binderSave(binderList().slice(1).concat([[k, v]]));
-    COL.binder = k; try{ localStorage.setItem("pd_binder", k); }catch(e){} closeModal(); renderCOL(); renderSETS(); };
+    COL.binder = k; COL.allB = false; try{ localStorage.setItem("pd_binder", k); localStorage.setItem("pd_binder_all", "0"); }catch(e){} closeModal(); renderCOL(); renderSETS(); };
   $("#brOk").addEventListener("click", put); $("#brCancel").addEventListener("click", closeModal);
   $("#brName").addEventListener("keydown", e => { if (e.key === "Enter") put(); }); $("#brName").focus();
 }
@@ -6471,6 +6475,8 @@ const colSpecial = r => (r && variantOf(r.variant) ? `<span class="chip" title="
 const SALE_COLS = ["id", "date", "item_id", "name", "qty", "price_each", "shipping_charged", "shipping_cost", "platform", "fees", "notes"];
 const REC_COLS = ["line_id", "qty", "date"];
 const COL = {binder: (() => { try{ const b = localStorage.getItem("pd_binder") || ""; return b === "sale" ? "trade" : String(b).toLowerCase(); }catch(e){ return ""; } })(), goals: [], goalsSha: null, loaded: false, loading: false, error: "", data: null, inv: [], invSha: null, sales: [], salesSha: null, rec: [], recSha: null,
+// All Binders is where Collection opens unless you last tapped one binder
+COL.allB = (() => { try{ return localStorage.getItem("pd_binder_all") !== "0"; }catch(e){ return true; } })(); if (COL.allB) COL.binder = "";
              q: "", src: "", status: "held", kind: "", limit: 150, sumOpen: store.get("pd_col_sum") === "1", showSales: false, view: "all", showBulk: false, layout: store.get("pd_col_layout") || "list"};
 const BULK_EACH = 5;   // under this each, a card folds into the one Bulk line
 const todayAZ = () => new Date().toLocaleDateString("en-CA", {timeZone: "America/Phoenix"});
@@ -7239,14 +7245,13 @@ function renderCOL(){
     <div id="colWaiting"></div>
     <div class="cv-views" role="group" aria-label="Views">${VIEWS.map(([k, l, n, tip]) => `<button type="button" class="btn small${COL.view === k ? "" : " ghost"}" data-cview="${k}" title="${esc(tip)}">${l}${n != null ? ` <b>${n}</b>` : ""}</button>`).join("")}
       ${COL.layout === "binder" && !READONLY ? `<button type="button" class="btn small${COL.sel ? "" : " ghost"}" id="colSelBtn" style="margin-left:auto" title="Tick several cards, then move them to another binder">${COL.sel ? "Done Selecting" : "Select"}</button>${COL.sel ? `<button type="button" class="btn small ghost" id="colSelAll" title="Every card in this view - the ones behind Show More and in Bulk too">Select All</button>` : ""}` : ""}<span class="seg cv-layout" role="group" aria-label="Layout"${COL.layout === "binder" && !READONLY ? "" : ' style="margin-left:auto"'}><button type="button" class="btn small${COL.layout === "binder" ? " ghost" : ""}" data-clayout="list">☰ List</button><button type="button" class="btn small${COL.layout === "binder" ? "" : " ghost"}" data-clayout="binder">▦ Binder</button></span>
-      <input id="colQ" type="search" placeholder="Find a card…  s:leg  usd>50" value="${esc(COL.q)}" style="min-width:160px;flex:0 1 240px" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" class="btn ghost small" id="colQHelp" title="Search words">?</button>${binderList().length > 1 ? `<select id="colQScope" title="Where a search looks" style="flex:none"><option value="all"${colQScope() === "all" ? " selected" : ""}>Search All Binders</option><option value="one"${colQScope() === "one" ? " selected" : ""}>Search This Binder</option></select>` : ""}</div>
+      <input id="colQ" type="search" placeholder="Find a card…  s:leg  usd>50" value="${esc(COL.q)}" style="min-width:160px;flex:0 1 240px" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" class="btn ghost small" id="colQHelp" title="Search words">?</button></div>
     ${COL.back ? `<div class="row" style="gap:8px;margin:6px 0 0"><span class="mut" style="font-size:12.5px">Showing your copies of <b>${esc(COL.q)}</b> · Back returns to ${esc(COL.back.name)}</span></div>` : ""}
     <p class="mut" id="colViewTip" style="font-size:12px;margin:4px 0 8px">${esc((VIEWS.find(v => v[0] === COL.view) || [])[3] || "")}</p>
     <div class="panel scroll${COL.layout === "binder" ? " is-binder" : ""}" id="colPanel"><span class="status" id="colCount"></span><div class="tiles" id="colTiles"></div><table id="colTable" class="desk-table"></table><div class="binder" id="colBinder"></div>
       <div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost small" id="colMore" hidden>Show More</button></div></div>`;
   if ($("#colSumTog")) $("#colSumTog").addEventListener("click", () => { COL.sumOpen = !COL.sumOpen; store.set("pd_col_sum", COL.sumOpen ? "1" : ""); renderCOL(); });
   $("#colQ").addEventListener("input", e => { COL.q = e.target.value; COL.limit = 150; renderCOLList(); });
-  if ($("#colQScope")) $("#colQScope").addEventListener("change", e => { store.set("pd_colqscope", e.target.value); COL.limit = 150; renderCOLList(); });
   $("#colQHelp").addEventListener("click", openSearchWords);
   // picking a view (again) drops any column sort you clicked, so each view shows its own order - Recently added = the order you entered them
   box.querySelectorAll("[data-cview]").forEach(b => b.addEventListener("click", () => { COL.view = b.dataset.cview; COL.limit = 150; COL.showBulk = false; delete TSORT["colTable"]; renderCOL(); }));
@@ -7281,9 +7286,9 @@ function colSellable(i){
   return (i.cost_each > 0 && i.value_each >= 2.5 * i.cost_each) || (i.base_each > 0 && i.value_each >= 1.5 * i.base_each);
 }
 // singles (Collection rows) + sealed product (Sealed tab rows still sealed), in one list
-const colQScope = () => store.get("pd_colqscope") === "one" ? "one" : "all";
 function colAll(){
-  const cards = colItems().filter(i => i.left > 0).map(i => Object.assign(i, {kind: i.kind === "secret_lair" ? "card" : i.kind, ordered: i.status === "ordered"}));
+  const everyB = COL.allB && binderList().length > 1;   // All Binders: every binder's cards, each tagged with its binder when it isn't the main one
+  const cards = colItems(everyB ? "*" : undefined).filter(i => i.left > 0).map(i => Object.assign(i, {kind: i.kind === "secret_lair" ? "card" : i.kind, ordered: i.status === "ordered", inBinder: everyB && i.row && binderOf(i.row) ? binderName(binderOf(i.row)) : ""}));
   const sealed = (SD.loaded && !COL.binder ? sdItems() : []).filter(i => i.status === "sealed" && i.qty > 0).map(i => ({id: i.id, kind: "sealed", name: i.product, left: i.qty, qty: i.qty,
     cost_each: i.cost_each, cost_left: i.cost, value_each: i.each, value: i.value, approx: i.est, pending: i.each == null, url: i.url, source: i.row.source || "",
     notes: i.row.notes || "", meta: sdKindLabel(i.kind) + (i.kind === "secret_lair" ? " · " + (i.finish === "foil" ? "Foil" : "Non-Foil") : ""), ordered: false}));
@@ -7457,10 +7462,7 @@ function renderCOLList(){
     : v === "recent" ? i.kind === "card" && colNewest(i) >= recent : v === "listed" ? i.status === "listed" : v === "sealed" ? i.kind === "sealed"
     : v === "bulk" ? i.kind === "card" && i.value_each != null && i.value_each < BULK_EACH : true;
   const hit = cqMatcher(COL.q, copies);
-  // a search looks through every binder (Josh, Dec 26 2026) unless the drop-down beside it says This Binder; each hit from another binder is tagged with its name
-  const wide = !!COL.q.trim() && colQScope() === "all" && binderList().length > 1;
-  const pool = wide ? colAll().concat(...binderList().map(([k]) => k).filter(k => k !== (COL.binder || "")).map(k => colItems(k).filter(i => i.left > 0).map(i => Object.assign(i, {kind: i.kind === "secret_lair" ? "card" : i.kind, ordered: i.status === "ordered", inBinder: binderName(k)})))) : colAll();
-  let rows = pool.filter(i => !i.ordered && inView(i) && hit(i))
+  let rows = colAll().filter(i => !i.ordered && inView(i) && hit(i))
     .sort(v === "recent" ? (a, b) => (b.idx ?? -1) - (a.idx ?? -1) : (a, b) => (b.value || 0) - (a.value || 0));
   // All, no search: the cheap cards fold into one Bulk line at the end (tap to open)
   const isBulk = i => i.kind === "card" && i.value_each != null && i.value_each < BULK_EACH;
@@ -7494,7 +7496,7 @@ function renderCOLList(){
   if ($("#colSelAll")){ const ids = COL.viewRows.filter(i => i.kind === "card").flatMap(colSelIds); $("#colSelAll").textContent = COL.sel && ids.length && ids.every(x => COL.sel.has(x)) ? "Select None" : "Select All"; }
   const bulkEnd = rows.length <= COL.limit ? bulk : [];   // the Bulk tile closes the list: only once every dearer card above it is showing
   const worth = i => i.value == null ? (i.pending ? '<span class="mut">next run</span>' : '<span class="mut">not priced</span>') : (i.approx ? "≈ " : "") + money(i.value);
-  const meta = i => i.kind === "sealed" ? "Sealed · " + esc(i.meta) : `${i.inBinder ? `<span class="flag" title="This copy is in another binder">${esc(i.inBinder)}</span> ` : ""}${i.fn ? esc(i.name) + " · " : ""}${esc(i.set_name || i.set)}${i.number ? " #" + esc(i.number) : ""} · ${esc(colFin(i))} · ${esc(i.condition)}${(i.row && i.row.language || "EN").toUpperCase() !== "EN" ? " · <b>" + esc(langName(i.row.language)) + "</b>" : ""}${i.row && (i.row.signed || i.row.proof || i.row.grade || i.row.variant) ? " " + colSpecial(i.row) : ""}${dkTagHTML(i)}`;
+  const meta = i => i.kind === "sealed" ? "Sealed · " + esc(i.meta) : `${i.inBinder ? `<span class="flag" title="The binder this copy is in">${esc(i.inBinder)}</span> ` : ""}${i.fn ? esc(i.name) + " · " : ""}${esc(i.set_name || i.set)}${i.number ? " #" + esc(i.number) : ""} · ${esc(colFin(i))} · ${esc(i.condition)}${(i.row && i.row.language || "EN").toUpperCase() !== "EN" ? " · <b>" + esc(langName(i.row.language)) + "</b>" : ""}${i.row && (i.row.signed || i.row.proof || i.row.grade || i.row.variant) ? " " + colSpecial(i.row) : ""}${dkTagHTML(i)}`;
   const acts = i => i.kind === "sealed" ? `<span class="btn ghost small" role="button" data-tosealed="${esc(i.name)}" title="Mark opened, given or sold on the Sealed tab">On Sealed tab</span>`
     : `<button class="btn ghost small" data-crem="${esc(i.id)}">Remove</button> <button class="btn ghost small" data-edit="${esc(i.id)}">Edit</button>`;
   $("#colTable").innerHTML = `<thead><tr><th class="nosort">Item</th><th class="r nosort">Have</th><th class="r nosort cost">Paid Each</th><th class="r nosort">Worth Each</th><th class="r nosort" title="Market price change over the last 30 days - tap it for the price history">30d</th><th class="r nosort">Worth</th><th class="r nosort" title="Against what you paid when you entered it, otherwise since you added it">Change</th><th class="nosort"></th></tr></thead><tbody>` +
@@ -8106,7 +8108,7 @@ function cqMatcher(q, copies){
   const recent = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), cmp = (a, op, b) => a == null || isNaN(b) ? false : op === ">" ? a > b : op === "<" ? a < b : op === ">=" ? a >= b : op === "<=" ? a <= b : a === b;
   const scmp = (a, op, v) => !a ? false : op === ":" || op === "=" ? a.startsWith(v) : op === ">" ? a > v : op === ">=" ? a >= v : op === "<=" ? a <= v : a < v;
   const one = (i, t, v) => { const k = t.key;
-    if (!k) return (i.name + " " + (i.fn || "") + " " + (i.ft || "") + " " + (i.tr || "") + " " + (i.set || "") + " " + (i.set_name || "") + " " + (i.notes || "") + " " + (i.meta || "")).toLowerCase().includes(v);
+    if (!k) return (i.name + " " + (i.fn || "") + " " + (i.ft || "") + " " + (i.tr || "") + " " + (i.set || "") + " " + (i.set_name || "") + " " + String(i.notes || "").replace(/https?:\/\/\S+/g, "") + " " + (i.meta || "")).toLowerCase().includes(v);
     if (k === "!") return (i.name || "").toLowerCase() === v || (i.fn || "").toLowerCase() === v;
     if (CQ_NUM[k]) return cmp(CQ_NUM[k](i), t.op, parseFloat(v.replace(/[$,]/g, "")));
     if (k === "s") return (i.set || "").toLowerCase() === v || (i.set_name || "").toLowerCase().includes(v);
@@ -8529,7 +8531,7 @@ function dkUseMine(r){
 // "You own: ..." -> your collection, in the binder view, showing just that card (with a way back to the deck)
 function dkShowOwned(r, alt){
   const h = dkHave(r.name, r), first = h && (alt ? h.alt[0] : h.freeItems[0]);
-  COL.binder = first ? first.i.binder : (COL.binder || ""); COL.q = String(r.name).split(" // ")[0]; COL.view = "all"; COL.limit = 150;
+  COL.allB = false; COL.binder = first ? first.i.binder : (COL.binder || ""); COL.q = String(r.name).split(" // ")[0]; COL.view = "all"; COL.limit = 150;
   COL.layout = "binder";   // just for this look - your saved List / Binder choice comes back with ← Back
   COL.back = {deck: DK.cur, name: (dkDecks().find(d => d[0] === DK.cur) || [, "the deck"])[1], y: window.scrollY, row: DK.rows.indexOf(r)};
   switchTab("col");
