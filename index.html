@@ -48,6 +48,7 @@ nav button.on{background:var(--soft);color:var(--ink);font-weight:600}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .btn:disabled{opacity:.45;cursor:default}
 .btn.small{padding:5px 9px;font-size:12px}
+.ends-t{font-weight:700;color:var(--gold);white-space:nowrap}.ends-t.down{color:var(--down)}
 .ends-pulse{animation:endsPulse 1s ease-in-out infinite}
 @keyframes endsPulse{50%{opacity:.35}}
 @media (prefers-reduced-motion: reduce){.ends-pulse{animation:none;text-decoration:underline}}
@@ -2441,14 +2442,15 @@ function endsText(d){
 }
 const endsHTML = d => { const e = endAt(d), t = endsText(d); if (!t) return "";
   const left = e == null ? null : e - Date.now(), soon = left != null && left > 0 && left < 3600000;
-  return `<span data-end="${esc(d.url)}" class="${endsClass(d, t, left)}" style="${soon ? "font-weight:600" : ""}"${e ? ` title="Ends ${esc(whenAZ(new Date(e).toISOString()))}${exactEnd(d) ? "" : " (estimated - within a few minutes)"}"` : ""}>${esc(t)}</span>`; };
-const endsClass = (d, t, left) => t === "ended" ? "mut" : left != null && left > 0 && left < 3600000 ? "down" + (left < 120000 && exactEnd(d) ? " ends-pulse" : "") : "";
+  return `<span data-end="${esc(d.url)}" class="${endsClass(d, t, left)}"${e ? ` title="Ends ${esc(whenAZ(new Date(e).toISOString()))}${exactEnd(d) ? "" : " (estimated - within a few minutes)"}"` : ""}>${esc(t)}</span>`; };
+// the time left on an auction is the thing you act on: always bold and in gold, red in the last hour (Josh, Dec 27 2026)
+const endsClass = (d, t, left) => t === "ended" ? "mut" : "ends-t" + (left != null && left > 0 && left < 3600000 ? " down" + (left < 120000 && exactEnd(d) ? " ends-pulse" : "") : "");
 let ENDS_LAST = 0;
 setInterval(() => { if (document.hidden || !document.querySelector("#tab-deals.on")) return;   // ticks every second only while something is under 10 min; otherwise once a minute
   const now = Date.now(), els = document.querySelectorAll("[data-end]"); let fast = false, ds = [];
   els.forEach(el => { const d = S.deals.find(x => x.url === el.dataset.end); ds.push(d); const e = d && endAt(d); if (e && exactEnd(d) && e - now < 610000 && e - now > -2000) fast = true; });
   if (!fast && now - ENDS_LAST < 60000) return; ENDS_LAST = now;
-  els.forEach((el, i) => { const d = ds[i]; if (!d) return; const t = endsText(d), e = endAt(d); if (el.textContent !== t) el.textContent = t; const c = endsClass(d, t, e == null ? null : e - now); if (el.className !== c){ el.className = c; el.style.fontWeight = /down/.test(c) ? "600" : ""; } }); }, 1000);
+  els.forEach((el, i) => { const d = ds[i]; if (!d) return; const t = endsText(d), e = endAt(d); if (el.textContent !== t) el.textContent = t; const c = endsClass(d, t, e == null ? null : e - now); if (el.className !== c){ el.className = c; el.style.fontWeight = ""; } }); }, 1000);
 // language: the listing's item details (Language) when we read the full listing, otherwise words in the title
 const LANG_WORDS = [["Japanese", /\b(japanese|japan|jpn|jp)\b/i], ["German", /\b(german|deutsch|ger)\b/i], ["French", /\b(french|fran[cç]ais|fra)\b/i],
   ["Italian", /\b(italian|italiano|ita)\b/i], ["Spanish", /\b(spanish|espa[nñ]ol|spa)\b/i], ["Portuguese", /\b(portuguese|portugu[eê]s|por)\b/i],
@@ -4093,7 +4095,8 @@ function saveReview(d, sel, note, done, agreeAI){
       note: [sel.edition === "fake" ? "fake / proxy" : sel.edition === "wrongcard" ? "wrong card" : "", note, sel.factNote || ""].filter(Boolean).join(" - "), listed: String(d._c0 || d.condition || "").replace("?", ""),
       fault: isWrong(sel.edition) ? (sel.fault || "seller") : condChanged ? (sel.cfault || "seller") : "", title: (d.title || "").slice(0, 150), how: done && done.how ? done.how : "targeted",
       back: isWrong(sel.edition) || sel.back === "skip" ? "" : (sel.back || ""),
-      images: d._phLoaded ? d.images : ((prevA || {}).images || "")};   // left unpicked = not answered
+      images: d._phLoaded ? d.images : ((prevA || {}).images || ""),
+      loupe: (prevA || {}).loupe || loupeSaid(d)};   // left unpicked = not answered
     if (AUD.loaded) markDirty("audit");
   }
   const bought = sel.bought || ($("#rvBought") && $("#rvBought").checked);
@@ -4105,6 +4108,15 @@ function saveReview(d, sel, note, done, agreeAI){
   toast("Saved" + (msg ? " - " + msg : "") + (nd && nd._notDeal ? ` · at ${nd.condition} it's worth about ${money(nd.fair)}, so it's not a deal any more - moved to Hidden` : "") + ".", 5000);
   if (done && done.after) done.after();
   if (bought) setTimeout(() => openBought(d), 150);
+}
+// What Loupe had said about this listing at the moment you answer it, saved with the answer (ai_audit.csv "loupe"). After
+// you answer, Loupe re-checks the listing with your answer as an example, so what the logs hold later always agrees with
+// you: this is the only honest record of how often Loupe was already right - which is what lets the desk stop asking.
+// The first record of a listing is kept (a second review does not replace it).
+function loupeSaid(d){
+  const c = v => String(v == null ? "" : v).replace(/[|=\r\n]/g, " ").trim().slice(0, 40);
+  return [["v", d.photo_v || d._pv], ["says", d.photo_says], ["m", d.photo_margin], ["kind", d.photo_kind], ["stock", d.stock ? 1 : ""], ["read", d.photo_read], ["bx", d.photo_bx],
+    ["bevel", d.photo_bevel], ["pick", d.photo_pick], ["from", d._pool ? "pool" : "deal"]].map(([k, v]) => k + "=" + c(v)).join("|");
 }
 function openReview(d){
   openModal(`<h3>Review This Deal</h3><div id="rvBody" class="rv">${reviewHTML(d, "modal")}</div>
@@ -4234,7 +4246,7 @@ function aiSpots(d){
     return ids.length <= 4 ? p : null;
   }).filter(Boolean);
 }
-const AUD_COLS = ["url", "card", "at", "ai_verdict", "ai_edition", "ai_condition", "ai_model", "ai_reason", "verdict", "edition", "condition", "note", "listed", "title", "how", "fault", "back", "images"];
+const AUD_COLS = ["url", "card", "at", "ai_verdict", "ai_edition", "ai_condition", "ai_model", "ai_reason", "verdict", "edition", "condition", "note", "listed", "title", "how", "fault", "back", "images", "loupe"];
 const COND_GUIDE = [["NM", "Near Mint", "Looks almost unplayed: crisp corners, at most a tiny edge flaw or a couple of small scratches."],
   ["LP", "Lightly Played", "Minor wear - edge nicks, light scuffs or scratches - but nothing severe or widespread."],
   ["MP", "Moderately Played", "Clear wear: surface marks, edge wear, light creases or bends; still structurally sound."],
@@ -4308,7 +4320,7 @@ function loadPool(){
     try{ const j = JSON.parse(f["data/loupe_quick.json"].text || "{}");
       QP.items = (j.items || []).map(p => ({url: p.url, card: p.card, title: p.title, images: p.img, total: String(p.total || ""), condition: p.cond || "", seller: p.seller || "",
         found_at: p.seen || "", photo_says: p.says || "", photo_pick: p.pick || "", photo_margin: p.margin === "" || p.margin == null ? "" : String(p.margin), photo_roles: p.roles || "",
-        photo_back: p.back || "", photo_second: p.second || "", photo_kind: p.kind || "", photo_read: p.read || "", photo_bx: p.bx || "", _tv: p.tv || "", _pool: true})); }catch(e){ QP.items = []; }
+        photo_back: p.back || "", photo_second: p.second || "", photo_kind: p.kind || "", photo_read: p.read || "", photo_bx: p.bx || "", _tv: p.tv || "", _pv: String(p.pv || ""), _pool: true})); QP.pv = String(j.pv || ""); }catch(e){ QP.items = []; }
     QP.loaded = true; QP.loading = false; if (document.querySelector("#tab-quick.on")) renderAudit(); })
     .catch(() => { QP.loading = false; QP.loaded = true; if (document.querySelector("#tab-quick.on")) renderAudit(); });
 }
@@ -4531,10 +4543,10 @@ function quickPool(){   // pool listings that aren't already deals and you haven
   const firstImg = d => String(d.images || "").split(/\s+/)[0].replace(/s-l\d+/, "s-l");
   const keys = d => [d.title && (sellerOf[itemId(d)] || d.seller) ? "t:" + (sellerOf[itemId(d)] || d.seller) + "|" + d.title : "", firstImg(d) ? "i:" + firstImg(d) : ""].filter(Boolean);
   const answered = new Set(); Object.entries(AUD.rows).forEach(([u, r]) => keys({url: u, title: r.title, images: r.images}).forEach(k => answered.add(k)));
-  const shown = new Set();
+  const shown = new Set(), oldV = d => QP.pv && d._pv !== QP.pv ? 1 : 0;
   return QP.items.filter(d => !audOf(d) && !have.has(itemId(d)) && !d._tv && quickOK(d))
     .filter(d => { const ks = keys(d); if (ks.some(k => answered.has(k) || shown.has(k))) return false; ks.forEach(k => shown.add(k)); return true; })
-    .sort((a, b) => likelyMiss(b) - likelyMiss(a) || loupeSure(a) - loupeSure(b) || U(b) - U(a) || (+a.photo_margin || 9) - (+b.photo_margin || 9) || (b.found_at || "").localeCompare(a.found_at || ""));   // unsure first, the 1-in-10 confident checks last
+    .sort((a, b) => oldV(a) - oldV(b) || likelyMiss(b) - likelyMiss(a) || loupeSure(a) - loupeSure(b) || U(b) - U(a) || (+a.photo_margin || 9) - (+b.photo_margin || 9) || (b.found_at || "").localeCompare(a.found_at || ""));   // answers from Loupe's current rules first (an old answer may already have changed), then unsure first, the 1-in-10 confident checks last
 }
 // ---- Condition mode: one listing, tap NM / LP / MP / HP / DMG. Each answer is a lesson for Loupe's condition grader.
 // The grades it has fewest of come first (by SlaveAI's / the seller's guess), never slabs (the grade is already known).
