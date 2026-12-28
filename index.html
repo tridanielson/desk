@@ -279,7 +279,7 @@ body.booting main{visibility:hidden}body.booting #busy{display:block}body.bootin
 .bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden}.bar span{display:block;height:100%;background:var(--up);border-radius:99px}
 .fb .btn{padding:4px 8px;margin:0 2px}
 .sf-link{color:var(--muted);vertical-align:-2px;cursor:pointer;display:inline-flex}.tp-link{margin-left:5px}.sf-link:hover{color:var(--accent)}
-.ic-mine{color:var(--gold)}.ic-sf{color:#4C2E6B}.ic-tp{color:#0052CC}.ic-pc{color:#10B981}   /* Josh's icon colours; on the dark navy the same hues, brighter, so they can be seen */
+.ic-mine{color:var(--gold)}.ic-eb{color:#F59E0B}.ic-sf{color:#4C2E6B}.ic-tp{color:#0052CC}.ic-pc{color:#10B981}   /* Josh's icon colours; on the dark navy the same hues, brighter, so they can be seen */
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ic-sf{color:#B69CFF}:root:not([data-theme="light"]) .ic-tp{color:#5B9BFF}:root:not([data-theme="light"]) .ic-pc{color:#34D399}}
 :root[data-theme="dark"] .ic-sf{color:#B69CFF}:root[data-theme="dark"] .ic-tp{color:#5B9BFF}:root[data-theme="dark"] .ic-pc{color:#34D399}
 .sf-link:hover svg{color:var(--accent)}
@@ -2551,6 +2551,15 @@ const mineBtn = d => { if (!d || !d.card || !SEES_OWNER() && ROLE !== "user") re
   return `<span class="sf-link tp-link" role="link" tabindex="0" data-mine="${esc(nm)}" title="${esc(tip)}" aria-label="${esc(tip)}">${MINE_ICON}</span>`; };
 document.addEventListener("click", e => { const b = e.target.closest("[data-mine]"); if (!b) return; e.preventDefault(); e.stopPropagation();
   try{ closeModal(); }catch(e2){} COL.q = '!"' + b.dataset.mine.replace(/"/g, "") + '"'; COL.view = "all"; COL.allB = true; COL.binder = ""; COL.limit = 150; switchTab("col"); window.scrollTo(0, 0); try{ if (COL.loaded) renderCOL(); }catch(e2){} }, true);
+// The same little links beside a card's name on the Sets pages (Josh, Dec 27 2026): Scryfall, TCGplayer, PriceCharting,
+// eBay (in place of the eBay button at the far right) and your own copies. c is a Scryfall card.
+const EBAY_ICON = '<svg class="ic-eb" viewBox="0 0 128 128" width="15" height="15" aria-hidden="true"><path d="M30 44H98L106 110H22Z" fill="none" stroke="currentColor" stroke-width="13" stroke-linejoin="round"/><path d="M46 44V38A18 18 0 0 1 82 38V44" fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round"/></svg>';
+const setLinks = c => { if (!c || !c.name) return ""; const nm = String(c.name).split(" // ")[0], lab = `${nm} [${String(c.set || "").toUpperCase()}]`;
+  const a = (u, icon, tip) => u ? `<a class="sf-link tp-link" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(tip)}" aria-label="${esc(tip)}">${icon}</a>` : "";
+  return a(c.scryfall_uri, SF_ICON, "Scryfall: the card") + a((c.purchase_uris && c.purchase_uris.tcgplayer) || "https://www.tcgplayer.com/search/magic/product?q=" + encodeURIComponent(nm), TP_ICON, "TCGplayer: this card")
+    + (SEES_OWNER() ? a(priceChartingLink(lab), PC_ICON, "PriceCharting: what this card has actually sold for") : "")
+    + a("https://www.ebay.com/sch/i.html?_sacat=183454&_nkw=" + encodeURIComponent(`${nm} ${c.set_name || ""}`) + "&_sop=15", EBAY_ICON, "eBay: listings for this card, cheapest first")
+    + mineBtn({card: lab}); };
 const sfBtn = (d, tile) => { const u = sfLinkFor(d); if (!u) return tpBtn(d, tile) + pcBtn(d, tile) + mineBtn(d); const im = sfImgFor(d);
   return (tile ? `<span class="sf-link" role="link" tabindex="0" data-sf="${esc(u)}" data-sfimg="${esc(im)}" data-sfname="${esc(d.card)}">${SF_ICON}</span>`
               : `<a class="sf-link" href="${esc(u)}" target="_blank" rel="noopener" data-sfimg="${esc(im)}" data-sfname="${esc(d.card)}">${SF_ICON}</a>`) + tpBtn(d, tile) + pcBtn(d, tile) + mineBtn(d); };
@@ -9833,14 +9842,14 @@ function renderNeedAll(goals){
     <div class="panel scroll"><div class="tiles" id="naTiles"></div><table id="naTable" class="desk-table"></table></div>`;
   $("#naPrice").value = NA.price; $("#naSort").value = NA.sort;
   const show = rows.slice(0, 600);
-  const acts = r => `<button class="btn small" data-nagot="${esc(r.c.id)}~${esc(r.key)}~${esc(r.fin)}">Got It</button> <a class="btn ghost small" href="${esc(ebay(r.c))}" target="_blank" rel="noopener">eBay</a> <a class="btn ghost small" href="${esc(tcg(r.c))}" target="_blank" rel="noopener">TCGplayer</a>`;
+  const acts = r => `<button class="btn small" data-nagot="${esc(r.c.id)}~${esc(r.key)}~${esc(r.fin)}">Got It</button>`;
   $("#naTable").innerHTML = `<thead><tr><th class="nosort"></th><th class="nosort">Card</th><th class="nosort">Set</th><th class="r nosort">Price (NM)</th><th class="nosort"></th></tr></thead><tbody>` +
     (show.map(r => `<tr><td style="width:46px"><img src="${esc(sfImg(r.c.id, "small"))}" alt="" loading="lazy" style="width:40px;border-radius:3px;cursor:zoom-in" data-zoom="${esc(r.c.id)}"></td>
-      <td><div class="cname">${esc(r.c.name)}</div><div class="cset">${esc(fin(r))} · #${esc(r.c.collector_number)} · <span style="text-transform:capitalize">${esc(r.c.rarity)}</span></div></td>
+      <td><div class="cname">${esc(r.c.name)}${setLinks(r.c)}</div><div class="cset">${esc(fin(r))} · #${esc(r.c.collector_number)} · <span style="text-transform:capitalize">${esc(r.c.rarity)}</span></div></td>
       <td class="mut" style="font-size:13px">${esc(r.c.set_name)}</td><td class="r">${r.price == null ? '<span class="mut">–</span>' : money(r.price)}</td><td class="mk" style="white-space:nowrap">${acts(r)}</td></tr>`).join("") ||
      `<tr><td colspan="5" class="empty">${all.length ? "Nothing matches these filters." : loading ? "Loading…" : "Nothing needed - every set is complete!"}</td></tr>`) + "</tbody>";
   $("#naTiles").innerHTML = show.map(r => `<div class="tile"><img src="${esc(sfImg(r.c.id, "small"))}" alt="" loading="lazy" style="width:44px;border-radius:3px;margin-right:10px" data-zoom="${esc(r.c.id)}">
-      <div class="t-main"><div class="t-name">${esc(r.c.name)}</div><div class="t-sub">${esc(r.c.set_name)} · #${esc(r.c.collector_number)} · ${esc(fin(r))}</div><div class="t-chips mk">${acts(r)}</div></div>
+      <div class="t-main"><div class="t-name">${esc(r.c.name)}${setLinks(r.c)}</div><div class="t-sub">${esc(r.c.set_name)} · #${esc(r.c.collector_number)} · ${esc(fin(r))}</div><div class="t-chips mk">${acts(r)}</div></div>
       <div class="t-right"><div class="t-price">${r.price == null ? "–" : money(r.price)}</div></div></div>`).join("") || '<p class="empty">Nothing here.</p>';
   $("#naBack").addEventListener("click", () => { SETS.needAll = false; renderSETS(); });
   $("#naQ").addEventListener("input", e => { NA.q = e.target.value; const pos = e.target.selectionStart; renderNeedAll(goals); const f = $("#naQ"); f.focus(); f.setSelectionRange(pos, pos); });
@@ -9985,16 +9994,16 @@ function renderSetDetail(g){
   const act = r => r.have ? `${r.upgrade ? '<span class="badge" style="background:#3a2a1a;color:#f0a868" title="You have it, but not in NM yet">UPGRADE</span> ' : ""}<span class="badge b-on" title="${esc(condSummary(r.conds))}">HAVE${r.have > 1 ? " ×" + r.have : ""}</span>${r.grade ? (r.rawN ? ` <span class="badge" style="background:${(COND_BADGE[r.rawBest] || COND_BADGE.NM)[0]};color:${(COND_BADGE[r.rawBest] || COND_BADGE.NM)[1]}" title="Not graded">${esc(r.rawBest)}${r.have > 1 ? " ×" + r.rawN : ""}</span>` : "")
       + ` <span class="badge" style="background:${SLAB_BADGE[0]};color:${SLAB_BADGE[1]}" title="Graded slab${r.gradeN > 1 ? "s" : ""}">🏅 ${esc(r.grade)}${r.have > 1 ? " ×" + r.gradeN : ""}</span>`
       : r.best ? ` <span class="badge" style="background:${(COND_BADGE[r.best] || COND_BADGE.NM)[0]};color:${(COND_BADGE[r.best] || COND_BADGE.NM)[1]}" title="Best copy: ${esc(r.best)} · ${esc(condSummary(r.conds))}">${r.conds.length > 1 && r.conds[r.conds.length - 1] !== r.best ? "best " : ""}${esc(r.best)}</span>` : ""} <button class="btn ghost small" data-sedit="${esc(r.c.id)}~${esc(r.fin)}" title="Edit your copy: condition, what you paid, signed, notes…">Edit</button> <button class="btn ghost small" data-got="${esc(r.c.id)}~${esc(r.fin)}" title="Add more copies (any condition)">+ Add</button> <button class="btn ghost small" data-srem="${esc(r.c.id)}~${esc(r.fin)}" title="Take copies out of your Collection">Remove</button>` :
-    `<button class="btn small" data-got="${esc(r.c.id)}~${esc(r.fin)}">Got It</button> <a class="btn ghost small" href="${deal(r.c)}" target="_blank" rel="noopener">eBay</a>`;
+    `<button class="btn small" data-got="${esc(r.c.id)}~${esc(r.fin)}">Got It</button>`;
   if (binder) $("#setBinder").innerHTML = rows.map((r, i) => setPocketHTML(r, i, pr)).join("") || `<p class="empty">${SETS.view === "need" ? "Nothing left to get - this set is complete!" : "No cards."}</p>`;
   else $("#setTable").innerHTML = `<thead><tr><th class="nosort"></th><th class="nosort">Card</th><th class="nosort hide-sm">#</th><th class="nosort hide-sm">Rarity</th><th class="r nosort">Price (NM)</th><th class="r nosort hide-sm">Trend</th><th class="nosort"></th></tr></thead><tbody>` +
     (rows.map(r => `<tr><td style="width:46px"><img src="${esc(sfImg(r.c.id, "small"))}" alt="" loading="lazy" style="width:40px;border-radius:3px;cursor:zoom-in" data-zoom="${esc(r.c.id)}"></td>
-      <td><div class="cname"><a href="${esc(r.c.scryfall_uri)}" target="_blank" rel="noopener">${esc(r.c.name)}</a></div><div class="cset">${pr.multi ? `<b>${finName(r.fin)}</b> · ` : ""}${esc(r.c.type_line || "")}</div></td>
+      <td><div class="cname"><a href="${esc(r.c.scryfall_uri)}" target="_blank" rel="noopener">${esc(r.c.name)}</a>${setLinks(r.c)}</div><div class="cset">${pr.multi ? `<b>${finName(r.fin)}</b> · ` : ""}${esc(r.c.type_line || "")}</div></td>
       <td class="hide-sm mut">${esc(r.c.collector_number)}</td><td class="hide-sm mut" style="text-transform:capitalize">${esc(r.c.rarity)}</td>
       <td class="r">${r.price == null ? '<span class="mut">–</span>' : money(r.price)}</td><td class="r hide-sm">${trend(r)}</td><td class="mk">${act(r)}</td></tr>`).join("") ||
      `<tr><td colspan="7" class="empty">${SETS.view === "need" ? "Nothing left to get - this set is complete!" : "No cards."}</td></tr>`) + "</tbody>";
   if (!binder) $("#setTiles").innerHTML = rows.map(r => `<div class="tile"><img src="${esc(sfImg(r.c.id, "small"))}" alt="" loading="lazy" style="width:44px;border-radius:3px;margin-right:10px" data-zoom="${esc(r.c.id)}">
-      <div class="t-main"><div class="t-name">${esc(r.c.name)}</div><div class="t-sub">#${esc(r.c.collector_number)} · ${pr.multi ? finName(r.fin) + " · " : ""}${esc(r.c.rarity)} ${trend(r)}</div><div class="t-chips mk">${act(r)}</div></div>
+      <div class="t-main"><div class="t-name">${esc(r.c.name)}${setLinks(r.c)}</div><div class="t-sub">#${esc(r.c.collector_number)} · ${pr.multi ? finName(r.fin) + " · " : ""}${esc(r.c.rarity)} ${trend(r)}</div><div class="t-chips mk">${act(r)}</div></div>
       <div class="t-right"><div class="t-price">${r.price == null ? "–" : money(r.price)}</div></div></div>`).join("") || '<p class="empty">No cards.</p>';
   loadTcgNames(); box.querySelectorAll("[data-setcopy]").forEach(b => b.addEventListener("click", () => massCopy(pr.need.filter(r => !q || r.c.name.toLowerCase().includes(q)), b.dataset.setcopy)));
   $("#setView").addEventListener("input", e => { SETS.view = e.target.value; renderSetDetail(g); });
