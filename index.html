@@ -2292,7 +2292,7 @@ function rsvRows(){
   return S.cards.filter(c => c.g === "Reserved List $25+" && c.f === "nonfoil" && !/^(WC\d\d|30A|CED|CEI|FBB|P[A-Z0-9]+)$/.test(c.s || ""))
     .map(c => { const pts = (c.h || []).filter(p => p[1] > 0), k = pcKey(c.n, c.s), has = pts.length >= 8;
       const then = has ? med(pts.slice(0, 4).map(p => p[1])) / 100 : 0, now = has ? med(pts.slice(-4).map(p => p[1])) / 100 : (+c.p || 0);
-      return {c, then, now, ch: has && then ? (now / then - 1) * 100 : null, since: pts.length ? pts[0][0] : 0, sold: +((((typeof PCH !== "undefined" && PCH.cards) || {})[k] || {}).g || {}).u || 0, own: own.get(k) || 0}; });
+      return {c, then, now, ch: has && then ? (now / then - 1) * 100 : null, since: pts.length ? pts[0][0] : 0, sold: +((((typeof PCH !== "undefined" && (PCH.cards || {})[k] || (PCH.more || {})[k]) || {}).g || {}).u) || 0, own: own.get(k) || 0}; });
 }
 const rsvKind = r => r.ch == null ? "new" : r.ch > 5 ? "up" : r.ch < -5 ? "down" : "flat";
 function rsvGrid(){
@@ -2311,7 +2311,7 @@ function rsvGrid(){
       <div class="cname" style="margin-top:6px"><b>${esc(c.n)}</b> ${setLinks({name: c.n, set: c.s, set_name: c.sn, scryfall_uri: c.u})}</div>
       <div class="mut" style="font-size:12px">${esc(c.sn || c.s)}${c.yr ? " · " + c.yr : ""}</div>
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px"><b>${money(r.now)}</b><span style="font-size:13px"${r.then ? ` title="Was ${esc(money(r.then))} on ${esc(dt(r.since))}"` : ""}>${pct(r.ch)}</span></div>
-      <div class="mut" style="font-size:12px">${r.own ? "Own " + r.own : "Don't own"}${r.sold && SEES_OWNER() ? ` · sold avg ${money(r.sold)}` : ""}</div></div>`; }).join("")
+      <div class="mut" style="font-size:12px">${r.own ? "Own " + r.own : "Don't own"}${r.sold && SEES_OWNER() ? ` · <a class="mut" href="${esc(priceChartingLink(`${c.n} [${c.s}]`))}" target="_blank" rel="noopener" title="PriceCharting: the average of what ungraded copies have sold for">sold avg ${money(r.sold)}</a>` : ""}</div></div>`; }).join("")
     : `<p class="empty">No cards match these filters.</p>`;
   box.querySelectorAll("[data-rk]").forEach(el => el.addEventListener("click", e => { if (e.target.closest("a, [data-mine], .sf-link")) return; showDetail(el.dataset.rk); }));
 }
@@ -2961,7 +2961,7 @@ const pcKey = (name, code) => String(name || "").normalize("NFKD").replace(/[\u0
 function loadPCH(){
   if (ROLE !== "owner" || READONLY || PCH.cards || PCH.loading) return;
   PCH.loading = true;
-  GH.readFiles(["data/pc_prices.json"]).then(f => { try{ PCH.cards = JSON.parse((f["data/pc_prices.json"] || {}).text || "{}").cards || {}; }catch(e){ PCH.cards = {}; }
+  GH.readFiles(["data/pc_prices.json"]).then(f => { try{ const j = JSON.parse((f["data/pc_prices.json"] || {}).text || "{}"); PCH.cards = j.cards || {}; PCH.more = j.more || {}; }catch(e){ PCH.cards = {}; PCH.more = {}; }
     PCH.loading = false; if (Object.keys(PCH.cards).length && S.deals) renderDeals(); })   // renderDeals, not renderDeals_: the fair values are judged again now that the sold averages are here.catch(() => { PCH.loading = false; PCH.cards = {}; });
 }
 function pcRaw(d){
