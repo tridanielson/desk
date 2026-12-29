@@ -2307,6 +2307,7 @@ function rsvGrid(){
   const first = all.filter(r => r.since).length ? Math.min(...all.filter(r => r.since).map(r => r.since)) : 0;
   const dt = d => new Date(d * 86400000).toLocaleDateString("en-US", {month: "short", day: "numeric", timeZone: "UTC"});
   $("#rsvSum").innerHTML = `<b>${pool.length}</b> cards: <b>${n("flat")}</b> flat, <b>${n("up")}</b> climbing, <b>${n("down")}</b> falling${first ? ` since ${dt(first)}` : ""}. Tap a card for its price chart.`;
+  if (RSV.look){ rsvLooks(box, rows); return; }
   box.innerHTML = rows.length ? rows.map(r => { const c = r.c; return `<div class="rsv-card" data-rk="${esc(c.k)}" title="Price chart and history">
       ${c.img ? `<img src="${esc(c.img.replace("/small/", "/normal/"))}" alt="${esc(c.n)}" loading="lazy" onerror="this.remove()">` : ""}
       <div class="cname" style="margin-top:6px"><b>${esc(c.n)}</b> ${setLinks({name: c.n, set: c.s, set_name: c.sn, scryfall_uri: c.u})}</div>
@@ -2316,7 +2317,37 @@ function rsvGrid(){
     : `<p class="empty">No cards match these filters.</p>`;
   box.querySelectorAll("[data-rk]").forEach(el => el.addEventListener("click", e => { if (e.target.closest("a, [data-mine], .sf-link")) return; showDetail(el.dataset.rk); }));
 }
+// Preview looks for the Reserved page (Josh, Dec 28 2026: "design some new looks"): opened only by a link ending ?look=a, b or c.
+// One entry per card with its printings together (Alpha, Beta, Unlimited...), every number named, one 30-day window for all.
+function rsvLooks(box, rows){
+  const by = new Map(); rows.forEach(r => { if (!by.has(r.c.n)) by.set(r.c.n, []); by.get(r.c.n).push(r); });
+  const groups = [...by.values()].map(g => g.sort((a, b) => (a.c.yr - b.c.yr) || (b.now - a.now)));
+  const top = g => Math.max(...g.map(r => r.c.c30 ?? -1e9)), hi = g => Math.max(...g.map(r => r.now));
+  groups.sort(RSV.sort === "name" ? (a, b) => a[0].c.n.localeCompare(b[0].c.n) : RSV.sort === "hi" ? (a, b) => hi(b) - hi(a) : RSV.sort === "lo" ? (a, b) => hi(a) - hi(b) : RSV.sort === "down" ? (a, b) => top(a) - top(b) : (a, b) => top(b) - top(a));
+  const own = n => `<span class="rl-own${n ? "" : " no"}">${n ? "Own " + n : "Don't Own"}</span>`;
+  const d30 = c => c.c30 == null ? '<span class="mut">no 30-day price yet</span>' : Math.abs(c.c30) < 1 ? '<span class="mut">flat in 30 days</span>' : `<span class="${c.c30 > 0 ? "up" : "down"}">${c.c30 > 0 ? "up" : "down"} ${Math.abs(c.c30).toFixed(0)}% in 30 days</span>`;
+  const pc = r => r.sold ? money(r.sold) : '<span class="mut">–</span>';
+  const img = g => g[0].c.img ? `<img src="${esc(g[0].c.img.replace("/small/", "/normal/"))}" alt="${esc(g[0].c.n)}" loading="lazy" onerror="this.remove()">` : "";
+  const look = RSV.look;
+  const css = `<style>.rl-own{display:inline-block;font-size:12px;padding:2px 8px;border-radius:6px;background:var(--accent);color:var(--accent-ink);white-space:nowrap}.rl-own.no{background:none;border:1px solid var(--line);color:inherit;opacity:.7}
+    .rl-l{font-size:12px;opacity:.7}.rl-card{border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer}.rl-card img{border-radius:7px;display:block;height:auto}
+    .rl-a{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.rl-a img{width:100%}.rl-p{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}.rl-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+    .rl-b .rl-card{display:flex;gap:14px;align-items:flex-start;margin-bottom:10px}.rl-b img{width:96px;flex:none}.rl-b table{width:100%}.rl-b th{font-size:12px;font-weight:500;opacity:.7;text-align:right}.rl-b th:first-child,.rl-b td:first-child{text-align:left}.rl-b td{text-align:right;padding:3px 0}
+    .rl-c{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px}.rl-c .rl-card{display:flex;gap:14px}.rl-c img{width:150px;flex:none}.rl-bx{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 4px}.rl-bx>div{border:1px solid var(--line);border-radius:8px;padding:6px 9px}.rl-bx b{font-size:17px}
+    @media(max-width:560px){.rl-c{grid-template-columns:1fr}.rl-c img{width:110px}.rl-b img{width:64px}.rl-a{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>`;
+  const A = g => `<div class="rl-card" data-rk="${esc(g[0].c.k)}">${img(g)}<div style="font-weight:600;margin-top:8px">${esc(g[0].c.n)}</div>${g.map(r => `<div class="rl-p"><div class="rl-row"><b>${esc(r.c.sn || r.c.s)}</b>${own(r.own)}</div>
+      <div class="rl-row"><span class="rl-l">PriceCharting sold</span><b>${pc(r)}</b></div><div class="rl-row"><span class="rl-l">TCGplayer near mint</span><span>${money(r.now)}</span></div><div class="rl-l">TCGplayer ${d30(r.c)}</div></div>`).join("")}</div>`;
+  const B = g => `<div class="rl-card" data-rk="${esc(g[0].c.k)}">${img(g)}<div style="flex:1;min-width:0"><div style="font-weight:600;margin-bottom:4px">${esc(g[0].c.n)}</div>
+      <table><thead><tr><th class="nosort">Printing</th><th class="nosort">PriceCharting Sold</th><th class="nosort">TCGplayer Near Mint</th><th class="nosort hide-sm">TCGplayer, 30 Days</th><th class="nosort">Own</th></tr></thead><tbody>${g.map(r => `<tr><td>${esc(r.c.sn || r.c.s)}</td><td><b>${pc(r)}</b></td><td>${money(r.now)}</td><td class="hide-sm">${d30(r.c)}</td><td>${own(r.own)}</td></tr>`).join("")}</tbody></table></div></div>`;
+  const C = g => `<div class="rl-card" data-rk="${esc(g[0].c.k)}">${img(g)}<div style="flex:1;min-width:0"><div style="font-weight:600;font-size:16px">${esc(g[0].c.n)}</div>${g.map(r => `<div class="rl-p"><div class="rl-row"><b>${esc(r.c.sn || r.c.s)}</b>${own(r.own)}</div>
+      <div class="rl-bx"><div><div class="rl-l">PriceCharting sold</div><b>${pc(r)}</b></div><div><div class="rl-l">TCGplayer near mint</div><b>${money(r.now)}</b></div></div>
+      <div class="rl-l">TCGplayer ${d30(r.c)}${r.sold ? ` · TCGplayer is ${Math.abs(Math.round((r.now / r.sold - 1) * 100))}% ${r.now >= r.sold ? "over" : "under"} sold` : ""}</div></div>`).join("")}</div></div>`;
+  box.style.display = "block";
+  box.innerHTML = css + `<p class="mut" style="margin:0 0 10px">Preview, Look ${look.toUpperCase()}. ${groups.length} cards. PriceCharting sold = the average of what ungraded copies sold for. TCGplayer near mint = their market price. The 30-day change is TCGplayer's, the same 30 days for every card.</p><div class="rl-${look}">${groups.map(look === "b" ? B : look === "c" ? C : A).join("")}</div>`;
+  box.querySelectorAll("[data-rk]").forEach(el => el.addEventListener("click", e => { if (e.target.closest("a")) return; showDetail(el.dataset.rk); }));
+}
 function renderRSV(){
+  RSV.look = (/[?&]look=([abc])\b/i.exec(location.search) || [])[1] || ""; if (RSV.look) RSV.look = RSV.look.toLowerCase();
   const box = $("#rsvBody"); if (!box) return;
   if (!S.cards.length){ box.innerHTML = `<p class="empty loadmsg">Loading…</p>`; return; }
   if (!S.cards.every(c => c.h)){
