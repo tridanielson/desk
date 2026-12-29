@@ -2283,14 +2283,35 @@ const MKT = {span: (() => { try{ return localStorage.getItem("pd_mkt") === "30" 
 // ---- Reserved: the old Reserved List cards the desk prices every day - which are flat, climbing or falling since the first
 // price on file, what ungraded copies sell for, and how many you own (Josh, Dec 28 2026: "get rid of the market tab and do a
 // reserved page"). Owner only: the Sold Avg column is PriceCharting's. Tournament printings only (no gold-border, CE, 30A, FBB).
-const RSV = {max: store.get("pd_rsv_max") || "300", show: store.get("pd_rsv_show") || "all", busy: false, polled: false};
+const RSV = {max: store.get("pd_rsv_max") || "0", show: store.get("pd_rsv_show") || "all", set: "", own: "", sort: store.get("pd_rsv_sort") || "up", q: "", busy: false, polled: false};
 function rsvRows(){
   const med = a => { const x = a.slice().sort((p, q) => p - q); return x.length ? x[Math.floor((x.length - 1) / 2)] : 0; };
   const own = new Map(); ((typeof COL !== "undefined" && COL.inv) || []).forEach(r => { if ((r.status || "owned") !== "owned") return; const k = pcKey(r.name, r.set); own.set(k, (own.get(k) || 0) + (+r.qty || 1)); });
-  return S.cards.filter(c => c.g === "Reserved List $25+" && c.f === "nonfoil" && c.yr && c.yr <= 1999 && !/^(WC\d\d|30A|CED|CEI|FBB|P[A-Z0-9]+)$/.test(c.s || ""))
-    .map(c => { const pts = (c.h || []).filter(p => p[1] > 0); if (pts.length < 8) return null;
-      const then = med(pts.slice(0, 4).map(p => p[1])) / 100, now = med(pts.slice(-4).map(p => p[1])) / 100, k = pcKey(c.n, c.s);
-      return {c, then, now, ch: then ? (now / then - 1) * 100 : 0, since: pts[0][0], sold: +((((typeof PCH !== "undefined" && PCH.cards) || {})[k] || {}).g || {}).u || 0, own: own.get(k) || 0}; }).filter(Boolean);
+  return S.cards.filter(c => c.g === "Reserved List $25+" && c.f === "nonfoil" && !/^(WC\d\d|30A|CED|CEI|FBB|P[A-Z0-9]+)$/.test(c.s || ""))
+    .map(c => { const pts = (c.h || []).filter(p => p[1] > 0), k = pcKey(c.n, c.s), has = pts.length >= 8;
+      const then = has ? med(pts.slice(0, 4).map(p => p[1])) / 100 : 0, now = has ? med(pts.slice(-4).map(p => p[1])) / 100 : (+c.p || 0);
+      return {c, then, now, ch: has && then ? (now / then - 1) * 100 : null, since: pts.length ? pts[0][0] : 0, sold: +((((typeof PCH !== "undefined" && PCH.cards) || {})[k] || {}).g || {}).u || 0, own: own.get(k) || 0}; });
+}
+const rsvKind = r => r.ch == null ? "new" : r.ch > 5 ? "up" : r.ch < -5 ? "down" : "flat";
+function rsvGrid(){
+  const box = $("#rsvGrid"); if (!box) return;
+  const all = rsvRows(), max = +RSV.max || Infinity, q = RSV.q.trim().toLowerCase();
+  const pool = all.filter(r => r.now <= max && (!RSV.set || r.c.s === RSV.set) && (!RSV.own || (RSV.own === "yes") === (r.own > 0)) && (!q || r.c.n.toLowerCase().includes(q)));
+  const n = k => pool.filter(r => rsvKind(r) === k).length;
+  const rows = pool.filter(r => RSV.show === "all" || rsvKind(r) === RSV.show);
+  const by = {up: (a, b) => (b.ch ?? -1e9) - (a.ch ?? -1e9), down: (a, b) => (a.ch ?? 1e9) - (b.ch ?? 1e9), hi: (a, b) => b.now - a.now, lo: (a, b) => a.now - b.now, name: (a, b) => a.c.n.localeCompare(b.c.n) || (a.c.yr - b.c.yr)};
+  rows.sort(by[RSV.sort] || by.up);
+  const first = all.filter(r => r.since).length ? Math.min(...all.filter(r => r.since).map(r => r.since)) : 0;
+  const dt = d => new Date(d * 86400000).toLocaleDateString("en-US", {month: "short", day: "numeric", timeZone: "UTC"});
+  $("#rsvSum").innerHTML = `<b>${pool.length}</b> cards: <b>${n("flat")}</b> flat, <b>${n("up")}</b> climbing, <b>${n("down")}</b> falling${first ? ` since ${dt(first)}` : ""}. Tap a card for its price chart.`;
+  box.innerHTML = rows.length ? rows.map(r => { const c = r.c; return `<div class="rsv-card" data-rk="${esc(c.k)}" title="Price chart and history">
+      ${c.img ? `<img src="${esc(c.img.replace("/small/", "/normal/"))}" alt="${esc(c.n)}" loading="lazy" onerror="this.remove()">` : ""}
+      <div class="cname" style="margin-top:6px"><b>${esc(c.n)}</b> ${setLinks({name: c.n, set: c.s, set_name: c.sn, scryfall_uri: c.u})}</div>
+      <div class="mut" style="font-size:12px">${esc(c.sn || c.s)}${c.yr ? " · " + c.yr : ""}</div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px"><b>${money(r.now)}</b><span style="font-size:13px"${r.then ? ` title="Was ${esc(money(r.then))} on ${esc(dt(r.since))}"` : ""}>${pct(r.ch)}</span></div>
+      <div class="mut" style="font-size:12px">${r.own ? "Own " + r.own : "Don't own"}${r.sold && SEES_OWNER() ? ` · sold avg ${money(r.sold)}` : ""}</div></div>`; }).join("")
+    : `<p class="empty">No cards match these filters.</p>`;
+  box.querySelectorAll("[data-rk]").forEach(el => el.addEventListener("click", e => { if (e.target.closest("a, [data-mine], .sf-link")) return; showDetail(el.dataset.rk); }));
 }
 function renderRSV(){
   const box = $("#rsvBody"); if (!box) return;
@@ -2300,25 +2321,24 @@ function renderRSV(){
     if (!RSV.busy){ RSV.busy = true; needHistory().then(() => { RSV.busy = false; renderRSV(); }).catch(() => { RSV.busy = false; box.innerHTML = `<p class="empty">The price history didn't load. Open this page again to retry.</p>`; }); }
     return; }
   loadPCH();
-  if (typeof loadCOL === "function" && !COL.loaded){ loadCOL(); if (!RSV.polled){ RSV.polled = true; const t = setInterval(() => { if (COL.loaded || (typeof PCH !== "undefined" && PCH.cards)){ if (COL.loaded && PCH.cards) clearInterval(t); if ($("#tab-reserved").classList.contains("on")) renderRSV(); } }, 3000); setTimeout(() => clearInterval(t), 60000); } }
-  const all = rsvRows(), max = +RSV.max || Infinity, kind = r => r.ch > 5 ? "up" : r.ch < -5 ? "down" : "flat";
-  const inCap = all.filter(r => r.now <= max), n = k => inCap.filter(r => kind(r) === k).length;
-  const rows = inCap.filter(r => RSV.show === "all" || kind(r) === RSV.show).sort((a, b) => RSV.show === "flat" ? b.now - a.now : RSV.show === "down" ? a.ch - b.ch : b.ch - a.ch);
-  const dt = d => new Date(d * 86400000).toLocaleDateString("en-US", {month: "short", day: "numeric", timeZone: "UTC"});
-  const first = all.length ? Math.min(...all.map(r => r.since)) : 0;
-  const opt = (v, t, cur) => `<option value="${v}"${v === cur ? " selected" : ""}>${t}</option>`;
-  box.innerHTML = `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:baseline;margin:4px 0 2px"><h2 style="margin:0">Reserved List</h2>
-      <select id="rsvMax" aria-label="Highest price">${opt("100", "Up To $100", RSV.max)}${opt("300", "Up To $300", RSV.max)}${opt("500", "Up To $500", RSV.max)}${opt("1000", "Up To $1,000", RSV.max)}${opt("0", "Any Price", RSV.max)}</select>
-      <select id="rsvShow" aria-label="Which cards">${opt("all", "All", RSV.show)}${opt("flat", "Flat", RSV.show)}${opt("up", "Climbing", RSV.show)}${opt("down", "Falling", RSV.show)}</select></div>
-    <p class="mut" style="margin:2px 0 10px">Reserved List cards from 1993 to 1999${first ? `, since ${dt(first)}` : ""}: <b>${n("flat")}</b> flat, <b>${n("up")}</b> climbing, <b>${n("down")}</b> falling. Flat means within 5% of its first price on file. Tap a row for its price chart.</p>`
-    + (rows.length ? `<table id="rsvTable"><thead><tr><th class="nosort">Card</th><th class="r nosort hide-sm" title="The first price the desk has on file">Then</th><th class="r nosort" title="TCGplayer market price today">Now</th><th class="r nosort">Change</th><th class="r nosort hide-sm" title="PriceCharting: what ungraded copies have been selling for on average">Sold Avg</th><th class="r nosort" title="Copies in your collection">Own</th></tr></thead><tbody>`
-      + rows.map(r => { const c = r.c; return `<tr data-rk="${esc(c.k)}" style="cursor:pointer"><td><div style="display:flex;gap:10px;align-items:center">${c.img ? `<img src="${esc(c.img.replace("/small/", "/normal/"))}" alt="${esc(c.n)}" loading="lazy" onerror="this.remove()" style="width:92px;height:auto;border-radius:5px;flex:none">` : ""}<div><div class="cname"><b>${esc(c.n)}</b> ${setLinks({name: c.n, set: c.s, set_name: c.sn, scryfall_uri: c.u})}</div><div class="mut" style="font-size:12px">${esc(c.sn || c.s)} · ${c.yr}</div></div></div></td>
-        <td class="r hide-sm">${money(r.then)}<div class="mut" style="font-size:12px">${dt(r.since)}</div></td><td class="r" style="font-weight:600">${money(r.now)}</td><td class="r">${pct(r.ch)}</td>
-        <td class="r hide-sm">${r.sold ? money(r.sold) : '<span class="mut">–</span>'}</td><td class="r">${r.own || '<span class="mut">–</span>'}</td></tr>`; }).join("") + "</tbody></table>"
-      : `<p class="empty">No cards match. Raise the price or pick All.</p>`);
-  $("#rsvMax").addEventListener("change", e => { RSV.max = e.target.value; store.set("pd_rsv_max", RSV.max); renderRSV(); });
-  $("#rsvShow").addEventListener("change", e => { RSV.show = e.target.value; store.set("pd_rsv_show", RSV.show); renderRSV(); });
-  box.querySelectorAll("tr[data-rk]").forEach(tr => tr.addEventListener("click", e => { if (e.target.closest("a, [data-mine], .sf-link")) return; showDetail(tr.dataset.rk); }));
+  if (typeof loadCOL === "function" && !COL.loaded){ loadCOL(); if (!RSV.polled){ RSV.polled = true; const t = setInterval(() => { if (COL.loaded || (typeof PCH !== "undefined" && PCH.cards)){ if (COL.loaded && PCH.cards) clearInterval(t); if ($("#tab-reserved").classList.contains("on")) rsvGrid(); } }, 3000); setTimeout(() => clearInterval(t), 60000); } }
+  if (!$("#rsvGrid")){
+    const opt = (v, t, cur) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(t)}</option>`;
+    const sets = [...new Map(rsvRows().map(r => [r.c.s, r.c])).values()].sort((a, b) => (a.yr - b.yr) || String(a.sn).localeCompare(String(b.sn)));
+    box.innerHTML = `<style>#rsvGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px}.rsv-card{border:1px solid var(--line,rgba(128,128,128,.25));border-radius:10px;padding:8px;cursor:pointer}.rsv-card img{width:100%;height:auto;aspect-ratio:5/7;border-radius:7px;display:block}@media(max-width:560px){#rsvGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}</style>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 2px"><h2 style="margin:0 6px 0 0">Reserved List</h2>
+      <input id="rsvQ" type="search" placeholder="Search a card" aria-label="Search a card" style="width:160px">
+      <select id="rsvMax" aria-label="Price">${opt("0", "Any Price", RSV.max)}${opt("100", "Up To $100", RSV.max)}${opt("300", "Up To $300", RSV.max)}${opt("500", "Up To $500", RSV.max)}${opt("1000", "Up To $1,000", RSV.max)}</select>
+      <select id="rsvShow" aria-label="Trend">${opt("all", "All Trends", RSV.show)}${opt("flat", "Flat", RSV.show)}${opt("up", "Climbing", RSV.show)}${opt("down", "Falling", RSV.show)}</select>
+      <select id="rsvSet" aria-label="Set">${opt("", "All Sets", RSV.set)}${sets.map(c => opt(c.s, c.sn || c.s, RSV.set)).join("")}</select>
+      <select id="rsvOwn" aria-label="Owned">${opt("", "Own Or Not", RSV.own)}${opt("yes", "I Own It", RSV.own)}${opt("no", "I Don't Own It", RSV.own)}</select>
+      <select id="rsvSort" aria-label="Sort">${opt("up", "Biggest Climb", RSV.sort)}${opt("down", "Biggest Drop", RSV.sort)}${opt("hi", "Price High To Low", RSV.sort)}${opt("lo", "Price Low To High", RSV.sort)}${opt("name", "Name", RSV.sort)}</select></div>
+      <p class="mut" id="rsvSum" style="margin:2px 0 10px"></p><div id="rsvGrid"></div>`;
+    const bind = (id, key, save) => $(id).addEventListener("change", e => { RSV[key] = e.target.value; if (save) store.set(save, RSV[key]); rsvGrid(); });
+    bind("#rsvMax", "max", "pd_rsv_max"); bind("#rsvShow", "show", "pd_rsv_show"); bind("#rsvSet", "set"); bind("#rsvOwn", "own"); bind("#rsvSort", "sort", "pd_rsv_sort");
+    $("#rsvQ").addEventListener("input", e => { RSV.q = e.target.value; rsvGrid(); });
+  }
+  rsvGrid();
 }
 function renderMarket(){
   const box = $("#marketBody"); if (!box) return;
