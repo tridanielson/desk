@@ -8220,7 +8220,7 @@ function openColEdit(id, pre, hooks){   // hooks {after(row), back()}: opened fr
     $("#eProof").addEventListener("change", e => { if (ownShow() && e.target.checked) $("#eOwn").focus(); });
     $("#eVariant").addEventListener("change", e => { if (ownShow() && e.target.value) $("#eOwn").focus(); }); }
   $("#eCancel").addEventListener("click", () => { closeModal(); if (hooks && hooks.back) hooks.back(); });
-  if (hooks){ $("#eMore").hidden = true; $("#eNext").hidden = true; if (r.name) colPrints(r.name, r); }
+  if (hooks){ if ($("#eMore")) $("#eMore").hidden = true; if ($("#eNext")) $("#eNext").hidden = true; if (r.name) colPrints(r.name, r); }
   if (id) $("#eDel").addEventListener("click", e => { if (!e.target.dataset.armed){ e.target.dataset.armed = 1; e.target.textContent = "Tap again to delete"; return; }
     COL.inv = COL.inv.filter(x => x.id !== id); COL.sales = COL.sales.filter(x => x.item_id !== id); if (r.ref) COL.rec = COL.rec.filter(x => x.line_id !== r.ref);
     markDirty("collection"); closeModal(); renderCOL(); });
