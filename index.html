@@ -2640,8 +2640,14 @@ function buylistText(d){
 // tap any tag (phones can't hover) to read what it means
 document.addEventListener("click", e => { const f = e.target.closest(".flag[title], .t-chips [title], .unk[title]"); if (!f || f.closest("[data-why]") || f.matches(".btn, [data-seen], [data-tagmore]")) return;
   if (matchMedia("(hover: none)").matches){ e.preventDefault(); e.stopPropagation(); toast(f.title, 9000); } }, true);
+// The scan only asks eBay "still for sale?" for a week after it finds a listing. After that the row keeps its last answer,
+// so "live" would be a claim nobody has checked (Josh, Dec 28 2026: a Power Artifact found Dec 5 was long gone).
+function lastChecked(d){ const s = d.status_at || d.found_at || ""; const t = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s + "Z"); return isNaN(t) ? 0 : t; }
+function notChecked(d){ return !isEnded(d) && lastChecked(d) > 0 && lastChecked(d) < Date.now() - 7 * 86400000; }
+function notCheckedText(d){ return "Not Checked Since " + new Date(lastChecked(d)).toLocaleDateString("en-US", {month: "short", day: "numeric"}); }
 function qualityHTML(d){
   let h = isEnded(d) ? `<span class="flag sus" title="This listing has ended or sold${d.status_at ? " (checked " + esc(dealWhen({found_at: d.status_at})) + ")" : ""}. The link may open a 'similar items' page.">ended / sold</span> ` : "";
+  if (notChecked(d)) h += `<span class="flag sus" data-quiet="1" title="The desk stops asking eBay whether a listing is still for sale a week after it finds it. This one may have sold or ended since.">${esc(notCheckedText(d))}</span> `;
   const p0 = +d.price;
   if (d._priceMoved) h += `<span class="flag ${d._priceMoved === "up" ? "sus" : "buy"}" data-quiet="1" title="The seller changed the price since we found it (was ${money(p0)}). Price + ship, fair value and % off use the new price.">price ${d._priceMoved === "up" ? "raised" : "cut"} from ${money(p0)}</span> `;
   if (langOf(d)) h += `<span class="flag sus" title="${d.language ? "Language from the listing's item details" : "The title mentions a language other than English"}">🌐 ${esc(langOf(d))}</span> `;
@@ -3737,7 +3743,7 @@ function dealDetails(d){
     `Condition: listed ${d._c0 || d.condition}${e.c ? " · you said " + e.c : ""}${e.v ? " · you said it's " + e.v : ""} · fair ${money(+d.fair)} (${d._pc ? "PC" : "TCG"}) (${d._fsrc === "pcavg" ? "PriceCharting's ungraded sold average" : d._graded ? "graded slab - counts as raw " + gradeCondOf(d._c0 || d.condition) + ", no graded price data" : `NM x ${isVintageDeal(d) ? "vintage" : "standard"} ${condCode(d.condition)} ${Math.round(condMult(condCode(d.condition), d) * 100)}%`}; found at ${money(d._f0)}) · ${Math.round(+d.discount_pct)}% off`,
     `Phone alert: ${d.alert || (d.source === "sniper" ? "none recorded (alerts are recorded from Nov 8 on)" : "-")}`,
     `Seller says: ${(() => { try{ const o = JSON.parse(d.seller_says || "null"); return o ? Object.entries(o).map(([k, v]) => k + ": " + v).join(" · ") : "not saved"; }catch(e){ return "not saved"; } })()}`,
-    `Status: ${d.status || "?"}${d.status_at ? " (checked " + d.status_at + ")" : ""} · ${d.hidden ? "HIDDEN: " + d.hidden + (d.hidden_detail ? " - " + d.hidden_detail : "") : "shown"}${isMustBuy(d) ? " · MUST BUY" : ""}${d.preferred ? " · top pick" : ""}`,
+    `Status: ${notChecked(d) ? notCheckedText(d) + " - may be gone" : (d.status || "?") + (d.status_at ? " (checked " + d.status_at + ")" : "")} · ${d.hidden ? "HIDDEN: " + d.hidden + (d.hidden_detail ? " - " + d.hidden_detail : "") : "shown"}${isMustBuy(d) ? " · MUST BUY" : ""}${d.preferred ? " · top pick" : ""}`,
     `SlaveAI: ${d.ai_verdict ? d.ai_verdict + " / edition " + (d.ai_edition || "?") + " / condition " + (d.ai_condition || "?") + " - " + (d.ai_reason || "") : "not checked"}`,
     `Seller: ${d.seller || "?"}${d.cond_note ? " · note: " + d.cond_note : ""}`,
     `Photos: ${String(d.images || "").split(/\s+/).filter(u => /^https?:/.test(u)).length || "not saved"}${a && a.back && a.back !== "shown" ? " · back of card: not shown / can't tell" : ""}`,
@@ -4128,7 +4134,8 @@ function saveReview(d, sel, note, done, agreeAI){
 function loupeSaid(d){
   const c = v => String(v == null ? "" : v).replace(/[|=\r\n]/g, " ").trim().slice(0, 40);
   return [["v", d.photo_v || d._pv], ["says", d.photo_says], ["m", d.photo_margin], ["kind", d.photo_kind], ["stock", d.stock ? 1 : ""], ["read", d.photo_read], ["bx", d.photo_bx],
-    ["bevel", d.photo_bevel], ["pick", d.photo_pick], ["from", d._pool ? "pool" : "deal"]].map(([k, v]) => k + "=" + c(v)).join("|");
+    ["bevel", d.photo_bevel], ["pick", d.photo_pick], ["from", d._pool ? "pool" : "deal"],
+    ["hid", d.hidden ? (d.hidden_by || "?") + " " + (/^Loupe is sure/.test(d.hidden_detail || "") ? "loupe" : d.hidden_cat || "other") : ""]]   // what the desk had already done with it: a "wrong printing" answer on a deal it had hidden is you confirming it.map(([k, v]) => k + "=" + c(v)).join("|");
 }
 function openReview(d){
   openModal(`<h3>Review This Deal</h3><div id="rvBody" class="rv">${reviewHTML(d, "modal")}</div>
