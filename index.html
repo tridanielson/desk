@@ -834,6 +834,8 @@ header .gamesw a:not(.on):hover{background:rgba(255,255,255,.14)}
 @media (max-width:700px){header .brandwrap{order:2;flex:1 1 100%}header .brand{font-size:18px}}   /* phone: the name gets its own line - it ran under the Normal and Sign Out buttons */
 .pk-seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
 .pk-seg button{border:0;background:none;color:var(--ink);padding:8px 13px;font:600 13px/1.1 inherit;font-family:inherit;cursor:pointer;min-height:38px}.pk-seg button.on{background:var(--accent);color:var(--accent-ink)}
+.pk-seg:has(button.pic){border:0;background:none;overflow:visible;gap:10px;display:flex}.pk-seg:has(button.pic) button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;width:132px;padding:8px;border:2px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink)}.pk-seg:has(button.pic) button.on{border-color:var(--accent);background:var(--panel);color:var(--ink)}.pk-seg button img{height:150px;width:auto;max-width:112px;object-fit:contain;border-radius:4px}.pk-seg button span{font-size:12px;line-height:1.2;text-align:center}
+@media(max-width:560px){.pk-seg:has(button.pic) button{width:104px}.pk-seg button img{height:118px;max-width:88px}}
 .pk-table{width:100%;border-collapse:collapse}.pk-table td,.pk-table th{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}.pk-table .r{text-align:right}
 .pk-tr{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:var(--chip);margin:1px 3px 1px 0;white-space:nowrap}
 .pk-slots summary{cursor:pointer;padding:2px 0}.pk-sm{display:none}.pk-slots[open] summary{margin-bottom:8px}
@@ -9758,7 +9760,7 @@ function renderPACKS(){
   const newSet = pk.released && (Date.now() - Date.parse(pk.released)) / 864e5 < 21;
   const vsBox = b.evBox && b.box && b.box.m ? b.evBox / b.box.m : null, vsPack = b.ev && b.pack && b.pack.m ? b.ev / b.pack.m : null;
   const tcgLink = x => x && x.pid ? `https://www.tcgplayer.com/product/${x.pid}` : "";
-  L += `<div class="pk-seg" role="group" aria-label="Booster type">${kinds.map(k => `<button type="button" data-pkkind="${esc(k)}" class="${k === PK.kind ? "on" : ""}">${esc(pk.boosters[k].name)}</button>`).join("")}</div>
+  L += `<div class="pk-seg" role="group" aria-label="Booster type">${kinds.map(k => { const bk = pk.boosters[k]; return `<button type="button" data-pkkind="${esc(k)}" class="${k === PK.kind ? "on" : ""}${bk.img ? " pic" : ""}" title="${esc(bk.name)}">${bk.img ? `<img src="${esc(bk.img)}" alt="" loading="lazy" onerror="this.remove();this.parentNode&&this.parentNode.classList.remove('pic')">` : ""}<span>${esc(bk.name)}</span></button>`; }).join("")}</div>
     <div class="stats" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr));margin:12px 0">
       <div class="stat"><span>Value per pack</span><b>${money(b.ev)}</b><span>what an average pack's cards are worth</span></div>
       <div class="stat"><span>Pack price</span><b>${b.pack && b.pack.m != null ? `<a href="${tcgLink(b.pack)}" target="_blank" rel="noopener">${money(b.pack.m)}</a>` : "–"}</b><span>${vsPack ? `cards worth ${Math.round(vsPack * 100)}% of it` : "TCGplayer market"}</span></div>
