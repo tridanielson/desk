@@ -2291,7 +2291,11 @@ function rsvRows(){
   const med = a => { const x = a.slice().sort((p, q) => p - q); return x.length ? x[Math.floor((x.length - 1) / 2)] : 0; };
   const own = new Map(); ((typeof COL !== "undefined" && COL.inv) || []).forEach(r => { if ((r.status || "owned") !== "owned") return; const k = pcKey(r.name, r.set); own.set(k, (own.get(k) || 0) + (+r.qty || 1)); });
   const names = new Set(S.cards.filter(c => c.g === "Reserved List $25+").map(c => c.n));   // a Reserved card's Alpha and Beta sit in another price group: take every printing of the name
-  return S.cards.filter(c => names.has(c.n) && c.f === "nonfoil" && !/^(WC\d\d|30A|CED|CEI|FBB|P[A-Z0-9]+)$/.test(c.s || ""))
+  const tracked = S.cards.filter(c => names.has(c.n) && c.f === "nonfoil" && !/^(WC\d\d|30A|CED|CEI|FBB|P[A-Z0-9]+)$/.test(c.s || ""));
+  const seen = new Set(tracked.map(c => c.n + "|" + c.s + "|" + c.num));
+  // the whole Reserved List (data/reserved_all.json, all 571): printings the desk does not price daily come from there, with no chart
+  const rest = (RSV.all || []).filter(c => !seen.has(c.n + "|" + c.s + "|" + c.num)).map(c => ({n: c.n, s: c.s, sn: c.sn, num: c.num, yr: c.yr, img: c.img, u: c.u, p: c.p, f: "nonfoil", k: "", h: [], c30: null}));
+  return tracked.concat(rest)
     .map(c => { const pts = (c.h || []).filter(p => p[1] > 0), k = pcKey(c.n, c.s), has = pts.length >= 8;
       const then = has ? med(pts.slice(0, 4).map(p => p[1])) / 100 : 0, now = has ? med(pts.slice(-4).map(p => p[1])) / 100 : (+c.p || 0);
       return {c, then, now, ch: has && then ? (now / then - 1) * 100 : null, since: pts.length ? pts[0][0] : 0, sold: +((((PCH.cards || {})[k] || (PCH.more || {})[k] || (PCH.more || {})[pcKey(c.n + " " + (c.num || ""), c.s)] || {}).g || {}).u) || 0, own: own.get(k) || 0}; }).filter(r => r.now > 0 || r.sold > 0);   // judge and From the Vault reprints come foil only: no price here, so they are left off
@@ -2316,7 +2320,7 @@ function rsvGrid(){
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:4px"><b>${money(r.now)}</b><span style="font-size:13px"${r.then ? ` title="Was ${esc(money(r.then))} on ${esc(dt(r.since))}"` : ""}>${pct(r.ch)}</span></div>
       <div class="mut" style="font-size:12px">${r.own ? "Own " + r.own : "Don't own"}${r.sold && SEES_OWNER() ? ` · <a class="mut" href="${esc(priceChartingLink(`${c.n} [${c.s}]`))}" target="_blank" rel="noopener" title="PriceCharting: the average of what ungraded copies have sold for">sold avg ${money(r.sold)}</a>` : ""}</div></div>`; }).join("")
     : `<p class="empty">No cards match these filters.</p>`;
-  box.querySelectorAll("[data-rk]").forEach(el => el.addEventListener("click", e => { if (e.target.closest("a, [data-mine], .sf-link")) return; showDetail(el.dataset.rk); }));
+  box.querySelectorAll("[data-rk]").forEach(el => el.addEventListener("click", e => { if (e.target.closest("a, [data-mine], .sf-link") || !el.dataset.rk) return; showDetail(el.dataset.rk); }));
 }
 // Preview looks for the Reserved page (Josh, Dec 28 2026: "design some new looks"): opened only by a link ending ?look=a, b or c.
 // One entry per card with its printings together (Alpha, Beta, Unlimited...), every number named, one 30-day window for all.
@@ -2355,7 +2359,7 @@ function rsvLooks(box, rows){
   box.querySelectorAll("[data-rlt]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); const card = b.closest(".rl-wrap") || b.closest(".rl-card");
     card.querySelectorAll("[data-rlt]").forEach(x => x.classList.toggle("on", x === b)); card.querySelectorAll("[data-rlp]").forEach(x => { x.hidden = x.dataset.rlp !== b.dataset.rlt; });
     const im = card.querySelector("img"); if (im && b.dataset.img) im.src = b.dataset.img; (card.matches(".rl-card") ? card : card.querySelector(".rl-card")).dataset.rk = b.dataset.k; }));
-  box.querySelectorAll("[data-rk]").forEach(el => el.addEventListener("click", e => { if (e.target.closest("a, button")) return; showDetail(el.dataset.rk); }));
+  box.querySelectorAll("[data-rk]").forEach(el => el.addEventListener("click", e => { if (e.target.closest("a, button") || !el.dataset.rk) return; showDetail(el.dataset.rk); }));
 }
 function renderRSV(){
   RSV.look = (/[?&]look=([abc])\b/i.exec(location.search) || [])[1] || ""; if (RSV.look) RSV.look = RSV.look.toLowerCase();
@@ -2366,6 +2370,7 @@ function renderRSV(){
     if (!RSV.busy){ RSV.busy = true; needHistory().then(() => { RSV.busy = false; renderRSV(); }).catch(() => { RSV.busy = false; box.innerHTML = `<p class="empty">The price history didn't load. Open this page again to retry.</p>`; }); }
     return; }
   loadPCH();
+  if (!RSV.all && !RSV.allBusy){ RSV.allBusy = true; GH.readFiles(["data/reserved_all.json"]).then(f => { try{ RSV.all = JSON.parse((f["data/reserved_all.json"] || {}).text || "{}").cards || []; }catch(e){ RSV.all = []; } RSV.allBusy = false; if ($("#rsvGrid")){ $("#rsvGrid").remove(); renderRSV(); } }).catch(() => { RSV.all = []; RSV.allBusy = false; }); }
   if (typeof loadCOL === "function" && !COL.loaded){ loadCOL(); if (!RSV.polled){ RSV.polled = true; const t = setInterval(() => { if (COL.loaded || (typeof PCH !== "undefined" && PCH.cards)){ if (COL.loaded && PCH.cards) clearInterval(t); if ($("#tab-reserved").classList.contains("on")) rsvGrid(); } }, 3000); setTimeout(() => clearInterval(t), 60000); } }
   if (!$("#rsvGrid")){
     const opt = (v, t, cur) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(t)}</option>`;
