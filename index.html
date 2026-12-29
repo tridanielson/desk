@@ -7509,7 +7509,7 @@ function ebayHave(o){
 const ebaySetGuess = t => { t = String(t || ""); return /\bunlimited\b/i.test(t) ? "2ed" : /\bbeta\b/i.test(t) ? "leb" : /\balpha\b/i.test(t) ? "lea" : /\blegends\b/i.test(t) ? "leg" : /\bantiquities\b/i.test(t) ? "atq" : /\barabian nights\b/i.test(t) ? "arn" : /\bthe dark\b/i.test(t) ? "drk" : /\bfallen empires\b/i.test(t) ? "fem" : /\brevised\b/i.test(t) ? "3ed" : /\burza'?s saga\b/i.test(t) ? "usg" : ""; };
 const ebayCondGuess = t => { const m = String(t || "").match(/\b(NM|LP|MP|HP|DMG)\b|\b(near mint|lightly played|light play|moderately played|heavily played|damaged)\b/i); if (!m) return "";
   return m[1] ? m[1].toUpperCase() : {"near mint": "NM", "lightly played": "LP", "light play": "LP", "moderately played": "MP", "heavily played": "HP", "damaged": "DMG"}[m[2].toLowerCase()]; };
-const ebayGradeGuess = t => { const m = String(t || "").match(/\b(PSA|BGS|CGC|SGC)\s*(10|[1-9](?:\.5)?)\b/i); return m ? m[1].toUpperCase() + " " + m[2] : ""; };
+const ebayGradeGuess = t => { const m = String(t || "").match(/\b(PSA|BGS|CGC|SGC)\s*(10|[1-9](?:\.5)?)(?![\d.])/i); return m ? m[1].toUpperCase() + " " + m[2] : ""; };
 // Only trading cards belong on the list (Josh, Dec 25 2026): a card or sealed card product. A cooler, a video game, a playmat or a toy is folded away below it.
 const EB_TCG = /\b(mtg|magic|secret lair|pok[eé]mon|yu-?gi-?oh|lorcana|weiss|tcg|ccg|booster|commander deck)\b/i, EB_NOT = /\b(play ?mat|sleeves?|deck ?box|binder|playset|cpu|cooler)\b/i;
 const EB_SETWORD = /\b(alpha|beta|unlimited|revised|legends|antiquities|arabian nights|the dark|fallen empires|urza'?s|foil|nm|lp|mp|hp)\b/i;
@@ -7528,7 +7528,7 @@ async function ebayReceive(o){
       const m = $("#sdeMore"); if (m) m.hidden = true;   // receiving one purchase: there is no "another" to add
       return; } }
   const url = ebIsTcgp(o) ? ebLink(o) + "#" + o.item_id : "https://www.ebay.com/itm/" + o.item_id;
-  openColEdit(null, {name: ebayGuessName(o) || tp.name || "", set: tp.set || ebaySetGuess(o.title), number: tp.number || "", finish: tp.finish || "nonfoil", condition: tp.condition || ebayCondGuess(o.title) || "LP", grade: ebayGradeGuess(o.title), qty: String(qty), cost_each: String(each), acquired: o.date || todayAZ(), source: ebShop(o), status: "owned", notes: note, ref: url},
+  openColEdit(null, {name: ebayGuessName(o) || tp.name || "", set: tp.set || ebaySetGuess(o.title), number: tp.number || "", finish: tp.finish || "nonfoil", condition: ebayGradeGuess(o.title) ? gradeCondOf(ebayGradeGuess(o.title)) : (tp.condition || ebayCondGuess(o.title) || "LP"), grade: ebayGradeGuess(o.title), qty: String(qty), cost_each: String(each), acquired: o.date || todayAZ(), source: ebShop(o), status: "owned", notes: note, ref: url},
     {after: async row => {   // what you set in hand is the most reliable lesson: it is saved against the listing when the desk knows that listing
       try{ if (!FB.loaded) await loadFB(); const d = S.deals.find(x => itemId(x) === String(o.item_id)); if (!d || !AUD.loaded || !COND_LIST.includes(row.condition) || row.grade) return;
         const m = String(d.card || "").match(/\[([A-Za-z0-9]+)\]/), ok = !!m && m[1].toLowerCase() === String(row.set || "").toLowerCase(), old = audOf(d) || {};
