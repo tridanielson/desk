@@ -4264,7 +4264,8 @@ function loupeSaid(d){
   const c = v => String(v == null ? "" : v).replace(/[|=\r\n]/g, " ").trim().slice(0, 40);
   return [["v", d.photo_v || d._pv], ["says", d.photo_says], ["m", d.photo_margin], ["kind", d.photo_kind], ["stock", d.stock ? 1 : ""], ["read", d.photo_read], ["bx", d.photo_bx],
     ["bevel", d.photo_bevel], ["pick", d.photo_pick], ["from", d._pool ? "pool" : "deal"],
-    ["hid", d.hidden ? (d.hidden_by || "?") + " " + (/^Loupe is sure/.test(d.hidden_detail || "") ? "loupe" : d.hidden_cat || "other") : ""]]   // what the desk had already done with it: a "wrong printing" answer on a deal it had hidden is you confirming it.map(([k, v]) => k + "=" + c(v)).join("|");
+    ["hid", d.hidden ? (d.hidden_by || "?") + " " + (/^Loupe is sure/.test(d.hidden_detail || "") ? "loupe" : d.hidden_cat || "other") : ""]]   // (hid: what the desk had already done with it - a "wrong printing" answer on a deal it had hidden is you confirming it)
+    .map(([k, v]) => k + "=" + c(v)).join("|");   // the join must stay on a line of its own: on Dec 28 it sat behind the comment above and this returned a list, not text
 }
 function openReview(d){
   openModal(`<h3>Review This Deal</h3><div id="rvBody" class="rv">${reviewHTML(d, "modal")}</div>
