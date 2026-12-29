@@ -7634,7 +7634,7 @@ function renderColWaiting(){
   // one list (Josh, Dec 25 2026). Starts folded (tap the title to open); remembered on this device
   box.innerHTML = `<details class="panel cv-wait" id="cvWait" style="border-left:4px solid #d08a2c"${store.get("pd_wait_closed") === "0" ? " open" : ""}><summary><b>📦 Ordered, Not Received Yet (${n})</b> <span class="mut" style="font-size:12px">- arrived? Mark it received, check it in hand, and it counts as yours.</span></summary>
     <div class="bdl-list" style="margin-top:8px;max-height:420px;overflow:auto">
-      ${[].concat(ebay.map(i => [i.name, row(esc(i.name), `${esc(i.set)} · ${esc(i.condition)} · ${esc(/ebay/i.test((i.row || i).source || "") || /ebay\.com/.test((i.row || i).ref || "") ? "eBay buy" : ((i.row || i).source || "ordered"))} · paid ${money(i.cost_each)}${i.acquired ? " · " + esc(i.acquired) : ""}`, `<span class="btn small" role="button" data-recv="${esc(i.id)}">Mark Received</span>`)]), tcg.map(o => [mname(o) || mkey(o.title), mrow(o)]))
+      ${[].concat(ebay.map(i => [i.name, row(/^https:\/\/(www\.)?ebay\.com\/itm\//.test((i.row || i).ref || "") ? `${esc(i.name)}</b> <a href="${esc((i.row || i).ref)}" target="_blank" rel="noopener" class="mut" style="font-weight:400">${esc(((S.deals.find(x => x.url === (i.row || i).ref) || {}).title) || "eBay listing")}</a><b>` : esc(i.name), `· ${esc(i.set)} · ${esc(i.condition)} · ${esc(/ebay/i.test((i.row || i).source || "") || /ebay\.com/.test((i.row || i).ref || "") ? "eBay buy" : ((i.row || i).source || "ordered"))} · paid ${money(i.cost_each)}${i.acquired ? " · " + esc(i.acquired) : ""}`, `<span class="btn small" role="button" data-recv="${esc(i.id)}">Mark Received</span>`)]), tcg.map(o => [mname(o) || mkey(o.title), mrow(o)]))
         .sort((a, b) => String(a[0]).localeCompare(String(b[0]), undefined, {sensitivity: "base"})).map(x => x[1]).join("")   /* A to Z by card name, whichever shop it came from */}
       ${sl.map(l => row(esc(l.product.replace(/^Secret Lair x /i, "")), `Secret Lair · ×${l.qty}${recQty(l) ? ` (${recQty(l)} in)` : ""} · ${esc(acctLabel(l.account))} · ${esc(l.status)}${l.ship_date ? " " + esc(l.ship_date) : ""}${l.tracking ? " · " + trackLinks(l.tracking) : ""}`, `<span class="btn small" role="button" data-colmark="${esc(l.line_id)}">${l.components ? "Mark Bundle Received" : "Mark Received"}</span>`)).join("")}
       ${rest.length ? `<details style="margin-top:8px"><summary class="mut" style="font-size:12px;cursor:pointer">${rest.length} other purchase${rest.length === 1 ? "" : "s"} that ${rest.length === 1 ? "doesn't" : "don't"} look like trading cards</summary>${rest.map(o => mrow(o, true)).join("")}</details>` : ""}
@@ -7734,9 +7734,16 @@ function renderCOLList(){
 // finish loading, which used to leave its buttons with no click handler
 document.addEventListener("click", async e => { const b = e.target.closest("#colBody [data-recv]"); if (!b || READONLY) return; e.preventDefault();
   const r = COL.inv.find(x => x.id === b.dataset.recv); if (!r) return toast("Couldn't find that card - reload the page and try again.");
-  if (/^https:\/\/(www\.)?ebay\.com\/itm\//.test(r.ref || "")) return openReceiveCheck(r);
-  // not an eBay listing the desk knows: the full window, set to Owned - change the condition, price or anything else, and Save puts it in your cards (Josh, Dec 25 2026)
-  openColEdit(r.id); const st = $("#eStat"); if (st) st.value = "owned"; const ok = $("#eOk"); if (ok) ok.textContent = "Save & Mark Received";
+  // every row opens the same full window, filled in and set to Owned (Josh, Dec 28 2026: "the normal one filled out"). For a deal you
+  // bought, what you save here is also the in-hand lesson: the condition you pick, and whether the printing was what the listing said.
+  const isDeal = /^https:\/\/(www\.)?ebay\.com\/itm\//.test(r.ref || ""), was = {name: r.name, set: r.set};
+  if (isDeal && !FB.loaded){ try{ await loadFB(); }catch(e2){} }
+  openColEdit(r.id, null, isDeal ? {saved: (row, got) => { if (!got) return; const d = S.deals.find(x => x.url === row.ref) || {}, same = row.name === was.name && String(row.set || "").toLowerCase() === String(was.set || "").toLowerCase();
+    AUD.rows[row.ref] = {url: row.ref, card: d.card || `${was.name} [${(was.set || "").toUpperCase()}]`, at: new Date().toISOString().slice(0, 16), ai_verdict: d.ai_verdict || "",
+      ai_edition: d.ai_edition || "", ai_condition: String(d.ai_condition || "").toUpperCase(), ai_model: d.ai_model || "", ai_reason: (d.ai_reason || "").slice(0, 600),
+      verdict: same ? "ok" : "reject", edition: same ? "matches" : "wrong", condition: String(row.grade || row.condition || "").toUpperCase(),
+      note: same ? "" : `it is ${row.name} [${String(row.set || "").toUpperCase()}]`, listed: String(d._c0 || d.condition || "").replace("?", ""), title: (d.title || "").slice(0, 150), how: "in hand"};
+    if (AUD.loaded) markDirty("audit"); }} : undefined); const st = $("#eStat"); if (st) st.value = "owned"; const ok = $("#eOk"); if (ok) ok.textContent = "Save & Mark Received";
   if (r.name && $("#ePrints")) colPrints(r.name, r);   // the printing pictures, with the one on the row highlighted - and the art to pick when the row has no number
 });
 function colChangeVal(i){
@@ -8234,7 +8241,8 @@ function openColEdit(id, pre, hooks){   // hooks {after(row), back()}: opened fr
     let added = null;
     if (id){ const got = r.status === "ordered" && upd.status === "owned";   // just received: it goes to the top of Recently Added
       if (got && !/received \d{4}-\d\d-\d\d/.test(upd.notes)) upd.notes = [upd.notes, "received " + todayAZ()].filter(Boolean).join(" · ");
-      Object.assign(r, upd); if (got){ COL.inv.splice(COL.inv.indexOf(r), 1); COL.inv.push(r); } }
+      Object.assign(r, upd); if (got){ COL.inv.splice(COL.inv.indexOf(r), 1); COL.inv.push(r); }
+      if (hooks && hooks.saved) hooks.saved(r, got); }
     else added = colAddRow(Object.assign({}, r, upd, {id: newId("c-")}));
     if (hooks && hooks.after && added) hooks.after(added);
     if (added) quickPrice([added]);
