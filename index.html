@@ -2366,7 +2366,7 @@ function rsvLooks(box, rows){
       <div class="rl-l">TCGplayer ${d30(r.c)}${r.sold ? ` · TCGplayer is ${Math.abs(Math.round((r.now / r.sold - 1) * 100))}% ${r.now >= r.sold ? "over" : "under"} PriceCharting` : ""}</div><div style="margin-top:6px">${own(r.own)}</div></div>`).join("")}</div></div>`;
   box.style.display = "block"; box.style.setProperty("--rl-w", (+store.get("pd_rsv_size") || 230) + "px");
   const sz = $("#rsvSizeWrap"); if (sz) sz.style.display = look === "a" ? "inline-flex" : "none";
-  box.innerHTML = css + `<p class="mut" style="margin:0 0 10px">Preview, Look ${look.toUpperCase()}. ${groups.length} cards. PriceCharting ungraded = the price their site shows for an ungraded copy, from sales. TCGplayer near mint = their market price. The 30-day change is TCGplayer's, the same 30 days for every card.</p><div class="rl-${look}">${groups.map(look === "b" ? B : look === "c" ? C : A).join("")}</div>`;
+  box.innerHTML = css + `<div class="rl-${look}">${groups.map(look === "b" ? B : look === "c" ? C : A).join("")}</div>`;
   box.querySelectorAll("[data-rstar]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); const st = rsvStars(), n = b.dataset.rstar, on = !st.has(n);
     on ? st.add(n) : st.delete(n); PREFS.map.rsv_stars = [...st].join("|"); b.classList.toggle("on", on); b.querySelector("path").setAttribute("fill", on ? "currentColor" : "none"); b.setAttribute("aria-pressed", on);
     clearTimeout(RSV.starT); RSV.starT = setTimeout(prefsPush, 1500); if (RSV.own === "star" && !on) rsvGrid(); }));
@@ -2376,7 +2376,7 @@ function rsvLooks(box, rows){
   box.querySelectorAll("[data-rk]").forEach(el => el.addEventListener("click", e => { if (e.target.closest("a, button") || !el.dataset.rk) return; showDetail(el.dataset.rk); }));
 }
 function renderRSV(){
-  RSV.look = (/[?&]look=([abc])\b/i.exec(location.search) || [])[1] || ""; if (RSV.look) RSV.look = RSV.look.toLowerCase();
+  RSV.look = "a";   // Josh picked Look A on Dec 28 2026: it is the Reserved page now
   const box = $("#rsvBody"); if (!box) return;
   if (!S.cards.length){ box.innerHTML = `<p class="empty loadmsg">Loading…</p>`; return; }
   if (!S.cards.every(c => c.h)){
