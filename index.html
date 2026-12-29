@@ -2293,7 +2293,7 @@ function rsvRows(){
   return S.cards.filter(c => c.g === "Reserved List $25+" && c.f === "nonfoil" && !/^(WC\d\d|30A|CED|CEI|FBB|P[A-Z0-9]+)$/.test(c.s || ""))
     .map(c => { const pts = (c.h || []).filter(p => p[1] > 0), k = pcKey(c.n, c.s), has = pts.length >= 8;
       const then = has ? med(pts.slice(0, 4).map(p => p[1])) / 100 : 0, now = has ? med(pts.slice(-4).map(p => p[1])) / 100 : (+c.p || 0);
-      return {c, then, now, ch: has && then ? (now / then - 1) * 100 : null, since: pts.length ? pts[0][0] : 0, sold: +((((typeof PCH !== "undefined" && (PCH.cards || {})[k] || (PCH.more || {})[k]) || {}).g || {}).u) || 0, own: own.get(k) || 0}; }).filter(r => r.now > 0);   // judge and From the Vault reprints come foil only: no price here, so they are left off
+      return {c, then, now, ch: has && then ? (now / then - 1) * 100 : null, since: pts.length ? pts[0][0] : 0, sold: +((((PCH.cards || {})[k] || (PCH.more || {})[k] || (PCH.more || {})[pcKey(c.n + " " + (c.num || ""), c.s)] || {}).g || {}).u) || 0, own: own.get(k) || 0}; }).filter(r => r.now > 0);   // judge and From the Vault reprints come foil only: no price here, so they are left off
 }
 const rsvKind = r => r.ch == null ? "new" : r.ch > 5 ? "up" : r.ch < -5 ? "down" : "flat";
 function rsvGrid(){
