@@ -856,9 +856,10 @@ header .gamesw a:not(.on):hover{background:rgba(255,255,255,.14)}
   </nav>
   <nav id="nav">
     <button data-tab="deals" data-group="deals" class="on" title="eBay listings priced below fair value">eBay Deals</button>
-    <button data-tab="mine" data-group="deals" title="Everything the deal finder hunts for: cards, sets you're completing, Auto Lists">Watch List</button>
     <button data-tab="lots" data-group="deals" class="owner-only" title="eBay lots whose seller typed the contents, priced card by card">Lots</button>
-    <button data-tab="market" data-group="deals" title="What's moving: your tracked cards' biggest price changes, sets trending, cards near their low">Market</button>
+    <button data-tab="reserved" data-group="deals" class="owner-only" title="Old Reserved List cards: which are flat, climbing or falling">Reserved</button>
+    <button data-tab="mine" data-group="deals" title="Everything the deal finder hunts for: cards, sets you're completing, Auto Lists">Watch List</button>
+    <button data-tab="market" data-group="deals" hidden title="What's moving: your tracked cards' biggest price changes, sets trending, cards near their low">Market</button>
     <button data-tab="all" data-group="deals" hidden title="Every card priced daily">All Prices</button>
     <button data-tab="col" data-group="mine" title="What you own, what it is worth, and profit on sales">Collection</button>
     <button data-tab="sealed" data-group="mine" title="Unopened product you hold and what it is worth now: Secret Lairs, booster boxes, packs, decks">Sealed</button>
@@ -888,8 +889,8 @@ header .gamesw a:not(.on):hover{background:rgba(255,255,255,.14)}
 </header>
 
 <div class="hero" id="hero"><div class="hero-art" id="heroArt"></div><div class="hero-txt"><div class="hero-t" id="heroT">Prices</div><div class="hero-s" id="heroS">What your cards are worth today, and where they are heading.</div></div><a class="hero-cr" id="heroCr" target="_blank" rel="noopener"></a></div>
-<script>(function(){try{var G={mine:"deals",all:"deals",market:"deals",lots:"deals",detail:"deals",deals:"deals",audit:"deals",col:"mine",sets:"mine",packs:"packs",sl:"extra",sealed:"extra",dice:"extra",comics:"extra",dboxes:"extra",decks:"mine",guide:"guide",settings:"setup",connect:"setup"};
-var h=(location.hash||"").slice(1),t=G[h]?h:(localStorage.getItem("pd_tab")||"deals"),g=G[t]||"deals";if(t==="detail"){t="deals";}
+<script>(function(){try{var G={mine:"deals",all:"deals",market:"deals",reserved:"deals",lots:"deals",detail:"deals",deals:"deals",audit:"deals",col:"mine",sets:"mine",packs:"packs",sl:"extra",sealed:"extra",dice:"extra",comics:"extra",dboxes:"extra",decks:"mine",guide:"guide",settings:"setup",connect:"setup"};
+var h=(location.hash||"").slice(1),t=G[h]?h:(localStorage.getItem("pd_tab")||"deals"),g=G[t]||"deals";if(t==="detail"||t==="market"){t="deals";}
 document.querySelectorAll("#nav button").forEach(function(b){if(b.getAttribute("data-group")===g)b.className+=" pre";if(b.getAttribute("data-tab")===t)b.className+=" on";else b.className=b.className.replace(/\bon\b/,"");});
 document.querySelectorAll("#navGroups button").forEach(function(b){if(b.getAttribute("data-group")===g)b.className+=" on";});
 var T={prices:["Prices","What your cards are worth today, and where they are heading."],deals:["Deals","Underpriced eBay listings, what the deal finder hunts for, and what's moving in the market."],mine:["My Cards","Your collection, the sets you are completing, and your decks."],packs:["Packs","What each booster of a set can hold: the odds and what every card is worth."],extra:["My Extras","Secret Lair orders, sealed product, comics, deck boxes and dice."],guide:["ID & Fake Guide","Spot fakes and proxies, and tell look-alike editions apart."],setup:["Settings","Deal rules, alerts, fees - and connection status."]}[g];
@@ -989,6 +990,7 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
 <section class="tab" id="tab-detail"></section>
 <section class="tab" id="tab-lots"><div id="lotsBody"><p class="empty loadmsg">Loading…</p></div></section>
 <section class="tab" id="tab-market"><div id="marketBody"><p class="empty loadmsg">Loading…</p></div></section>
+<section class="tab" id="tab-reserved"><div id="rsvBody"><p class="empty loadmsg">Loading…</p></div></section>
 <div id="cardSheet" hidden role="dialog" aria-modal="true" aria-label="Card price chart"><div class="cs-in"><div class="row" style="justify-content:flex-end"><button class="btn ghost small" type="button" id="csClose">✕ Close</button></div><div id="detailBody"></div></div></div>
 
 <!-- DEALS -->
@@ -1270,7 +1272,7 @@ if(T){document.getElementById("heroT").textContent=T[0];document.getElementById(
   </form>
 </div>
 <div class="lightbox" id="lightbox" role="dialog" aria-label="Card image"><img id="lightboxImg" alt=""></div>
-<script>(function(){try{var h=(location.hash||"").slice(1),t=document.getElementById("tab-"+h)?h:(localStorage.getItem("pd_tab")||"deals");if(t==="detail")t="deals";   // reloading: show the page you were on, not the Watchlist, while it loads
+<script>(function(){try{var h=(location.hash||"").slice(1),t=document.getElementById("tab-"+h)?h:(localStorage.getItem("pd_tab")||"deals");if(t==="detail"||t==="market")t="deals";   // reloading: show the page you were on, not the Watchlist, while it loads
 if(t!=="detail"&&document.getElementById("tab-"+t)){document.querySelectorAll("section.tab").forEach(function(x){x.classList.toggle("on",x.id==="tab-"+t);});}}catch(e){}})();</script>
 <div class="modal-bg" id="colModalBg"></div>
 <div class="modal" id="colModal" role="dialog" aria-modal="true"><div id="colModalBody"></div></div>
@@ -2278,6 +2280,46 @@ document.addEventListener("click", e => { const a = e.target.closest(".cchart");
 document.addEventListener("click", e => { const a = e.target.closest("#wlAllLink"); if (!a) return; e.preventDefault(); switchTab("all"); });
 // ---------------------------------------------------------------- Market: what's moving among the cards you track
 const MKT = {span: (() => { try{ return localStorage.getItem("pd_mkt") === "30" ? "30" : "7"; }catch(e){ return "7"; } })()};
+// ---- Reserved: the old Reserved List cards the desk prices every day - which are flat, climbing or falling since the first
+// price on file, what ungraded copies sell for, and how many you own (Josh, Dec 28 2026: "get rid of the market tab and do a
+// reserved page"). Owner only: the Sold Avg column is PriceCharting's. Tournament printings only (no gold-border, CE, 30A, FBB).
+const RSV = {max: store.get("pd_rsv_max") || "300", show: store.get("pd_rsv_show") || "all", busy: false, polled: false};
+function rsvRows(){
+  const med = a => { const x = a.slice().sort((p, q) => p - q); return x.length ? x[Math.floor((x.length - 1) / 2)] : 0; };
+  const own = new Map(); ((typeof COL !== "undefined" && COL.inv) || []).forEach(r => { if ((r.status || "owned") !== "owned") return; const k = pcKey(r.name, r.set); own.set(k, (own.get(k) || 0) + (+r.qty || 1)); });
+  return S.cards.filter(c => c.g === "Reserved List $25+" && c.f === "nonfoil" && c.yr && c.yr <= 1999 && !/^(WC\d\d|30A|CED|CEI|FBB|P[A-Z0-9]+)$/.test(c.s || ""))
+    .map(c => { const pts = (c.h || []).filter(p => p[1] > 0); if (pts.length < 8) return null;
+      const then = med(pts.slice(0, 4).map(p => p[1])) / 100, now = med(pts.slice(-4).map(p => p[1])) / 100, k = pcKey(c.n, c.s);
+      return {c, then, now, ch: then ? (now / then - 1) * 100 : 0, since: pts[0][0], sold: +((((typeof PCH !== "undefined" && PCH.cards) || {})[k] || {}).g || {}).u || 0, own: own.get(k) || 0}; }).filter(Boolean);
+}
+function renderRSV(){
+  const box = $("#rsvBody"); if (!box) return;
+  if (!S.cards.length){ box.innerHTML = `<p class="empty loadmsg">Loading…</p>`; return; }
+  if (!S.cards.every(c => c.h)){
+    box.innerHTML = `<p class="empty loadmsg">Loading price history…</p>`;
+    if (!RSV.busy){ RSV.busy = true; needHistory().then(() => { RSV.busy = false; renderRSV(); }).catch(() => { RSV.busy = false; box.innerHTML = `<p class="empty">The price history didn't load. Open this page again to retry.</p>`; }); }
+    return; }
+  loadPCH();
+  if (typeof loadCOL === "function" && !COL.loaded){ loadCOL(); if (!RSV.polled){ RSV.polled = true; const t = setInterval(() => { if (COL.loaded || (typeof PCH !== "undefined" && PCH.cards)){ if (COL.loaded && PCH.cards) clearInterval(t); if ($("#tab-reserved").classList.contains("on")) renderRSV(); } }, 3000); setTimeout(() => clearInterval(t), 60000); } }
+  const all = rsvRows(), max = +RSV.max || Infinity, kind = r => r.ch > 5 ? "up" : r.ch < -5 ? "down" : "flat";
+  const inCap = all.filter(r => r.now <= max), n = k => inCap.filter(r => kind(r) === k).length;
+  const rows = inCap.filter(r => RSV.show === "all" || kind(r) === RSV.show).sort((a, b) => RSV.show === "flat" ? b.now - a.now : RSV.show === "down" ? a.ch - b.ch : b.ch - a.ch);
+  const dt = d => new Date(d * 86400000).toLocaleDateString("en-US", {month: "short", day: "numeric", timeZone: "UTC"});
+  const first = all.length ? Math.min(...all.map(r => r.since)) : 0;
+  const opt = (v, t, cur) => `<option value="${v}"${v === cur ? " selected" : ""}>${t}</option>`;
+  box.innerHTML = `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:baseline;margin:4px 0 2px"><h2 style="margin:0">Reserved List</h2>
+      <select id="rsvMax" aria-label="Highest price">${opt("100", "Up To $100", RSV.max)}${opt("300", "Up To $300", RSV.max)}${opt("500", "Up To $500", RSV.max)}${opt("1000", "Up To $1,000", RSV.max)}${opt("0", "Any Price", RSV.max)}</select>
+      <select id="rsvShow" aria-label="Which cards">${opt("all", "All", RSV.show)}${opt("flat", "Flat", RSV.show)}${opt("up", "Climbing", RSV.show)}${opt("down", "Falling", RSV.show)}</select></div>
+    <p class="mut" style="margin:2px 0 10px">Reserved List cards from 1993 to 1999${first ? `, since ${dt(first)}` : ""}: <b>${n("flat")}</b> flat, <b>${n("up")}</b> climbing, <b>${n("down")}</b> falling. Flat means within 5% of its first price on file. Tap a row for its price chart.</p>`
+    + (rows.length ? `<table id="rsvTable"><thead><tr><th class="nosort">Card</th><th class="r nosort hide-sm" title="The first price the desk has on file">Then</th><th class="r nosort" title="TCGplayer market price today">Now</th><th class="r nosort">Change</th><th class="r nosort hide-sm" title="PriceCharting: what ungraded copies have been selling for on average">Sold Avg</th><th class="r nosort" title="Copies in your collection">Own</th></tr></thead><tbody>`
+      + rows.map(r => { const c = r.c; return `<tr data-rk="${esc(c.k)}" style="cursor:pointer"><td><div class="cname"><b>${esc(c.n)}</b> ${setLinks({name: c.n, set: c.s, set_name: c.sn, scryfall_uri: c.u})}</div><div class="mut" style="font-size:12px">${esc(c.sn || c.s)} · ${c.yr}</div></td>
+        <td class="r hide-sm">${money(r.then)}<div class="mut" style="font-size:12px">${dt(r.since)}</div></td><td class="r" style="font-weight:600">${money(r.now)}</td><td class="r">${pct(r.ch)}</td>
+        <td class="r hide-sm">${r.sold ? money(r.sold) : '<span class="mut">–</span>'}</td><td class="r">${r.own || '<span class="mut">–</span>'}</td></tr>`; }).join("") + "</tbody></table>"
+      : `<p class="empty">No cards match. Raise the price or pick All.</p>`);
+  $("#rsvMax").addEventListener("change", e => { RSV.max = e.target.value; store.set("pd_rsv_max", RSV.max); renderRSV(); });
+  $("#rsvShow").addEventListener("change", e => { RSV.show = e.target.value; store.set("pd_rsv_show", RSV.show); renderRSV(); });
+  box.querySelectorAll("tr[data-rk]").forEach(tr => tr.addEventListener("click", e => { if (e.target.closest("a, [data-mine], .sf-link")) return; showDetail(tr.dataset.rk); }));
+}
 function renderMarket(){
   const box = $("#marketBody"); if (!box) return;
   if (!S.cards.length){ box.innerHTML = `<p class="empty loadmsg">Loading…</p>`; return; }
@@ -2649,7 +2691,8 @@ function qualityHTML(d){
   let h = isEnded(d) ? `<span class="flag sus" title="This listing has ended or sold${d.status_at ? " (checked " + esc(dealWhen({found_at: d.status_at})) + ")" : ""}. The link may open a 'similar items' page.">ended / sold</span> ` : "";
   if (notChecked(d)) h += `<span class="flag sus" data-quiet="1" title="The desk stops asking eBay whether a listing is still for sale a week after it finds it. This one may have sold or ended since.">${esc(notCheckedText(d))}</span> `;
   const p0 = +d.price;
-  if (d._priceMoved) h += `<span class="flag ${d._priceMoved === "up" ? "sus" : "buy"}" data-quiet="1" title="The seller changed the price since we found it (was ${money(p0)}). Price + ship, fair value and % off use the new price.">price ${d._priceMoved === "up" ? "raised" : "cut"} from ${money(p0)}</span> `;
+  if (d._priceMoved && isAuction(d)) h += `<span class="flag sus" data-quiet="1" title="The bid when the scan found it was ${money(p0)}. The page checked eBay ${d._bidAt ? dealWhen({found_at: d._bidAt}) : "just now"}: price + ship and % off use the bid now. Auctions ending within 2 hours are re-checked every 10 minutes while this page is open.">bid now ${money(+d.price_now)} (was ${money(p0)})</span> `;
+  else if (d._priceMoved) h += `<span class="flag ${d._priceMoved === "up" ? "sus" : "buy"}" data-quiet="1" title="The seller changed the price since we found it (was ${money(p0)}). Price + ship, fair value and % off use the new price.">price ${d._priceMoved === "up" ? "raised" : "cut"} from ${money(p0)}</span> `;
   if (langOf(d)) h += `<span class="flag sus" title="${d.language ? "Language from the listing's item details" : "The title mentions a language other than English"}">🌐 ${esc(langOf(d))}</span> `;
   if (d.cond_upside) h += `<span class="flag buy" title="Condition upside: ${esc(d.cond_upside)}. eBay's condition box says less - if the photos back it up, it's a much bigger deal.">⬆ ${esc(d.cond_upside.split(" (")[0])} upside</span> `;
   if (isStock(d)){ const why = stockWhy(d), cheap = stockCheap(d);
@@ -5319,7 +5362,7 @@ function applyCond(d){
   // the price now: the seller changed a Buy It Now price since we found it -> use it (shipping stays what it was)
   // older log rows don't record the item price apart from shipping - can't tell a price change from shipping there, so leave them alone
   const pn = +d.price_now, p0 = +d.price, ship0 = p0 ? Math.max(0, d._t0 - p0) : 0;
-  const repriced = !isEnded(d) && !isAuction(d) && pn > 0 && p0 > 0 && Math.abs(pn - p0) >= 0.5;
+  const repriced = !isEnded(d) && (!isAuction(d) || !!d._bidAt) && pn > 0 && p0 > 0 && Math.abs(pn - p0) >= 0.5;   // an auction: only a bid the page just fetched (refreshBids)
   const tot = repriced ? Math.round((pn + ship0) * 100) / 100 : d._t0;
   d.total = tot ? tot.toFixed(2) : d.total; d._priceMoved = repriced ? (pn < p0 ? "down" : "up") : "";
   const e = DC.map[d.url] || {}, o = e.c, vc = e.v && S.byKey ? printing(e.v, e) : null;
@@ -5390,8 +5433,8 @@ function applyMyReview(d){
   const need = +((S.ini.deals || {}).default_deal_pct) || 20;
   if ((d._adj || d._priceMoved === "up") && +d.discount_pct < need){
     d._notDeal = true;
-    Object.assign(d, {hidden: d._var ? `not a deal as ${d._var.s} #${d._var.num}` : d._adj ? `not a deal at ${d.condition}` : "price went up - not a deal", hidden_by: "you", hidden_cat: "condition",
-      hidden_detail: `${d._var ? `It's really ${d._var.s} #${d._var.num} (${money(+d._var.p)} NM)` : d._adj ? `You set the condition to ${d.condition}` : `The seller raised the price to ${money(+d.price_now)}`}: fair value ${money(d.fair)}, ${+d.discount_pct > 0 ? `only ${Math.round(+d.discount_pct)}% off` : `priced at ${money(+d.total)} - above that`} (a deal needs ${need}%)`});
+    Object.assign(d, {hidden: d._var ? `not a deal as ${d._var.s} #${d._var.num}` : d._adj ? `not a deal at ${d.condition}` : isAuction(d) ? "bid went up - not a deal" : "price went up - not a deal", hidden_by: "you", hidden_cat: "condition",
+      hidden_detail: `${d._var ? `It's really ${d._var.s} #${d._var.num} (${money(+d._var.p)} NM)` : d._adj ? `You set the condition to ${d.condition}` : isAuction(d) ? `The bidding is at ${money(+d.price_now)} now` : `The seller raised the price to ${money(+d.price_now)}`}: fair value ${money(d.fair)}, ${+d.discount_pct > 0 ? `only ${Math.round(+d.discount_pct)}% off` : `priced at ${money(+d.total)} - above that`} (a deal needs ${need}%)`});
   }
 }
 function setDealCond(url, c, note){
@@ -5567,6 +5610,31 @@ async function pollLive(force){
   catch(e){ if (/^UPDATE|Unknown request|liveDeals|is not a function|not defined/i.test(e.message || "")) LIVE.off = true; }   // server not updated yet: stay quiet
   LIVE.busy = false;
 }
+// Auctions about to end: the scan's bid is up to 3 hours old, and the last 2 hours are when the bidding moves (Josh,
+// Dec 28 2026: a Candelabra sat at $930 on the desk while eBay had it at $1,150). While the owner's page is open it asks
+// the server for the current bid on every shown auction ending within 2 hours, every 10 minutes (1 eBay call each, 12 at most).
+const BIDS = {busy: false, off: false, last: 0};
+async function refreshBids(){
+  if (BIDS.busy || BIDS.off || ROLE !== "owner" || READONLY || document.hidden || !AUTH.token || Date.now() - BIDS.last < 9 * 6e4) return;
+  const now = Date.now(), soon = d => { const t = endAt(d); return t && t > now + 6e4 && t < now + 2 * 36e5; };
+  const rows = (S.deals || []).filter(d => isAuction(d) && !isEnded(d) && (!d.hidden || d._notDeal) && soon(d));
+  const ids = [...new Set(rows.map(itemId).filter(Boolean))].slice(0, 12);
+  if (!ids.length) return;
+  BIDS.busy = true; BIDS.last = now;
+  try{
+    const r = await rawServer("auctionBids", AUTH.token, ids.join(",")); let ch = false;
+    rows.forEach(d => { const b = r && r.bids && r.bids[itemId(d)]; if (!b) return;
+      if (b.gone){ if (d.status !== "ended"){ d.status = "ended"; d.status_at = b.at; ch = true; } return; }
+      if (b.ends && b.ends !== d.ends_at){ d.ends_at = b.ends; delete d._end; ch = true; }
+      if (!(b.bid > 0)) return;
+      d._bidAt = b.at;
+      if (Math.abs(b.bid - (+d.price_now || +d.price || 0)) >= 0.01){ d.price_now = b.bid.toFixed(2); ch = true; } });
+    if (ch && !busyNow()) renderDeals();   // renderDeals judges every deal again at the new bid
+  }catch(e){ if (/^UPDATE|Unknown request|auctionBids|is not a function|not defined/i.test(e.message || "")) BIDS.off = true; }   // server not updated yet: stay quiet
+  BIDS.busy = false;
+}
+setInterval(refreshBids, 6e4);   // looks every minute, asks at most every 9-10
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshBids(); });
 function mergeLive(r){
   if (!r || r.off) return;
   const by = new Map(), added = []; S.deals.forEach(d => { by.set(d.url, d); const i = itemId(d); if (i) by.set(i, d); });
@@ -10427,6 +10495,7 @@ document.addEventListener("click", navSoon);
 document.addEventListener("keyup", navSoon);
 const TABLOAD = {};
 function switchTab(name){
+  if (name === "market") name = "deals";   // the Market tab is put away (Josh, Dec 28 2026: "I don't really use it") - its code stays, the button is hidden
   if (name === "sealedx") name = "sealed";   // the separate Sealed Costs page is gone: one Sealed page, Show Costs decides what it shows
   if (name !== "col" && typeof COL !== "undefined" && COL.back){ COL.back = null; COL.q = ""; COL.layout = store.get("pd_col_layout") || "list"; }   // leaving a deck's "your copies" look
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
@@ -10448,6 +10517,7 @@ function switchTab(name){
   if (name === "dboxes") loadDBX();
   if (name === "decks") loadDECKS();
   if (name === "market") renderMarket();
+  if (name === "reserved") renderRSV();
   if (name === "lots") loadLOTS(stale("lots"));
   if ((name === "audit" || name === "quick") && !READONLY) renderAudit();
   if (name === "train" && !GUESTVIEW()) renderTrain();
