@@ -2286,7 +2286,7 @@ const MKT = {span: (() => { try{ return localStorage.getItem("pd_mkt") === "30" 
 // ---- Reserved: the old Reserved List cards the desk prices every day - which are flat, climbing or falling since the first
 // price on file, what ungraded copies sell for, and how many you own (Josh, Dec 28 2026: "get rid of the market tab and do a
 // reserved page"). Owner only: the Sold Avg column is PriceCharting's. Tournament printings only (no gold-border, CE, 30A, FBB).
-const RSV = {max: store.get("pd_rsv_max") || "0", show: store.get("pd_rsv_show") || "all", set: "", own: "", sort: store.get("pd_rsv_sort") || "up", q: "", busy: false, polled: false};
+const RSV = {max: store.get("pd_rsv_max") || "0", show: store.get("pd_rsv_show") || "all", set: "", own: "", sort: ["hi", "lo", "old", "name", "own", "gap"].includes(store.get("pd_rsv_sort")) ? store.get("pd_rsv_sort") : "hi", q: "", busy: false, polled: false};
 function rsvRows(){
   const med = a => { const x = a.slice().sort((p, q) => p - q); return x.length ? x[Math.floor((x.length - 1) / 2)] : 0; };
   const own = new Map(); ((typeof COL !== "undefined" && COL.inv) || []).forEach(r => { if ((r.status || "owned") !== "owned") return; const k = pcKey(r.name, r.set); own.set(k, (own.get(k) || 0) + (+r.qty || 1)); });
@@ -2307,8 +2307,9 @@ function rsvGrid(){
   const pool = all.filter(r => (r.now || r.sold) <= max && (!RSV.set || r.c.s === RSV.set) && (!RSV.own || (RSV.own === "yes") === (r.own > 0)) && (!q || r.c.n.toLowerCase().includes(q)));
   const n = k => pool.filter(r => rsvKind(r) === k).length;
   const rows = pool.filter(r => RSV.show === "all" || rsvKind(r) === RSV.show);
-  const by = {up: (a, b) => (b.ch ?? -1e9) - (a.ch ?? -1e9), down: (a, b) => (a.ch ?? 1e9) - (b.ch ?? 1e9), hi: (a, b) => b.now - a.now, lo: (a, b) => a.now - b.now, name: (a, b) => a.c.n.localeCompare(b.c.n) || (a.c.yr - b.c.yr)};
-  rows.sort(by[RSV.sort] || by.up);
+  const px = r => r.sold || r.now, gap = r => r.sold && r.now ? r.now / r.sold - 1 : -1e9, nm = (a, b) => a.c.n.localeCompare(b.c.n) || (a.c.yr - b.c.yr);
+  const by = {hi: (a, b) => px(b) - px(a), lo: (a, b) => px(a) - px(b), old: (a, b) => (a.c.yr - b.c.yr) || nm(a, b), name: nm, own: (a, b) => (b.own - a.own) || px(b) - px(a), gap: (a, b) => gap(b) - gap(a)};
+  rows.sort(by[RSV.sort] || by.hi);
   const first = all.filter(r => r.since).length ? Math.min(...all.filter(r => r.since).map(r => r.since)) : 0;
   const dt = d => new Date(d * 86400000).toLocaleDateString("en-US", {month: "short", day: "numeric", timeZone: "UTC"});
   $("#rsvSum").innerHTML = `<b>${pool.length}</b> cards: <b>${n("flat")}</b> flat, <b>${n("up")}</b> climbing, <b>${n("down")}</b> falling${first ? ` since ${dt(first)}` : ""}. Tap a card for its price chart.`;
@@ -2327,8 +2328,9 @@ function rsvGrid(){
 function rsvLooks(box, rows){
   const by = new Map(); rows.forEach(r => { if (!by.has(r.c.n)) by.set(r.c.n, []); by.get(r.c.n).push(r); });
   const groups = [...by.values()].map(g => g.sort((a, b) => (a.c.yr - b.c.yr) || (b.now - a.now)));
-  const top = g => Math.max(...g.map(r => r.c.c30 ?? -1e9)), hi = g => Math.max(...g.map(r => r.now));
-  groups.sort(RSV.sort === "name" ? (a, b) => a[0].c.n.localeCompare(b[0].c.n) : RSV.sort === "hi" ? (a, b) => hi(b) - hi(a) : RSV.sort === "lo" ? (a, b) => hi(a) - hi(b) : RSV.sort === "down" ? (a, b) => top(a) - top(b) : (a, b) => top(b) - top(a));
+  const gpx = g => Math.max(...g.map(r => r.sold || r.now)), gown = g => g.reduce((t, r) => t + r.own, 0), gyr = g => Math.min(...g.map(r => r.c.yr || 9999)), ggap = g => Math.max(...g.map(r => r.sold && r.now ? r.now / r.sold - 1 : -1e9)), gnm = (a, b) => a[0].c.n.localeCompare(b[0].c.n);
+  groups.sort({hi: (a, b) => gpx(b) - gpx(a), lo: (a, b) => gpx(a) - gpx(b), old: (a, b) => (gyr(a) - gyr(b)) || gnm(a, b), name: gnm, own: (a, b) => (gown(b) - gown(a)) || gpx(b) - gpx(a), gap: (a, b) => ggap(b) - ggap(a)}[RSV.sort] || ((a, b) => gpx(b) - gpx(a)));
+  const sm = $("#rsvSum"); if (sm) sm.innerHTML = `<b>${groups.length}</b> cards, <b>${rows.length}</b> printings.`;
   const own = n => `<span class="rl-own${n ? "" : " no"}">${n ? "Own " + n : "Don't Own"}</span>`;
   const d30 = c => c.c30 == null ? '<span class="mut">no 30-day price yet</span>' : Math.abs(c.c30) < 1 ? '<span class="mut">flat in 30 days</span>' : `<span class="${c.c30 > 0 ? "up" : "down"}">${c.c30 > 0 ? "up" : "down"} ${Math.abs(c.c30).toFixed(0)}% in 30 days</span>`;
   const pc = r => r.sold ? money(r.sold) : '<span class="mut">–</span>';
@@ -2382,7 +2384,7 @@ function renderRSV(){
       <select id="rsvShow" aria-label="Trend">${opt("all", "All Trends", RSV.show)}${opt("flat", "Flat", RSV.show)}${opt("up", "Climbing", RSV.show)}${opt("down", "Falling", RSV.show)}</select>
       <select id="rsvSet" aria-label="Set">${opt("", "All Sets", RSV.set)}${sets.map(c => opt(c.s, c.sn || c.s, RSV.set)).join("")}</select>
       <select id="rsvOwn" aria-label="Owned">${opt("", "Own Or Not", RSV.own)}${opt("yes", "I Own It", RSV.own)}${opt("no", "I Don't Own It", RSV.own)}</select>
-      <select id="rsvSort" aria-label="Sort">${opt("up", "Biggest Climb", RSV.sort)}${opt("down", "Biggest Drop", RSV.sort)}${opt("hi", "Price High To Low", RSV.sort)}${opt("lo", "Price Low To High", RSV.sort)}${opt("name", "Name", RSV.sort)}</select>
+      <select id="rsvSort" aria-label="Sort">${opt("hi", "Price High To Low", RSV.sort)}${opt("lo", "Price Low To High", RSV.sort)}${opt("old", "Oldest Set First", RSV.sort)}${opt("name", "Name A To Z", RSV.sort)}${opt("own", "Most Owned", RSV.sort)}${opt("gap", "TCGplayer Furthest Over PriceCharting", RSV.sort)}</select>
       <label id="rsvSizeWrap" style="display:none;align-items:center;gap:6px;font-size:13px">Size <input id="rsvSize" type="range" min="150" max="460" step="10" value="${+store.get("pd_rsv_size") || 230}" aria-label="Picture size" style="width:140px"></label></div>
       <p class="mut" id="rsvSum" style="margin:2px 0 10px"></p><div id="rsvGrid"></div>`;
     $("#rsvSize").addEventListener("input", e => { store.set("pd_rsv_size", e.target.value); $("#rsvGrid").style.setProperty("--rl-w", e.target.value + "px"); });
