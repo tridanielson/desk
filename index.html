@@ -8718,7 +8718,10 @@ function dkHave(name, row){
   if (!COL.loaded) return null;
   const n = dkFront(name), idx = DK._idx || (DK._idx = dkClaimIdx()), mine = new Map(dkClaims(row || {}).map(c => [c.id, c.n]));
   let total = 0, here = 0, free = 0; const other = new Map(), items = [], hereItems = [];
-  colItems("*").forEach(i => { if (!(i.left > 0 && i.status !== "ordered" && i.kind === "card" && dkFront(i.name) === n)) return;
+  if (!DK._byName){   // the collection grouped by card name, built once per redraw (was rebuilt for every deck card)
+    const m = new Map(); colItems("*").forEach(i => { if (!(i.left > 0 && i.status !== "ordered" && i.kind === "card")) return; const k = dkFront(i.name); if (!m.has(k)) m.set(k, []); m.get(k).push(i); });
+    DK._byName = m; Promise.resolve().then(() => { DK._byName = null; }); }
+  (DK._byName.get(n) || []).forEach(i => {
     total += i.left; const cl = idx.get(i.id) || [];
     const h = Math.min(i.left, mine.get(i.id) || 0), o = cl.filter(c => c.row !== row).reduce((t, c) => t + c.n, 0);
     here += h; if (h) hereItems.push(i);
