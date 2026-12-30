@@ -571,6 +571,7 @@ body.cs-open{overflow:hidden}
 .dk-opt.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--chip)}.dk-opt.on b{color:var(--accent)}
 @media (max-width:520px){.dk-opts{grid-template-columns:1fr}}
 .dk-wanted{background:rgba(168,123,19,.15);color:var(--gold)}
+button.dk-unwatch{border:0;font-family:inherit;cursor:pointer}button.dk-unwatch:hover{background:rgba(168,123,19,.3)}button.dk-unwatch:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .dk-chk{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px;cursor:pointer}.dk-chk input{width:auto!important;height:auto!important;margin:3px 0 0;flex:none}
 .dkv{position:fixed;inset:0;z-index:1500;background:rgba(8,6,4,.88);display:flex;align-items:center;justify-content:center;padding:16px;touch-action:pan-y}
 .dkv-box{display:flex;gap:18px;align-items:center;max-width:min(940px,100%);max-height:100%}
@@ -5899,7 +5900,7 @@ function openSheet(i){
     <div style="margin-top:4px"><b>${money(c && c.p)}</b> <span class="mut">market</span>${c && c.ck ? ` · ${money(c.ck)} <span class="mut">CK buylist</span>` : ""}</div></div>`;
   $("#shTarget").value = w.target_price || ""; $("#shDrop").value = w.drop_pct || ""; $("#shDeal").value = w.deal_pct || "";
   $("#shLow").value = /^y/i.test(w.alert_low || "") ? "yes" : /^n/i.test(w.alert_low || "") ? "no" : ""; $("#shNotes").value = w.notes || "";
-  $("#shChart").disabled = !c; const rm = $("#shRemove"); delete rm.dataset.armed; rm.textContent = "Remove"; $("#shPrints").innerHTML = ""; $("#shPrint").textContent = "Change Printing";
+  $("#shChart").disabled = !c; const rm = $("#shRemove"); delete rm.dataset.armed; rm.textContent = "Remove"; $("#shPrints").innerHTML = ""; $("#shPrint").textContent = "Change Printing"; $("#shPrint").hidden = !!wlDeckOf(w);   // a deck card follows the deck's printing
   $("#sheetBg").classList.add("on"); $("#sheet").classList.add("on");
 }
 $("#shPrint").addEventListener("click", () => { const w = S.watch[sheetIdx], box = $("#shPrints"); if (!w) return;
@@ -8915,7 +8916,7 @@ function dkRowHTML(x){
     else if (other && !h.here && !h.free && !x.covered) badge += ` <span class="chip">${esc(other)}</span>`;
   }
   if (h && h.altN && x.open && !x.covered && !x.basic) badge += ` <button type="button" class="chip dk-alt" data-dkownalt="${x.idx}" title="Copies of another printing - they don't count for the printing picked on the list. Tap to see them in your collection.">You own another printing: ${esc(dkOwnTxt(h.alt))} ›</button>${DK_EDIT() ? ` <button class="btn small dk-put" type="button" data-dkusemine="${x.idx}" title="Switch the deck to the printing you own and tag your copy">Use Mine</button>` : ""}`;
-  if (x.wanted && x.open) badge += ` <span class="chip dk-wanted" title="On your Watch List - the deal finder is hunting it">On Watch List</span>`;
+  if (x.wanted && x.open) badge += ROLE === "owner" ? ` <button type="button" class="chip dk-wanted dk-unwatch" data-dkunwatch="${x.idx}" title="On your Watch List - the deal finder is hunting it. Tap to take it off." aria-label="${esc(r.name)} is on your Watch List. Take it off.">On Watch List <span aria-hidden="true">✕</span></button>` : ` <span class="chip dk-wanted" title="On your Watch List - the deal finder is hunting it">On Watch List</span>`;
   if (!x.basic) badge = (x.covered ? badge.replace(/ ?<span class="chip dk-need">[^<]*<\/span>/, "") : badge) + markChip
     + (x.covered && h && h.free ? ` <span class="chip" title="Your own copy stays free for other decks">you also own ${h.free}</span>` : "") + markBtn;
   return `<div class="dk-row">
@@ -8950,6 +8951,11 @@ function wireDecks(box){
     const n = DK.rows.filter(r => r.deck_id === DK.cur && (r.zone === "cmdr" || r.zone === "main")).reduce((t, r) => t + dkPutIn(r, true), 0);
     renderDECKS(); toast(`Tagged ${n} of your cards "in ${(dkDecks().find(d => d[0] === DK.cur) || [, ""])[1]}". Nothing moved - they stay in your collection.`, 5000); });
   box.querySelectorAll("[data-dkwant]").forEach(b => b.addEventListener("click", async () => { b.disabled = true; await dkWantCheapest([DK.rows[+b.dataset.dkwant]]); b.disabled = false; }));
+  box.querySelectorAll("[data-dkunwatch]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); const r = DK.rows[+b.dataset.dkunwatch]; if (!r) return;
+    const n = dkFront(r.name), was = S.watch.slice(), gone = was.filter(w => dkFront(w.name) === n); if (!gone.length) return;
+    S.watch = was.filter(w => dkFront(w.name) !== n); markDirty("watchlist"); renderDECKS(); renderMine(); renderAll();
+    toastHTML(`${esc(r.name)}: off your Watch List. <a href="#" id="dkUnwUndo" style="color:inherit;font-weight:700">Undo</a>`, 6000);
+    const u = $("#dkUnwUndo"); if (u) u.addEventListener("click", ev => { ev.preventDefault(); gone.forEach(w => { if (!S.watch.includes(w)) S.watch.push(w); }); markDirty("watchlist"); renderDECKS(); renderMine(); renderAll(); $("#toast").style.display = "none"; }); }));
   const wa = box.querySelector("#dkWantAll"); if (wa) wa.addEventListener("click", () => dkExport());
 }
 // ---- Export: pick which cards (by what they are in this deck) and which printing, then send them somewhere.
