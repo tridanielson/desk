@@ -5930,8 +5930,9 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && sheetIdx >
 
 // ---------------------------------------------------------------- Watch List: watchlist cards (watchlist.csv), sets you're
 // completing (collection/sets.csv) and Scryfall searches (rules.csv) in one list. Each still saves to its own file.
-const WL = {kind: ["card", "set", "search"].includes(store.get("pd_wl_kind")) ? store.get("pd_wl_kind") : "card", deals: false, q: "", add: "", edit: -1, openG: new Set()};
+const WL = {kind: ["card", "deck", "set", "search"].includes(store.get("pd_wl_kind")) ? store.get("pd_wl_kind") : "card", deals: false, q: "", add: "", edit: -1, openG: new Set()};
 const WL_TABS = [["card", "Cards", "Single cards I want.", "Each one watches its exact printing unless you switch it to Any Printing.", "Add a Card"],
+  ["deck", "Decks", "Cards my decks need.", "Each one follows the printing picked in the deck. Change it on the deck, under My Cards.", ""],
   ["set", "Sets", "Sets I'm completing.", "The desk watches every card you're still missing.", "Add a Set"],
   ["search", "Auto Lists", "Lists that fill themselves.", "Set a rule once and every card that matches is watched.", "Add an Auto List"]];
 /* An Auto List's rule in plain words, for the common pieces; anything else shows as written */
@@ -5977,13 +5978,14 @@ function srcHTML(g, name){
 }
 document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("[data-wsrc]"); if (!a) return;
   e.preventDefault(); e.stopPropagation();
-  WL.kind = a.dataset.wsrc; WL.q = a.dataset.wsrcq; WL.deals = false; WL.openG = new Set(); store.set("pd_wl_kind", WL.kind);
+  WL.kind = a.dataset.wsrc; WL.q = a.dataset.wsrcq; WL.deals = false;
+  if (WL.kind === "card"){ const ql = WL.q.toLowerCase(), hit = wlItems().filter(x => (x.kind === "card" || x.kind === "deck") && x.find.toLowerCase().includes(ql)); if (hit.length && !hit.some(x => x.kind === "card")) WL.kind = "deck"; } WL.openG = new Set(); store.set("pd_wl_kind", WL.kind);
   const i = $("#wlQ"); if (i) i.value = WL.q; switchTab("mine"); renderWant(); window.scrollTo(0, 0); }, true);
 function wlItems(){
   const live = wlLive(), out = [];
   S.watch.forEach((w, i) => { const c = watchMatch(w), nm = (w.name || "").toLowerCase(), set = (w.set || "").toUpperCase();
     const any = w.printing === "any", deals = live.filter(d => { const t = String(d.card || "").toLowerCase(); return t.startsWith(nm + " [") && (any || !set || t.includes("[" + set.toLowerCase() + "]")); });
-    out.push({kind: "card", i, w, c, deals, name: w.name, find: [w.name, w.set, c && c.sn, w.notes].join(" ")}); });
+    out.push({kind: wlDeckOf(w) ? "deck" : "card", i, w, c, deals, name: w.name, find: [w.name, w.set, c && c.sn, w.notes].join(" ")}); });
   if (MYCOL() && COL.loaded) COL.goals.filter(g => g.set).forEach(g => { const sn = wlSetName(g);
     const deals = live.filter(d => d.need === sn || d.group === "Need: " + sn);
     out.push({kind: "set", g, deals, name: sn + goalLabel(g), find: sn + " " + g.set}); });
@@ -6027,24 +6029,24 @@ function renderWant(){
   const all = wlItems(), n = k => all.filter(x => x.kind === k).length, T = WL_TABS.find(t => t[0] === WL.kind) || WL_TABS[0];
   $("#wlKind").innerHTML = WL_TABS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${WL.kind === k}" class="${WL.kind === k ? "on" : ""}" data-wlk="${k}">${l}<span>${n(k)}</span></button>`).join("");
   $("#wlSay").innerHTML = `<b>${T[2]}</b> <span>${T[3]}</span>`;
-  $("#wlAdd").textContent = T[4]; $("#wlQ").placeholder = WL.kind === "card" ? "Find a card…" : WL.kind === "set" ? "Find a set…" : "Find an Auto List…";
+  $("#wlAdd").textContent = T[4]; $("#wlQ").placeholder = WL.kind === "card" || WL.kind === "deck" ? "Find a card…" : WL.kind === "set" ? "Find a set…" : "Find an Auto List…";
   const nd = all.filter(x => x.kind === WL.kind && x.deals.length).length;
   $("#wlDeals").innerHTML = `<span class="wl-box-chk">${WL.deals ? "✓" : ""}</span>Only With a Deal Now <b>${nd}</b>`; $("#wlDeals").classList.toggle("on", !!WL.deals); $("#wlDeals").setAttribute("aria-pressed", !!WL.deals);
-  $("#wlAdd").hidden = READONLY;
+  $("#wlAdd").hidden = READONLY || !T[4];
   const allNeed = WL.kind === "set" && !READONLY && MYCOL() && COL.loaded ? COL.goals.filter(g => g.set && !/^paused$/i.test(g.status || "")).flatMap(g => { const pr = goalProgress(g); return pr ? pr.need : []; }) : [];
   $("#wlCopy").innerHTML = allNeed.length ? massBtns(allNeed, "data-wlcopy", "All Missing") + " " + MASS_LINK : "";
   if (allNeed.length){ loadTcgNames(); $("#wlCopy").querySelectorAll("[data-wlcopy]").forEach(b => b.addEventListener("click", () => massCopy(allNeed, b.dataset.wlcopy))); }
   const q = WL.q.trim().toLowerCase();
   const rows = all.filter(x => x.kind === WL.kind && (!WL.deals || x.deals.length) && (!q || x.find.toLowerCase().includes(q)));
   const needMin = +((S.ini.sets || {}).need_min_value || 5);
-  const dl = x => x.deals.length ? `<b class="up">${x.deals.length} deal${x.deals.length > 1 ? "s" : ""}</b>` + (x.kind === "card" ? ` · ${money(Math.min(...x.deals.map(d => +d.total || 9e9)))} ${esc(condCode(x.deals[0].condition) || "")}` : "") : "";
+  const dl = x => x.deals.length ? `<b class="up">${x.deals.length} deal${x.deals.length > 1 ? "s" : ""}</b>` + (x.kind === "card" || x.kind === "deck" ? ` · ${money(Math.min(...x.deals.map(d => +d.total || 9e9)))} ${esc(condCode(x.deals[0].condition) || "")}` : "") : "";
   const def = (S.ini.deals || {}).default_deal_pct || 20;
   const html = rows.map((x, j) => {
-    if (x.kind === "card"){ const w = x.w, c = x.c, tgt = numOrNull(w.target_price), any = w.printing === "any";
+    if (x.kind === "card" || x.kind === "deck"){ const w = x.w, c = x.c, tgt = numOrNull(w.target_price), any = w.printing === "any";
       const watch = [tgt != null ? `Alert under <b>${money(tgt)}</b>` : "", w.drop_pct ? `Alert if it drops ${esc(w.drop_pct)}%` : "", w.deal_pct ? `Deal at ${esc(w.deal_pct)}% below fair` : "", /^y/i.test(w.alert_low || "") ? "New 1-year lows" : ""].filter(Boolean);
       return `<div class="wl-row click" data-wl="${j}"><div class="wl-th">${c && c.img ? `<img src="${esc(c.img)}" alt="" loading="lazy" onerror="this.remove()">` : ""}</div>
         <div class="wl-m"><div class="cname"><b>${esc(w.name)}</b> <span class="wl-links">${setLinks(c ? {name: c.n, set: c.s, set_name: c.sn, scryfall_uri: c.u} : {name: w.name, set: w.set || "", set_name: "", scryfall_uri: "https://scryfall.com/search?unique=prints&q=" + encodeURIComponent('!"' + w.name + '"' + (w.set ? " set:" + w.set : ""))})}</span></div><div class="cset">${esc(c ? c.sn + " · #" + c.num : (w.set ? w.set.toUpperCase() : "any set") + " · tracking starts next run")}${w.finish && w.finish !== "nonfoil" ? " · " + esc(w.finish) : ""}${w.notes ? " · " + esc(w.notes) : ""}</div></div>
-        <div class="wl-w"><span class="wl-art" role="group" aria-label="Which printings count for ${esc(w.name)}"${READONLY ? ' aria-disabled="true"' : ""}><button type="button" class="${any ? "" : "on"}" aria-pressed="${!any}" data-wlart="${x.i}|" title="Only this exact printing counts as a deal">Specific Art</button><button type="button" class="${any ? "on" : ""}" aria-pressed="${any}" data-wlart="${x.i}|any" title="Every printing of this card counts, each priced as the printing it is">Any Printing</button></span>${watch.length ? `<small>${watch.join(" · ")}</small>` : ""}</div>
+        <div class="wl-w">${x.kind === "deck" ? (any ? "Any printing counts" : "Follows the deck's printing") : `<span class="wl-art" role="group" aria-label="Which printings count for ${esc(w.name)}"${READONLY ? ' aria-disabled="true"' : ""}><button type="button" class="${any ? "" : "on"}" aria-pressed="${!any}" data-wlart="${x.i}|" title="Only this exact printing counts as a deal">Specific Art</button><button type="button" class="${any ? "on" : ""}" aria-pressed="${any}" data-wlart="${x.i}|any" title="Every printing of this card counts, each priced as the printing it is">Any Printing</button></span>`}${watch.length ? `<small>${watch.join(" · ")}</small>` : ""}</div>
         <div class="wl-n">${c && c.p != null ? `<b>${money(c.p)}</b> ${c.c30 != null ? `<span class="${c.c30 < 0 ? "down" : "up"}">${c.c30 > 0 ? "+" : ""}${c.c30.toFixed(0)}% 30d</span>` : ""}` : '<span class="mut">no price yet</span>'}${dl(x) ? "<br>" + dl(x) : c && c.p != null && c.p < needMin && !any ? `<br><span class="mut">Under ${money(needMin)}: not searched on eBay</span>` : ""}</div>
         <div class="wl-e">${READONLY ? "" : `<button type="button" class="btn ghost small" data-wle="${j}">Edit</button>`}</div></div>`; }
     if (x.kind === "set"){ const g = x.g, pr = goalProgress(g), k = goalKey(g), pct = pr && pr.total ? Math.round(pr.have / pr.total * 100) : 0, paused = /^paused$/i.test(g.status || "");
@@ -6070,14 +6072,14 @@ function renderWant(){
         <span style="flex:1"></span><a class="btn ghost small" target="_blank" rel="noopener" href="https://scryfall.com/search?unique=prints&order=usd&q=${encodeURIComponent(r.query)}">Preview on Scryfall</a>
         <button type="button" class="btn ghost small" data-wldel="${x.i}">Delete</button></div></div>` : ""}</div>`;
   });
-  const empty = `<p class="empty">${S.loadedOnce ? (n(WL.kind) ? "Nothing matches." : `Nothing here yet. Tap ${T[4]}.`) : "Loading…"}</p>`;
-  if (WL.kind !== "card") box.innerHTML = rows.length ? `<div class="panel wl-box">${html.join("")}</div>` : empty;
+  const empty = `<p class="empty">${S.loadedOnce ? (n(WL.kind) ? "Nothing matches." : T[4] ? `Nothing here yet. Tap ${T[4]}.` : "Nothing here yet. Cards show here when you add a deck's missing cards to the Watch List.") : "Loading…"}</p>`;
+  if (WL.kind !== "card" && WL.kind !== "deck") box.innerHTML = rows.length ? `<div class="panel wl-box">${html.join("")}</div>` : empty;
   else {   // cards: one block per deck they came from, then the ones you added by hand
     const groups = new Map(); rows.forEach((x, j) => { const g = wlDeckOf(x.w) || ""; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(j); });
     const order = [...groups.keys()].sort((a, b) => (a === "") - (b === "") || a.localeCompare(b)), CAP = 8, filt = !!(q || WL.deals);
     box.innerHTML = order.map(g => { const js = groups.get(g), xs = js.map(j => rows[j]), scanned = xs.filter(x => x.w.printing === "any" || (x.c && x.c.p >= needMin)).length, dn = xs.reduce((a, x) => a + x.deals.length, 0);
       const openG = filt || WL.openG.has(g) || js.length <= CAP, show = openG ? js : js.slice(0, CAP);
-      return `<div class="panel wl-box wl-grp"><div class="wl-grph"><h3>${esc(g || (order.length > 1 ? "Not in a Deck" : "My Cards"))}</h3><span>${xs.length} card${xs.length === 1 ? "" : "s"} · ${scanned} searched on eBay every run${dn ? ` · <b class="up">${dn} deal${dn === 1 ? "" : "s"} now</b>` : ""}</span></div>${show.map(j => html[j]).join("")}${openG ? "" : `<div class="wl-row" style="display:block"><button type="button" class="btn ghost small" data-wlmore="${esc(g)}">Show All ${js.length} Cards</button></div>`}</div>`; }).join("") || empty;
+      return `<div class="panel wl-box wl-grp"><div class="wl-grph"><h3>${esc(g || "My Cards")}</h3><span>${xs.length} card${xs.length === 1 ? "" : "s"} · ${scanned} searched on eBay every run${dn ? ` · <b class="up">${dn} deal${dn === 1 ? "" : "s"} now</b>` : ""}</span></div>${show.map(j => html[j]).join("")}${openG ? "" : `<div class="wl-row" style="display:block"><button type="button" class="btn ghost small" data-wlmore="${esc(g)}">Show All ${js.length} Cards</button></div>`}</div>`; }).join("") || empty;
   }
   box.querySelectorAll("[data-wlmore]").forEach(b => b.addEventListener("click", () => { WL.openG.add(b.dataset.wlmore); renderWant(); }));
   box.querySelectorAll("[data-wlart]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); if (READONLY) return;
@@ -6085,7 +6087,7 @@ function renderWant(){
     w.printing = v; markDirty("watchlist"); renderWant();
     toast(v ? `${w.name}: every printing counts from the next morning run.` : `${w.name}: only this exact printing counts from the next morning run.`, 6000); }));
   const act = (j, edit) => { const x = rows[j]; if (!x) return;
-    if (x.kind === "card"){ if (edit && !READONLY) return openSheet(x.i); return x.c ? showDetail(x.c.k) : toast("No price data yet - it will appear after the next daily run."); }
+    if (x.kind === "card" || x.kind === "deck"){ if (edit && !READONLY) return openSheet(x.i); return x.c ? showDetail(x.c.k) : toast("No price data yet - it will appear after the next daily run."); }
     if (x.kind === "set"){ SETS.open = goalKey(x.g); SETS.q = ""; switchTab("sets"); window.scrollTo(0, 0); return; }
     if (READONLY) return; WL.edit = WL.edit === x.i ? -1 : x.i; renderWant(); };
   box.querySelectorAll("[data-wl]").forEach(el => el.addEventListener("click", e => { if (e.target.closest(".wl-ed") || e.target.closest(".wl-art") || e.target.closest(".wl-links")) return; const b = e.target.closest("[data-wle]"); act(+el.dataset.wl, !!b || rows[+el.dataset.wl].kind === "search"); }));
@@ -9213,7 +9215,10 @@ function dkPrintsDraw(more){
 }
 
 function dkUsePrint(r, f){
-  const p = f.card; r.set = p.set; r.collector_number = p.collector_number; r.finish = f.f;
+  const p = f.card, old = [String(r.set || "").toLowerCase(), String(r.collector_number || ""), r.finish || "nonfoil"];
+  const ww = S.watch.find(w => dkFront(w.name) === dkFront(r.name) && w.printing !== "any" && String(w.set || "").toLowerCase() === old[0] && String(w.collector_number || "") === old[1] && (w.finish || "nonfoil") === old[2]);   // the Watch List follows the deck's printing
+  if (ww && ROLE === "owner"){ ww.set = p.set; ww.collector_number = p.collector_number; ww.finish = f.f; markDirty("watchlist"); }
+  r.set = p.set; r.collector_number = p.collector_number; r.finish = f.f;
   DK.cards.set(dkKey(r), p); markDirty("decks"); renderDECKS();
   toast(`${r.name}: now ${p.set_name} #${p.collector_number}${f.f !== "nonfoil" ? " · " + f.label : ""}.`);
 }
