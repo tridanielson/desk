@@ -7828,6 +7828,15 @@ function foundInFill(root){
   (root || document).querySelectorAll("[data-found]").forEach(async el => { const [s, n, f] = el.dataset.found.split("|"); el.removeAttribute("data-found"); try{ el.innerHTML = await foundIn(s, n, f); }catch(e){} });
 }
 // tap a pocket: its copies (each lot), with Edit / Remove
+// the collection card window's site icons: Scryfall, TCGplayer (this condition), PriceCharting (owner), eBay
+function pocketLinks(i){
+  const nm = String(i.name).split(" // ")[0], lab = `${nm} [${String(i.set).toUpperCase()}]`;
+  const a = (u, icon, tip) => `<a class="sf-link tp-link" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(tip)}" aria-label="${esc(tip)}">${icon}</a>`;
+  return `<span class="pk-links">` + a(i.number ? `https://scryfall.com/card/${encodeURIComponent(String(i.set).toLowerCase())}/${encodeURIComponent(i.number)}` : "https://scryfall.com/search?unique=prints&q=" + encodeURIComponent(`!"${nm}" set:${String(i.set).toLowerCase()}`), SF_ICON, "Scryfall: the card")
+    + tpBtn({card: lab + ((i.finish || "nonfoil") === "nonfoil" ? "" : ` (${i.finish})`), condition: i.condition || "NM"})
+    + (SEES_OWNER() ? a(priceChartingLink(lab), PC_ICON, "PriceCharting: what this card has actually sold for") : "")
+    + a("https://www.ebay.com/sch/i.html?_sacat=183454&_nkw=" + encodeURIComponent(`${nm} ${i.set_name || ""}`) + "&_sop=15", EBAY_ICON, "eBay: listings for this card, cheapest first") + `</span>`;
+}
 function openPocket(i){
   if (!i) return;
   if (i.kind === "sealed"){ SD.q = i.name.slice(0, 40); SD.status = "sealed"; switchTab("sealed"); return; }
@@ -7835,7 +7844,7 @@ function openPocket(i){
   const tot = lots.reduce((t, l) => t + l.left, 0), vals = lots.map(l => l.value).filter(x => x != null), worthAll = i.allLots ? (vals.length ? Math.round(vals.reduce((t, x) => t + x, 0) * 100) / 100 : null) : i.value;
   const stat = (label, v) => `<div class="stat"><span>${label}</span><b>${v}</b></div>`;
   openModal(`<div style="display:flex;gap:14px;flex-wrap:wrap">${img ? `<img src="${esc(img)}" alt="" class="zoomable" data-big="${esc(img.replace("/normal/", "/large/"))}" style="width:180px;height:auto;align-self:flex-start;border-radius:9px;cursor:zoom-in">` : ""}
-    <div style="flex:1;min-width:220px"><h3 style="margin:0">${esc(colName(i))}</h3><p class="mut" style="margin:2px 0 10px">${i.fn ? esc(i.name) + " · " : ""}${esc(i.set_name || i.set || "")}${i.number ? " #" + esc(i.number) : ""} · ${esc(colFin(i))} · ${esc(i.condition || "")}${i.kind === "card" && i.set ? " " + tpBtn({card: `${i.name} [${String(i.set).toUpperCase()}]` + ((i.finish || "nonfoil") === "nonfoil" ? "" : ` (${i.finish})`), condition: i.condition || "NM"}) : ""}</p>
+    <div style="flex:1;min-width:220px"><h3 style="margin:0">${esc(colName(i))}</h3><p class="mut" style="margin:2px 0 10px">${i.fn ? esc(i.name) + " · " : ""}${esc(i.set_name || i.set || "")}${i.number ? " #" + esc(i.number) : ""} · ${esc(colFin(i))} · ${esc(i.condition || "")}${i.kind === "card" && i.set ? " " + pocketLinks(i) : ""}</p>
       ${dkTagOf(i) ? `<p style="margin:0 0 8px">${dkTagHTML(i)}</p>` : ""}
       <p style="margin:0 0 10px">Have <b>${i.allLots ? tot : i.left}</b> · worth <b>${worthAll == null ? "–" : money(worthAll)}</b>${i.value_each != null ? ` (${money(i.value_each)} each)` : ""}</p>
       ${i.kind === "card" && i.set && i.number ? `<p style="margin:0 0 10px;font-size:13px" data-found="${esc([i.set, i.number, i.finish || "nonfoil"].join("|"))}"></p>` : ""}
