@@ -2256,7 +2256,7 @@ function showDetail(key){
     <div class="detail-head">${c.img ? `<img src="${esc(c.img)}" alt="" onerror="this.remove()">` : ""}<div>
       <h2>${esc(c.n)}</h2><div class="mut">${esc(c.sn)} · ${esc(c.s)} #${esc(c.num)}${c.f !== "nonfoil" ? " · " + esc(c.f) : ""} · <span class="chip">${esc(c.g)}</span></div>
       <div class="row" style="margin-top:8px">${c.u ? `<a href="${esc(c.u)}" target="_blank" rel="noopener">Scryfall</a>` : ""}
-        <a href="https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(c.n + " " + c.sn)}&_sacat=183454" target="_blank" rel="noopener">eBay</a>
+        <a href="https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(c.n + " " + c.sn + " MTG")}&_sacat=183454" target="_blank" rel="noopener">eBay</a>
         <a href="https://www.tcgplayer.com/search/magic/product?q=${encodeURIComponent(c.n)}" target="_blank" rel="noopener">TCGplayer</a>
         ${SEES_OWNER() ? `<a href="${esc(priceChartingLink(`${c.n} [${c.s}]`))}" target="_blank" rel="noopener">PriceCharting</a>` : ""}
         ${isWatched(c) ? '<span class="chip">★ On your Watch List</span>' : '<button class="btn small" id="dWatch">☆ Add to Watch List</button>'}</div>
@@ -2687,7 +2687,7 @@ const setLinks = c => { if (!c || !c.name) return ""; const nm = String(c.name).
   const a = (u, icon, tip) => u ? `<a class="sf-link tp-link" href="${esc(u)}" target="_blank" rel="noopener" title="${esc(tip)}" aria-label="${esc(tip)}">${icon}</a>` : "";
   return a(c.scryfall_uri, SF_ICON, "Scryfall: the card") + a((c.purchase_uris && c.purchase_uris.tcgplayer) || "https://www.tcgplayer.com/search/magic/product?q=" + encodeURIComponent(nm), TP_ICON, "TCGplayer: this card")
     + (SEES_OWNER() ? a(priceChartingLink(lab), PC_ICON, "PriceCharting: what this card has actually sold for") : "")
-    + a("https://www.ebay.com/sch/i.html?_sacat=183454&_nkw=" + encodeURIComponent(`${nm} ${c.set_name || ""}`) + "&_sop=15", EBAY_ICON, "eBay: listings for this card, cheapest first")
+    + a("https://www.ebay.com/sch/i.html?_sacat=183454&_nkw=" + encodeURIComponent(`${nm} ${c.set_name || ""} MTG`) + "&_sop=15", EBAY_ICON, "eBay: listings for this card, cheapest first")
     + mineBtn({card: lab}); };
 const sfBtn = (d, tile) => { const u = sfLinkFor(d); if (!u) return tpBtn(d, tile) + pcBtn(d, tile) + mineBtn(d); const im = sfImgFor(d);
   return (tile ? `<span class="sf-link" role="link" tabindex="0" data-sf="${esc(u)}" data-sfimg="${esc(im)}" data-sfname="${esc(d.card)}">${SF_ICON}</span>`
@@ -7501,13 +7501,14 @@ function ebayHave(o){
   if (COL.rec.some(r => r.line_id === ebaySkipKey(o))) return true;
   const has = r => [r.ref, r.notes, r.source, r.url].some(x => String(x || "").includes(id));
   if (COL.inv.some(has) || (SD.rows || []).some(has)) return true;
+  const tied = r => /ebay\.com\/itm\/\d{9,}|eBay order /i.test(String(r.ref || "") + " " + String(r.notes || ""));   // a row that names another eBay purchase is that purchase's card, not this one's (two Earthbinds at the same price, Dec 2026)
   const t = String(o.title || "").toLowerCase(), day = d => Date.parse((d || "") + "T12:00:00Z"), near = d => Math.abs(day(d) - day(o.date)) <= 864e5 * 1.5;
   const same = c => { const n = numOrNull(c); return n != null && [o.price, o.total].some(x => Math.abs(n - (numOrNull(x) || -9)) <= 0.011); };
-  if (COL.inv.some(r => near(r.acquired) && same(r.cost_each) && r.name && t.includes(String(r.name).toLowerCase())) || (SD.rows || []).some(r => near(r.acquired) && same(r.cost_each))) return true;
+  if (COL.inv.some(r => !tied(r) && near(r.acquired) && same(r.cost_each) && r.name && t.includes(String(r.name).toLowerCase())) || (SD.rows || []).some(r => near(r.acquired) && same(r.cost_each))) return true;
   // entered by hand after it arrived: the same card in the same set, added in the three weeks after the purchase, with no price or about the same price
   const set = ebaySetGuess(o.title), after = d => { const x = day(d) - day(o.date); return x >= -864e5 * 1.5 && x <= 864e5 * 21; };
   const about = c => { const n = numOrNull(c); return n == null || [o.price, o.total].some(x => Math.abs(n - (numOrNull(x) || -9)) <= 1); };
-  return !!set && COL.inv.some(r => r.name && String(r.set || "").toLowerCase() === set && after(r.acquired) && about(r.cost_each) && t.includes(String(r.name).toLowerCase()));
+  return !!set && COL.inv.some(r => !tied(r) && r.name && String(r.set || "").toLowerCase() === set && after(r.acquired) && about(r.cost_each) && t.includes(String(r.name).toLowerCase()));
 }
 // read from the listing's title - only ever a starting point in the window you confirm, never saved by itself
 const ebaySetGuess = t => { t = String(t || ""); return /\bunlimited\b/i.test(t) ? "2ed" : /\bbeta\b/i.test(t) ? "leb" : /\balpha\b/i.test(t) ? "lea" : /\blegends\b/i.test(t) ? "leg" : /\bantiquities\b/i.test(t) ? "atq" : /\barabian nights\b/i.test(t) ? "arn" : /\bthe dark\b/i.test(t) ? "drk" : /\bfallen empires\b/i.test(t) ? "fem" : /\brevised\b/i.test(t) ? "3ed" : /\burza'?s saga\b/i.test(t) ? "usg" : ""; };
@@ -7837,7 +7838,7 @@ function pocketLinks(i){
   return `<span class="pk-links">` + a(i.number ? `https://scryfall.com/card/${encodeURIComponent(String(i.set).toLowerCase())}/${encodeURIComponent(i.number)}` : "https://scryfall.com/search?unique=prints&q=" + encodeURIComponent(`!"${nm}" set:${String(i.set).toLowerCase()}`), SF_ICON, "Scryfall: the card")
     + tpBtn({card: lab + ((i.finish || "nonfoil") === "nonfoil" ? "" : ` (${i.finish})`), condition: i.condition || "NM"})
     + (SEES_OWNER() ? a(priceChartingLink(lab), PC_ICON, "PriceCharting: what this card has actually sold for") : "")
-    + a("https://www.ebay.com/sch/i.html?_sacat=183454&_nkw=" + encodeURIComponent(`${nm} ${i.set_name || ""}`) + "&_sop=15", EBAY_ICON, "eBay: listings for this card, cheapest first") + `</span>`;
+    + a("https://www.ebay.com/sch/i.html?_sacat=183454&_nkw=" + encodeURIComponent(`${nm} ${i.set_name || ""} MTG`) + "&_sop=15", EBAY_ICON, "eBay: listings for this card, cheapest first") + `</span>`;
 }
 function openPocket(i){
   if (!i) return;
@@ -10013,7 +10014,7 @@ function renderNeedAll(goals){
   rows.sort((a, b) => sk === "name" ? a.c.name.localeCompare(b.c.name) * dir : sk === "set" ? (a.c.set_name + a.c.collector_number.padStart(5, "0")).localeCompare(b.c.set_name + b.c.collector_number.padStart(5, "0")) * dir : ((a.price ?? -1) - (b.price ?? -1)) * dir);
   const total = rows.reduce((t, r) => t + (r.price || 0), 0), unpriced = rows.filter(r => r.price == null).length;
   const tcg = c => (c.purchase_uris && c.purchase_uris.tcgplayer) || "https://www.tcgplayer.com/search/magic/product?q=" + encodeURIComponent(c.name);
-  const ebay = c => "https://www.ebay.com/sch/i.html?_sacat=183454&_nkw=" + encodeURIComponent(`${c.name} ${c.set_name}`) + "&_sop=15";
+  const ebay = c => "https://www.ebay.com/sch/i.html?_sacat=183454&_nkw=" + encodeURIComponent(`${c.name} ${c.set_name} MTG`) + "&_sop=15";
   const fin = r => r.fin === "foil" ? "Foil" : r.fin === "etched" ? "Etched" : "Non-Foil";
   box.innerHTML = `<button class="btn ghost small" id="naBack">← All Sets</button>
     <div class="row" style="justify-content:space-between;align-items:flex-end;margin-top:10px"><div><h2 style="margin:0">Everything I Need</h2>
@@ -10152,7 +10153,7 @@ function renderSetDetail(g){
   const setBack = () => { const x = $("#setBack"); if (x) x.addEventListener("click", () => { SETS.open = ""; SETS.q = ""; renderSETS(); window.scrollTo(0, 0); }); };
   if (!pr && SETS.err[k]){ box.innerHTML = `<button class="btn ghost small" id="setBack" type="button" style="margin-bottom:10px">← All Sets</button><p class="empty">${esc(SETS.err[k])}</p>`; setBack(); return; }
   if (!pr){ box.innerHTML = `<button class="btn ghost small" id="setBack" type="button" style="margin-bottom:10px">← All Sets</button><p class="empty loadmsg">Loading ${esc(title)}…</p>`; setBack(); return; }
-  const deal = c => "https://www.ebay.com/sch/i.html?_sacat=183454&_nkw=" + encodeURIComponent(`${c.name} ${c.set_name}`) + "&_sop=15";
+  const deal = c => "https://www.ebay.com/sch/i.html?_sacat=183454&_nkw=" + encodeURIComponent(`${c.name} ${c.set_name} MTG`) + "&_sop=15";
   const tracked = new Map(S.cards.map(x => [x.s.toLowerCase() + "|" + x.num + "|" + x.f, x]));
   const q = SETS.q.trim().toLowerCase();
   const cf = SETS.cond || "";   // condition filter: your best copy is this condition ("none" = not owned)
@@ -10232,7 +10233,7 @@ function setPocketHTML(r, i, pr){
 // tap a card in the set binder: a bigger look, and Got it / + Add / Remove / eBay
 function openSetPocket(g, r, pr){
   if (!r) return;
-  const eb = "https://www.ebay.com/sch/i.html?_sacat=183454&_nkw=" + encodeURIComponent(`${r.c.name} ${r.c.set_name}`) + "&_sop=15";
+  const eb = "https://www.ebay.com/sch/i.html?_sacat=183454&_nkw=" + encodeURIComponent(`${r.c.name} ${r.c.set_name} MTG`) + "&_sop=15";
   openModal(`<div style="display:flex;gap:14px;flex-wrap:wrap"><img src="${esc(sfImg(r.c.id, "normal"))}" alt="" class="zoomable" data-big="${esc(sfImg(r.c.id, "large"))}" style="width:200px;height:auto;align-self:flex-start;border-radius:9px;cursor:zoom-in">
     <div style="flex:1;min-width:200px"><h3 style="margin:0">${esc(r.c.name)}</h3><p class="mut" style="margin:2px 0 10px">${esc(r.c.set_name)} #${esc(r.c.collector_number)}${pr.multi || r.fin !== "nonfoil" ? " · " + esc(finName(r.fin)) : ""} · ${esc(r.c.rarity)}</p>
       <p style="margin:0 0 6px">${r.have ? `You have <b>${r.have}</b>${r.upgrade ? ' · <span class="badge" style="background:#3a2a1a;color:#f0a868">UPGRADE to NM</span>' : ""}` : "<b>You don't have this one.</b>"}</p>
