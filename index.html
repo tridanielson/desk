@@ -10149,8 +10149,9 @@ function openSetSettings(g, pr){
 function renderSetDetail(g){
   const box = $("#setsBody"), k = goalKey(g), pr = goalProgress(g, COL.binder), nm = (SETS.cards[k] || [])[0];
   const title = nm ? nm.set_name : g.set.toUpperCase();
-  if (!pr && SETS.err[k]){ box.innerHTML = `<p class="empty">${esc(SETS.err[k])}</p>`; return; }
-  if (!pr){ box.innerHTML = `<p class="empty loadmsg">Loading ${esc(title)}…</p>`; return; }
+  const setBack = () => { const x = $("#setBack"); if (x) x.addEventListener("click", () => { SETS.open = ""; SETS.q = ""; renderSETS(); window.scrollTo(0, 0); }); };
+  if (!pr && SETS.err[k]){ box.innerHTML = `<button class="btn ghost small" id="setBack" type="button" style="margin-bottom:10px">← All Sets</button><p class="empty">${esc(SETS.err[k])}</p>`; setBack(); return; }
+  if (!pr){ box.innerHTML = `<button class="btn ghost small" id="setBack" type="button" style="margin-bottom:10px">← All Sets</button><p class="empty loadmsg">Loading ${esc(title)}…</p>`; setBack(); return; }
   const deal = c => "https://www.ebay.com/sch/i.html?_sacat=183454&_nkw=" + encodeURIComponent(`${c.name} ${c.set_name}`) + "&_sop=15";
   const tracked = new Map(S.cards.map(x => [x.s.toLowerCase() + "|" + x.num + "|" + x.f, x]));
   const q = SETS.q.trim().toLowerCase();
@@ -10161,7 +10162,7 @@ function renderSetDetail(g){
     .slice().sort(binder ? setOrder : (a, b) => (b.price || 0) - (a.price || 0));
   const pct = Math.round(pr.have / pr.total * 100);
   const isNB = /^(yes|true|1)$/i.test(g.skip_basics || ""), paused = /^paused$/i.test(g.status || "");
-  let L = `<div class="row" style="justify-content:space-between;align-items:flex-start"><div>
+  let L = `<button class="btn ghost small" id="setBack" type="button" style="margin-bottom:10px">← All Sets</button><div class="row" style="justify-content:space-between;align-items:flex-start"><div>
       <h2 style="margin-top:0">${esc(title)}${esc(goalLabel(g))}</h2>
       <p class="sub" style="margin:0">${esc(g.set.toUpperCase())}${nm ? " · released " + esc(nm.released_at || "") : ""}${isNB ? " · basic lands not counted" : ""}${pr.wantNM ? " · <b>only NM copies count</b>" : ""}</p></div>
       ${g._temp ? `<div class="row"><button class="btn ghost small" data-packs="${esc(g.set)}" title="Everything each booster of this set can hold - odds and value">📦 Packs</button><button class="btn small" id="setStar" title="Track this set: what's missing, what it costs to finish, NEED tags on deals">☆ Complete This Set</button></div></div>` : `<div class="row"><button class="btn ghost small" data-packs="${esc(g.set)}" title="Everything each booster of this set can hold - odds and value">📦 Packs</button><button class="btn ghost small" id="setCfg" title="Upgrade to NM, basic lands, deal alert, pause, remove">⚙ Settings</button></div></div>`}
@@ -10181,6 +10182,7 @@ function renderSetDetail(g){
     ${binder ? `<div class="panel"><div id="setBinder"></div></div>` : `<div class="panel scroll"><div class="tiles" id="setTiles"></div><table id="setTable" class="desk-table"></table></div>`}
     <p class="mut" style="font-size:12px">${binder ? "Faded cards are the ones you don't have. Tap any card for a bigger look and <b>Got It</b> / <b>+ Add a Copy</b>." : ""} Bought one? Tap <b>Got it</b> to add it to your Collection (with what you paid) - <b>Add &amp; Add Another</b> keeps the card filled in for the next copy (e.g. a different condition). Cards you have show <b>+ Add</b> for more copies.</p>`;
   box.innerHTML = L;
+  setBack();
   $("#setView").value = SETS.view; $("#setCond").value = cf;
   const tr = r => tracked.get(r.c.set + "|" + r.c.collector_number + "|" + r.fin);
   const trend = r => { const t = tr(r); return t && t.c30 != null ? `<span class="${t.c30 < 0 ? "down" : "up"}" style="font-size:12px">${t.c30 > 0 ? "+" : ""}${t.c30.toFixed(0)}% 30d</span>` : ""; };
